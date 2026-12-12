@@ -421,4 +421,4 @@ jobs:
           gh release create "fof-mac-$GITHUB_RUN_NUMBER" FOF-Music-arm64.dmg SHA256SUMS \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
             --title "FOF Music for Mac · Preview $GITHUB_RUN_NUMBER" \
-            --notes "Apple silicon, macOS 15+. Ad-hoc signed, not notarized. Independent GPLv3 fork of LiMusic. Personal library opens the FOF Music web app in its own window. Source and build scripts are included in the source archives below."
+            --notes "Apple silicon, macOS 15+. Ad-hoc signed, not notarized. Independent GPLv3 fork of LiMusic. Includes native personal music, FOF Connect and a separate window for Quran and extras. Source and build scripts are included in the source archives below."

@@ -69,7 +69,7 @@ function send(){
 export async function pairPhone(){
 	disconnect();
 	const code=newCode();library.code=code;
-	const channel=await connect(client,code,async (m:{op:string;track?:string;time?:number})=>{
+	const channel=await connect(client,code,async (m:{op:string;track?:string;time?:number;next?:string[]})=>{
 		if(library.code!==code)return;
 		library.lastSeen=Date.now();
 		if(m.op==='next')await api.nextTrack();
@@ -79,7 +79,9 @@ export async function pairPhone(){
 		if(m.op==='transfer'){
 			const song=data.songs.find(t=>t.key===m.track);
 			if(!song)return void pair?.send({op:'missing'});
-			await api.playPlaylist([song],0,undefined,'FOF Connect');
+			const catalog=new Map(data.songs.map(t=>[t.key,t]));
+			const upcoming=Array.isArray(m.next)?m.next.slice(0,20).flatMap(id=>catalog.get(id)??[]):[];
+			await api.playPlaylist([song,...upcoming],0,undefined,'FOF Connect');
 			for(let i=0;i<80;i++){
 				await new Promise(r=>setTimeout(r,150));
 				if(library.code!==code)return;

@@ -3526,7 +3526,7 @@ pub async fn save_recap_card(
         .get("x-file-name")
         .and_then(|v| v.to_str().ok())
         .and_then(|v| urlencoding::decode(v).ok())
-        .map_or_else(|| "limusic-recap.png".to_owned(), |v| v.into_owned());
+        .map_or_else(|| "fof-music-recap.png".to_owned(), |v| v.into_owned());
     let dialog =
         app.dialog().file().set_parent(&window).add_filter("PNG", &["png"]).set_file_name(name);
     let Some(file) = dialog.blocking_save_file() else { return Ok(false) };

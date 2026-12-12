@@ -705,7 +705,7 @@ fn webview2_failed() -> ! {
         "FOF Music could not open its window because Microsoft Edge WebView2 failed to start. \
          Its install may be damaged, which can happen after a Windows reset.\n\n\
          To repair it: open Settings > Apps > Installed apps, find \"Microsoft Edge WebView2 \
-         Runtime\", choose Modify, then Repair. Then start Limusic again.",
+         Runtime\", choose Modify, then Repair. Then start FOF Music again.",
     );
     unsafe { MessageBoxW(None, &text, &HSTRING::from("FOF Music"), MB_OK | MB_ICONERROR) };
     fatal("the main window's WebView2 did not start", "see the WebView2 error above")

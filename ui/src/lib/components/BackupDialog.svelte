@@ -142,7 +142,7 @@
 		busy = true;
 		try {
 			if (mode === 'export') {
-				const name = `limusic-backup-${today()}.json`;
+				const name = `fof-music-backup-${today()}.json`;
 				const wrote = await api.backupExport(
 					picked,
 					JSON.stringify(readWebPrefs()),

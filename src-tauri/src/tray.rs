@@ -139,7 +139,7 @@ mod imp {
 
     impl Tray for LimusicTray {
         fn id(&self) -> String {
-            "limusic".into()
+            "fof-music".into()
         }
 
         fn title(&self) -> String {

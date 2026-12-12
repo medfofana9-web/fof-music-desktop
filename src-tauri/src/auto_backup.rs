@@ -246,7 +246,7 @@ impl AutoBackup {
             saved.save(db)?;
             *pending_success = false;
         }
-        let prefix = format!("limusic-auto-backup-{:016x}-", saved.owner);
+        let prefix = format!("fof-music-auto-backup-{:016x}-", saved.owner);
         let folder = Path::new(&saved.schedule.folder);
         let mut files = BackupFiles::read(folder, &prefix).map_err(|e| e.to_string())?;
         // Recover an interrupted or failed prune first. This also bounds growth if the oldest
@@ -537,7 +537,7 @@ mod tests {
         automatic.configure(&db, schedule(folder.path())).unwrap();
         automatic.sync_web(&db, web(), false).unwrap();
         let owner = SavedSchedule::load(&db).unwrap().owner;
-        let prefix = format!("limusic-auto-backup-{owner:016x}-");
+        let prefix = format!("fof-music-auto-backup-{owner:016x}-");
         let owned =
             |sequence| folder.path().join(format!("{prefix}{sequence:020}-0000000000000000.json"));
         for sequence in 1..=RETAINED_BACKUPS as u64 + 1 {
@@ -546,7 +546,7 @@ mod tests {
         let unrelated = [
             "manual-export.json".to_owned(),
             format!(
-                "limusic-auto-backup-{:016x}-00000000000000000001-0000000000000000.json",
+                "fof-music-auto-backup-{:016x}-00000000000000000001-0000000000000000.json",
                 !owner
             ),
             format!("{prefix}00000000000000000000-0000000000000000.partial"),

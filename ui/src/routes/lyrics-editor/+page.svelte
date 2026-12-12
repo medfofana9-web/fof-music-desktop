@@ -1329,7 +1329,7 @@
 					<div class="min-w-48 flex-1">
 						{#if start?.lyrics && startLines.length}
 							<p class="flex flex-wrap items-center gap-2 text-[15px] font-semibold">
-								{t('lyrics_editor.start_current', { source: start.lyrics.source })}
+								{t('lyrics_editor.start_current', { source: start.lyrics.source.replace(/limusic/gi, "Community lyrics") })}
 								<span class="rounded-full px-2 py-0.5 text-[11px] font-semibold {KIND_CLASS[startKind]}">{t(KIND_LABEL[startKind])}</span>
 							</p>
 							<p class="mt-0.5 text-[13px] text-muted-foreground">
