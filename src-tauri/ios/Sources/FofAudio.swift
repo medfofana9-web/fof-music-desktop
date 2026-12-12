@@ -1,0 +1,661 @@
+// FOF Music for iPhone: the audio engine behind crates/player-ios and src-tauri/src/ios/media.rs.
+//
+// One AVQueuePlayer for the life of the process, so two tracks can never play at once. Rust drives
+// it through the @_cdecl functions at the bottom of this file and hears back through
+// `fof_audio_event`; docs/IOS.md is the contract. The events mirror what libmpv reports on the Mac
+// (state.rs reads them unchanged):
+//   Playing(bool)  = not paused and something loaded, sent only on a change
+//   Paused(bool)   = the pause flag, sent only on a change
+//   Advanced       = the queue moved on to the enqueued item (gapless)
+//   TrackEnded     = the last item finished and nothing was behind it
+//   Looped         = repeat-one started the item over
+//
+// Ideas carried over from the Capacitor app's FofPlayer.swift: the remote command set, artwork
+// fetched off the main thread, interruption and route-change handling.
+
+import AVFoundation
+import Foundation
+import MediaPlayer
+import UIKit
+
+// Rust side (crates/player-ios, src-tauri/src/ios/media.rs). Plain C functions taking a scalar or a
+// pointer, which Swift's calling convention passes in the same registers on arm64.
+@_silgen_name("fof_audio_event")
+private func rust_fof_audio_event(_ kind: Int32, _ value: Double, _ text: UnsafePointer<CChar>?)
+
+@_silgen_name("fof_remote_command")
+private func rust_fof_remote_command(_ kind: Int32, _ value: Double)
+
+private enum Ev: Int32 {
+    case position = 1, duration, playing, paused, trackEnded, looped, trackFailed
+    case audioDeviceLost, lookaheadFailed, error, advanced
+}
+
+private func emit(_ kind: Ev, _ value: Double = 0, _ text: String? = nil) {
+    if let text = text {
+        text.withCString { rust_fof_audio_event(kind.rawValue, value, $0) }
+    } else {
+        rust_fof_audio_event(kind.rawValue, value, nil)
+    }
+}
+
+private func log(_ message: String) {
+    NSLog("FofAudio: %@", message)
+}
+
+/// What Rust asks synchronously (is_idle, is_paused, clock). Written on whichever thread a command
+/// arrives on, so a query straight after a command already sees it, the way mpv's properties do.
+private final class Shared {
+    private let lock = NSLock()
+    private var _idle = true
+    private var _paused = false
+    private var _time = -1.0
+    private var _stamp = CACurrentMediaTime()
+    private var _rate = 0.0
+
+    var idle: Bool {
+        get { lock.lock(); defer { lock.unlock() }; return _idle }
+        set { lock.lock(); _idle = newValue; if newValue { _time = -1; _rate = 0 }; lock.unlock() }
+    }
+    var paused: Bool {
+        get { lock.lock(); defer { lock.unlock() }; return _paused }
+        set { lock.lock(); _paused = newValue; lock.unlock() }
+    }
+    /// The playhead at `stamp`, moving at `rate` since.
+    func setClock(_ t: Double, rate: Double) {
+        lock.lock(); _time = t; _stamp = CACurrentMediaTime(); _rate = rate; lock.unlock()
+    }
+    var clock: Double {
+        lock.lock(); defer { lock.unlock() }
+        if _idle || _time < 0 { return -1 }
+        return _time + (CACurrentMediaTime() - _stamp) * _rate
+    }
+}
+
+private let shared = Shared()
+
+final class FofAudio: NSObject {
+    static let instance = FofAudio()
+
+    private let player = AVQueuePlayer()
+    /// The item loaded by `load` or reached by an advance, and the lookahead behind it.
+    private var current: AVPlayerItem?
+    private var next: AVPlayerItem?
+    private var gains: [ObjectIdentifier: Float] = [:]
+    private var itemObservers: [ObjectIdentifier: NSKeyValueObservation] = [:]
+    private var pendingStart: [ObjectIdentifier: Double] = [:]
+    private var timeObserver: Any?
+
+    private var userVolume: Float = 1
+    private var rate: Float = 1
+    private var loopOn = false
+    private var paused = false
+    // What has been told to Rust, so each event goes out only on a change.
+    private var sentPaused = false
+    private var sentPlaying = false
+    private var lastPosition = -1.0
+    private var resumeAfterInterruption = false
+    private var sessionActive = false
+
+    private override init() {
+        super.init()
+        player.actionAtItemEnd = .advance
+        player.automaticallyWaitsToMinimizeStalling = true
+        timeObserver = player.addPeriodicTimeObserver(
+            forInterval: CMTime(seconds: 0.25, preferredTimescale: 600), queue: .main
+        ) { [weak self] t in self?.tick(t) }
+        let c = NotificationCenter.default
+        c.addObserver(self, selector: #selector(itemEnded(_:)), name: .AVPlayerItemDidPlayToEndTime, object: nil)
+        c.addObserver(self, selector: #selector(itemFailedMidway(_:)), name: .AVPlayerItemFailedToPlayToEndTime, object: nil)
+        c.addObserver(self, selector: #selector(interrupted(_:)), name: AVAudioSession.interruptionNotification, object: nil)
+        c.addObserver(self, selector: #selector(routeChanged(_:)), name: AVAudioSession.routeChangeNotification, object: nil)
+        c.addObserver(self, selector: #selector(mediaServicesReset(_:)), name: AVAudioSession.mediaServicesWereResetNotification, object: nil)
+        configureSession()
+        NowPlaying.instance.setUpRemoteCommands()
+        log("ready")
+    }
+
+    // MARK: session
+
+    private func configureSession() {
+        do {
+            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, policy: .longFormAudio)
+        } catch {
+            log("setCategory failed: \(error.localizedDescription)")
+        }
+    }
+
+    /// Activated on the first play, not at launch: activating would stop whatever else the phone was
+    /// playing the moment the app opened.
+    private func activateSession() {
+        guard !sessionActive else { return }
+        do {
+            try AVAudioSession.sharedInstance().setActive(true)
+            sessionActive = true
+        } catch {
+            log("setActive failed: \(error.localizedDescription)")
+        }
+    }
+
+    // MARK: state -> events
+
+    private func publishState() {
+        if paused != sentPaused {
+            sentPaused = paused
+            emit(.paused, paused ? 1 : 0)
+        }
+        let playing = !paused && current != nil
+        if playing != sentPlaying {
+            sentPlaying = playing
+            emit(.playing, playing ? 1 : 0)
+        }
+        NowPlaying.instance.setRate(playing ? 1 : 0, elapsed: currentSeconds())
+    }
+
+    private func currentSeconds() -> Double {
+        let t = player.currentTime().seconds
+        return t.isFinite ? max(0, t) : 0
+    }
+
+    private func tick(_ t: CMTime) {
+        guard current != nil else { return }
+        let s = t.seconds
+        guard s.isFinite else { return }
+        shared.setClock(s, rate: (!paused && player.timeControlStatus == .playing) ? Double(player.rate) : 0)
+        if abs(s - lastPosition) >= 0.001 {
+            lastPosition = s
+            emit(.position, s)
+        }
+    }
+
+    private func applyVolume() {
+        let gain = current.flatMap { gains[ObjectIdentifier($0)] } ?? 1
+        player.volume = max(0, min(1, userVolume * gain))
+    }
+
+    private func startPlayback() {
+        activateSession()
+        player.defaultRate = rate
+        player.play()
+        player.rate = rate
+    }
+
+    // MARK: items
+
+    private func makeItem(_ urlString: String, _ headersJSON: String, gainDb: Double) -> AVPlayerItem? {
+        let url: URL?
+        if urlString.hasPrefix("/") {
+            url = URL(fileURLWithPath: urlString)
+        } else {
+            url = URL(string: urlString)
+        }
+        guard let url = url else { return nil }
+        var options: [String: Any] = [:]
+        if let data = headersJSON.data(using: .utf8),
+           let headers = try? JSONSerialization.jsonObject(with: data) as? [String: String],
+           !headers.isEmpty {
+            options["AVURLAssetHTTPHeaderFieldsKey"] = headers
+        }
+        let item = AVPlayerItem(asset: AVURLAsset(url: url, options: options))
+        item.audioTimePitchAlgorithm = .timeDomain
+        item.preferredForwardBufferDuration = 30
+        let id = ObjectIdentifier(item)
+        gains[id] = Float(pow(10, gainDb / 20))
+        itemObservers[id] = item.observe(\.status, options: [.new]) { [weak self] it, _ in
+            DispatchQueue.main.async { self?.statusChanged(it) }
+        }
+        return item
+    }
+
+    private func forget(_ item: AVPlayerItem) {
+        let id = ObjectIdentifier(item)
+        itemObservers.removeValue(forKey: id)?.invalidate()
+        gains.removeValue(forKey: id)
+        pendingStart.removeValue(forKey: id)
+    }
+
+    private func statusChanged(_ item: AVPlayerItem) {
+        switch item.status {
+        case .readyToPlay:
+            let d = item.duration.seconds
+            log("readyToPlay duration=\(d) current=\(item === current) next=\(item === next)")
+            if item === current {
+                if d.isFinite && d > 0 { emit(.duration, d) }
+                if let start = pendingStart.removeValue(forKey: ObjectIdentifier(item)), start > 0.5,
+                   currentSeconds() < start - 1 {
+                    player.seek(to: CMTime(seconds: start, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+                }
+            }
+        case .failed:
+            let message = item.error?.localizedDescription ?? "Couldn't play this track."
+            log("item failed: \(message) current=\(item === current) next=\(item === next)")
+            failed(item, message)
+        default:
+            break
+        }
+    }
+
+    /// An item that cannot play. The lookahead's failure only evicts it; the current one's moves
+    /// the queue on, as mpv walks into the next playlist entry.
+    private func failed(_ item: AVPlayerItem, _ message: String) {
+        if item === next {
+            player.remove(item)
+            forget(item)
+            next = nil
+            emit(.lookaheadFailed, 0, message)
+        } else if item === current {
+            player.remove(item)
+            forget(item)
+            current = next
+            next = nil
+            shared.idle = current == nil
+            if current == nil { lastPosition = -1 }
+            applyVolume()
+            emit(.trackFailed, 0, message)
+            publishState()
+        }
+    }
+
+    @objc private func itemFailedMidway(_ n: Notification) {
+        guard let item = n.object as? AVPlayerItem else { return }
+        let err = (n.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error)?.localizedDescription
+        DispatchQueue.main.async { self.failed(item, err ?? "The stream stopped.") }
+    }
+
+    @objc private func itemEnded(_ n: Notification) {
+        guard let item = n.object as? AVPlayerItem else { return }
+        DispatchQueue.main.async {
+            guard item === self.current else { return }
+            if self.loopOn {
+                self.player.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero)
+                if !self.paused { self.player.play(); self.player.rate = self.rate }
+                self.lastPosition = -1
+                emit(.looped)
+                return
+            }
+            self.forget(item)
+            if let upcoming = self.next {
+                // AVQueuePlayer has already moved on to it.
+                self.current = upcoming
+                self.next = nil
+                self.lastPosition = -1
+                self.applyVolume()
+                emit(.advanced)
+                let d = upcoming.duration.seconds
+                if upcoming.status == .readyToPlay && d.isFinite && d > 0 { emit(.duration, d) }
+            } else {
+                self.current = nil
+                self.lastPosition = -1
+                shared.idle = true
+                emit(.trackEnded)
+            }
+            self.publishState()
+        }
+    }
+
+    // MARK: commands (main thread)
+
+    func load(_ url: String, _ headers: String, start: Double, paused: Bool, gainDb: Double) {
+        player.removeAllItems()
+        if let c = current { forget(c) }
+        if let n = next { forget(n) }
+        current = nil
+        next = nil
+        lastPosition = -1
+        guard let item = makeItem(url, headers, gainDb: gainDb) else {
+            shared.idle = true
+            emit(.trackFailed, 0, "This track's address is not valid.")
+            publishState()
+            return
+        }
+        current = item
+        player.insert(item, after: nil)
+        if start > 0 {
+            pendingStart[ObjectIdentifier(item)] = start
+            player.seek(to: CMTime(seconds: start, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+        }
+        applyVolume()
+        self.paused = paused
+        if paused { player.pause() } else { startPlayback() }
+        publishState()
+    }
+
+    func enqueue(_ url: String, _ headers: String, gainDb: Double) {
+        guard current != nil else { return }
+        if let n = next {
+            player.remove(n)
+            forget(n)
+            next = nil
+        }
+        guard let item = makeItem(url, headers, gainDb: gainDb) else {
+            emit(.lookaheadFailed, 0, "This track's address is not valid.")
+            return
+        }
+        next = item
+        player.insert(item, after: current)
+    }
+
+    func clearNext() {
+        guard let n = next else { return }
+        player.remove(n)
+        forget(n)
+        next = nil
+    }
+
+    func play() {
+        paused = false
+        if current != nil { startPlayback() }
+        publishState()
+    }
+
+    func pause() {
+        paused = true
+        player.pause()
+        publishState()
+    }
+
+    func stop() {
+        player.pause()
+        player.removeAllItems()
+        if let c = current { forget(c) }
+        if let n = next { forget(n) }
+        current = nil
+        next = nil
+        lastPosition = -1
+        publishState()
+    }
+
+    func seek(_ secs: Double) {
+        guard current != nil else { return }
+        player.seek(to: CMTime(seconds: secs, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] done in
+            guard done, let self = self else { return }
+            DispatchQueue.main.async {
+                let t = self.currentSeconds()
+                self.lastPosition = t
+                shared.setClock(t, rate: self.paused ? 0 : Double(self.rate))
+                emit(.position, t)
+                NowPlaying.instance.setRate(self.paused ? 0 : 1, elapsed: t)
+            }
+        }
+    }
+
+    func setVolume(_ v: Double) {
+        userVolume = Float(max(0, min(1, v)))
+        applyVolume()
+    }
+
+    func setGain(_ db: Double) {
+        guard let c = current else { return }
+        gains[ObjectIdentifier(c)] = Float(pow(10, db / 20))
+        applyVolume()
+    }
+
+    func setRate(_ r: Double) {
+        rate = Float(max(0.5, min(2, r)))
+        player.defaultRate = rate
+        if !paused && current != nil { player.rate = rate }
+    }
+
+    func setLoop(_ on: Bool) {
+        loopOn = on
+        // With repeat-one the item must stay, not advance into the lookahead.
+        player.actionAtItemEnd = on ? .none : .advance
+    }
+
+    // MARK: system events
+
+    @objc private func interrupted(_ n: Notification) {
+        guard let raw = n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+              let type = AVAudioSession.InterruptionType(rawValue: raw) else { return }
+        DispatchQueue.main.async {
+            if type == .began {
+                self.resumeAfterInterruption = !self.paused && self.current != nil
+                self.sessionActive = false
+                if !self.paused {
+                    self.paused = true
+                    shared.paused = true
+                    self.publishState()
+                }
+            } else {
+                let opts = (n.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt)
+                    .map(AVAudioSession.InterruptionOptions.init(rawValue:)) ?? []
+                if opts.contains(.shouldResume) && self.resumeAfterInterruption {
+                    shared.paused = false
+                    self.play()
+                }
+                self.resumeAfterInterruption = false
+            }
+        }
+    }
+
+    /// Headphones pulled or a Bluetooth device gone: pause, as every iPhone player does.
+    @objc private func routeChanged(_ n: Notification) {
+        guard let raw = n.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
+              AVAudioSession.RouteChangeReason(rawValue: raw) == .oldDeviceUnavailable else { return }
+        DispatchQueue.main.async {
+            if !self.paused {
+                shared.paused = true
+                self.pause()
+            }
+        }
+    }
+
+    @objc private func mediaServicesReset(_ n: Notification) {
+        DispatchQueue.main.async {
+            log("media services were reset")
+            self.sessionActive = false
+            self.configureSession()
+            emit(.audioDeviceLost)
+        }
+    }
+}
+
+// MARK: - Now Playing (lock screen, Control Center, CarPlay)
+
+final class NowPlaying {
+    static let instance = NowPlaying()
+
+    private var info: [String: Any] = [:]
+    private var artworkURL: String?
+    private var artwork: MPMediaItemArtwork?
+    private var remoteReady = false
+
+    func setUpRemoteCommands() {
+        guard !remoteReady else { return }
+        remoteReady = true
+        let r = MPRemoteCommandCenter.shared()
+        func on(_ cmd: MPRemoteCommand, _ kind: Int32) {
+            cmd.isEnabled = true
+            cmd.addTarget { _ in rust_fof_remote_command(kind, 0); return .success }
+        }
+        on(r.playCommand, 1)
+        on(r.pauseCommand, 2)
+        on(r.togglePlayPauseCommand, 3)
+        on(r.nextTrackCommand, 4)
+        on(r.previousTrackCommand, 5)
+        r.changePlaybackPositionCommand.isEnabled = true
+        r.changePlaybackPositionCommand.addTarget { e in
+            guard let e = e as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
+            rust_fof_remote_command(6, e.positionTime)
+            return .success
+        }
+        r.likeCommand.isEnabled = true
+        r.likeCommand.localizedTitle = "Like"
+        r.likeCommand.addTarget { _ in rust_fof_remote_command(7, 0); return .success }
+        r.skipForwardCommand.preferredIntervals = [15]
+        r.skipBackwardCommand.preferredIntervals = [15]
+        r.skipForwardCommand.addTarget { _ in rust_fof_remote_command(8, 15); return .success }
+        r.skipBackwardCommand.addTarget { _ in rust_fof_remote_command(9, 15); return .success }
+        // Previous / next on the lock screen, not 15 second skips.
+        r.skipForwardCommand.isEnabled = false
+        r.skipBackwardCommand.isEnabled = false
+    }
+
+    func set(_ json: String) {
+        guard let data = json.data(using: .utf8),
+              let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
+        var next: [String: Any] = [
+            MPMediaItemPropertyTitle: o["title"] as? String ?? "",
+            MPMediaItemPropertyArtist: o["artist"] as? String ?? "",
+            MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
+        ]
+        if let album = o["album"] as? String { next[MPMediaItemPropertyAlbumTitle] = album }
+        if let d = o["duration"] as? Double, d.isFinite, d > 0 { next[MPMediaItemPropertyPlaybackDuration] = d }
+        let pos = o["position"] as? Double ?? 0
+        next[MPNowPlayingInfoPropertyElapsedPlaybackTime] = pos.isFinite ? pos : 0
+        next[MPNowPlayingInfoPropertyPlaybackRate] = o["rate"] as? Double ?? 0
+        next[MPNowPlayingInfoPropertyDefaultPlaybackRate] = 1.0
+        let art = o["artworkUrl"] as? String
+        if art == artworkURL, let artwork = artwork {
+            next[MPMediaItemPropertyArtwork] = artwork
+        }
+        info = next
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+        if let art = art, art != artworkURL {
+            artworkURL = art
+            artwork = nil
+            fetchArtwork(art)
+        }
+    }
+
+    func setRate(_ rate: Double, elapsed: Double) {
+        guard !info.isEmpty else { return }
+        info[MPNowPlayingInfoPropertyPlaybackRate] = rate
+        info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = elapsed
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+    }
+
+    func clear() {
+        info = [:]
+        artworkURL = nil
+        artwork = nil
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+    }
+
+    private func fetchArtwork(_ s: String) {
+        let url: URL?
+        if s.hasPrefix("/") { url = URL(fileURLWithPath: s) } else { url = URL(string: s) }
+        guard let url = url else { return }
+        URLSession.shared.dataTask(with: url) { data, _, _ in
+            guard let data = data, let image = UIImage(data: data) else { return }
+            let art = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+            DispatchQueue.main.async {
+                guard self.artworkURL == s, !self.info.isEmpty else { return }
+                self.artwork = art
+                self.info[MPMediaItemPropertyArtwork] = art
+                MPNowPlayingInfoCenter.default().nowPlayingInfo = self.info
+            }
+        }.resume()
+    }
+}
+
+// MARK: - C entry points for Rust
+
+private func str(_ p: UnsafePointer<CChar>?) -> String {
+    p.map { String(cString: $0) } ?? ""
+}
+
+/// Runs on the main thread, creating the engine on first use. Rust calls from its own threads.
+private func onMain(_ f: @escaping (FofAudio) -> Void) {
+    if Thread.isMainThread {
+        f(FofAudio.instance)
+    } else {
+        DispatchQueue.main.async { f(FofAudio.instance) }
+    }
+}
+
+@_cdecl("fof_audio_load")
+public func fof_audio_load(_ url: UnsafePointer<CChar>?, _ headers: UnsafePointer<CChar>?, _ start: Double, _ paused: Bool, _ gainDb: Double) {
+    let (u, h) = (str(url), str(headers))
+    shared.idle = false
+    shared.paused = paused
+    shared.setClock(max(0, start), rate: 0)
+    onMain { $0.load(u, h, start: start, paused: paused, gainDb: gainDb) }
+}
+
+@_cdecl("fof_audio_enqueue")
+public func fof_audio_enqueue(_ url: UnsafePointer<CChar>?, _ headers: UnsafePointer<CChar>?, _ gainDb: Double) {
+    let (u, h) = (str(url), str(headers))
+    onMain { $0.enqueue(u, h, gainDb: gainDb) }
+}
+
+@_cdecl("fof_audio_clear_next")
+public func fof_audio_clear_next() {
+    onMain { $0.clearNext() }
+}
+
+@_cdecl("fof_audio_play")
+public func fof_audio_play() {
+    shared.paused = false
+    onMain { $0.play() }
+}
+
+@_cdecl("fof_audio_pause")
+public func fof_audio_pause() {
+    shared.paused = true
+    onMain { $0.pause() }
+}
+
+@_cdecl("fof_audio_stop")
+public func fof_audio_stop() {
+    shared.idle = true
+    onMain { $0.stop() }
+}
+
+@_cdecl("fof_audio_seek")
+public func fof_audio_seek(_ secs: Double) {
+    onMain { $0.seek(secs) }
+}
+
+@_cdecl("fof_audio_set_volume")
+public func fof_audio_set_volume(_ v: Double) {
+    onMain { $0.setVolume(v) }
+}
+
+@_cdecl("fof_audio_set_rate")
+public func fof_audio_set_rate(_ r: Double) {
+    onMain { $0.setRate(r) }
+}
+
+@_cdecl("fof_audio_set_gain")
+public func fof_audio_set_gain(_ db: Double) {
+    onMain { $0.setGain(db) }
+}
+
+@_cdecl("fof_audio_set_loop")
+public func fof_audio_set_loop(_ on: Bool) {
+    onMain { $0.setLoop(on) }
+}
+
+/// Crossfade is not done on iPhone yet; tracks change gaplessly instead.
+@_cdecl("fof_audio_set_crossfade")
+public func fof_audio_set_crossfade(_ secs: Double) {}
+
+@_cdecl("fof_audio_clock")
+public func fof_audio_clock() -> Double {
+    shared.clock
+}
+
+@_cdecl("fof_audio_is_idle")
+public func fof_audio_is_idle() -> Bool {
+    shared.idle
+}
+
+@_cdecl("fof_audio_is_paused")
+public func fof_audio_is_paused() -> Bool {
+    shared.paused
+}
+
+@_cdecl("fof_nowplaying_set")
+public func fof_nowplaying_set(_ json: UnsafePointer<CChar>?) {
+    let s = str(json)
+    DispatchQueue.main.async {
+        _ = FofAudio.instance
+        NowPlaying.instance.set(s)
+    }
+}
+
+@_cdecl("fof_nowplaying_clear")
+public func fof_nowplaying_clear() {
+    DispatchQueue.main.async { NowPlaying.instance.clear() }
+}
