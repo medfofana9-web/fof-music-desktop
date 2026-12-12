@@ -90,6 +90,10 @@ notify-rust = "4"
 # iPhone: the AVPlayer audio backend, renamed to `player` in lib.rs so every call site is shared.
 [target.'cfg(target_os = "ios")'.dependencies]
 player-ios = { path = "../crates/player-ios" }
+# rustypipe's QuickJS ships pregenerated bindings for desktop targets only; on iOS they are generated
+# at build time (libclang from Xcode). Only this target's feature set changes; desktop keeps the
+# bundled bindings.
+rquickjs-sys = { version = "0.9", features = ["bindgen"] }
 
 [dev-dependencies]
 # Mock runtime for the IPC guard test (lib.rs `only_ui`).

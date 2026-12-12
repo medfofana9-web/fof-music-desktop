@@ -64,6 +64,20 @@ jobs:
           workspaces: . -> target
           cache-on-failure: true
 
+      # rustypipe's QuickJS (rquickjs-sys) has no pregenerated bindings for iOS, so bindgen makes
+      # them (src-tauri/Cargo.toml) and needs the iOS SDK headers rather than the Mac's.
+      - name: SDK paths for bindgen
+        run: |
+          set -euo pipefail
+          IOS_SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
+          SIM_SDK="$(xcrun --sdk iphonesimulator --show-sdk-path)"
+          {
+            echo "LIBCLANG_PATH=$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/lib"
+            echo "BINDGEN_EXTRA_CLANG_ARGS_aarch64_apple_ios=--target=arm64-apple-ios16.0 -isysroot $IOS_SDK"
+            echo "BINDGEN_EXTRA_CLANG_ARGS_aarch64_apple_ios_sim=--target=arm64-apple-ios16.0-simulator -isysroot $SIM_SDK"
+          } >> "$GITHUB_ENV"
+          xcodebuild -version
+
       - name: xcodegen
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"
