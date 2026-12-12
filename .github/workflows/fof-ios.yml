@@ -93,7 +93,11 @@ jobs:
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"
           HOMEBREW_NO_INSTALL_CLEANUP: "1"
-        run: brew install xcodegen
+        # `tauri ios init` installs these itself when they are missing (cargo-mobile2's apple deps),
+        # through a Homebrew that auto-updates first; on the Intel runner that sat for 15+ minutes.
+        run: |
+          brew install xcodegen libimobiledevice
+          command -v pod || echo "cocoapods missing; init will try to install it"
 
       - name: Tauri CLI
         # Same pin as the Mac workflow (see the note there).
@@ -127,9 +131,13 @@ jobs:
 
       - name: Generate the Xcode project
         working-directory: src-tauri
+        timeout-minutes: 20
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
         run: |
           set -euo pipefail
-          tauri ios init --ci 2>&1 | tee ../out/logs/tauri-ios-init.log
+          tauri ios init --ci < /dev/null 2>&1 | tee ../out/logs/tauri-ios-init.log
           # Real-sized app icons from the desktop artwork (written into gen/apple).
           tauri icon icons/icon.png 2>&1 | tail -5 || echo "::warning::tauri icon failed"
           cd gen/apple
