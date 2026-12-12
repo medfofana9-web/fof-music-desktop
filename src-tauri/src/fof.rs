@@ -2,6 +2,9 @@
 // only_ui in lib.rs and the capability list allow only the bundled player and mini.
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 
+#[cfg(target_os = "ios")]
+use crate::ios_window_ext::MobileWindowExt as _;
+
 const LIBRARY: &str = "https://medfofana9-web.github.io/cadence/#/quran";
 const LABEL: &str = "fof-library";
 

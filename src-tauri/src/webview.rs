@@ -32,6 +32,9 @@ use serde_json::Value;
 use tauri::webview::PageLoadEvent;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 
+#[cfg(target_os = "ios")]
+use crate::ios_window_ext::MobileBuilderExt as _;
+
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error("webview '{0}' does not exist")]
