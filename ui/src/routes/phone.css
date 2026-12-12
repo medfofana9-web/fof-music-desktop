@@ -414,3 +414,9 @@ html[data-phone] [data-phone-full] {
 html[data-phone] .phone-settings kbd {
 	display: none;
 }
+
+/* Artist grids (round covers) take three to a row: two left each face the size of the screen. */
+html[data-phone] [data-app-main] .card-grid:has(> * .aspect-square.rounded-full) {
+	--card-w: calc((100vw - var(--safe-left) - var(--safe-right) - 32px - 28px) / 3);
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+}

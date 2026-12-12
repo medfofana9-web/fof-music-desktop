@@ -39,6 +39,10 @@ function mark() {
 	const root = document.documentElement;
 	root.toggleAttribute('data-phone', platform.isPhone);
 	root.toggleAttribute('data-landscape', platform.isPhone && platform.landscape);
+	// An app, not a page: no pinch zoom or double-tap zoom on the phone.
+	const meta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+	if (meta && platform.isPhone && !meta.content.includes('user-scalable'))
+		meta.content += ', maximum-scale=1, user-scalable=no';
 }
 
 if (browser) {
