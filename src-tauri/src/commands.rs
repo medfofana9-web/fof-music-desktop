@@ -589,7 +589,7 @@ pub async fn get_global_hotkeys(
 #[derive(serde::Serialize)]
 pub struct HotkeyCommand {
     /// The program to run: the AppImage file itself (its inner binary moves on every launch), else
-    /// this executable. `limusic-app` alone is on PATH only for the deb and rpm.
+    /// this executable. `fof-music-desktop` alone is on PATH only for the deb and rpm.
     program: String,
     /// Hyprland has no keyboard settings page, so Settings shows the config line to add.
     hyprland: bool,
@@ -605,7 +605,7 @@ pub fn global_hotkeys_on_wayland() -> Option<HotkeyCommand> {
     let program = std::env::var("APPIMAGE")
         .ok()
         .or_else(|| std::env::current_exe().ok().map(|p| p.display().to_string()))
-        .unwrap_or_else(|| "limusic-app".into());
+        .unwrap_or_else(|| "fof-music-desktop".into());
     // Pasted into a shell command line, so a path with a space needs its quotes.
     let program = if program.contains(' ') { format!("'{program}'") } else { program };
     let hyprland = std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some();
@@ -811,7 +811,7 @@ fn tally_data_dir(dir: &std::path::Path) -> StorageUsage {
             "models" | "runtime" => &mut u.models,
             // Also a quarantined `limusic.corrupt-<stamp>.sqlite`.
             n if n.starts_with("limusic.") && n.contains("sqlite") => &mut u.library,
-            n if n.starts_with("limusic.") => &mut u.other,
+            n if n.starts_with("limusic.") || n.starts_with("fof-music.log") => &mut u.other,
             "cipher_cache" | "covers" | "app-icon.png" => &mut u.other,
             _ => &mut u.web,
         };
@@ -3578,7 +3578,7 @@ pub async fn release_notes() -> Result<Vec<ReleaseNote>, String> {
     }
     let releases: Vec<GhRelease> = crate::http::client()
         .get("https://api.github.com/repos/medfofana9-web/fof-music-desktop/releases?per_page=20")
-        .header("User-Agent", concat!("Limusic/", env!("CARGO_PKG_VERSION")))
+        .header("User-Agent", concat!("FOF-Music/", env!("CARGO_PKG_VERSION")))
         .header("Accept", "application/vnd.github+json")
         .timeout(std::time::Duration::from_secs(15))
         .send()
@@ -3609,7 +3609,7 @@ pub async fn release_notes() -> Result<Vec<ReleaseNote>, String> {
 /// Tauri's Linux updater knows one trick: rewrite an AppImage in place. It takes the path from
 /// `Env::appimage` and, when that is unset, falls back to `current_exe()` and writes the downloaded
 /// AppImage bytes over whatever it finds there. On the `.rpm` and on distro packages (the AUR's
-/// `limusic-bin`) that is a package-manager-owned `/usr/bin/limusic-app`: it fails on permissions
+/// `limusic-bin`) that is a package-manager-owned `/usr/bin/fof-music-desktop`: it fails on permissions
 /// rather than doing damage, but offering the button at all is a lie. Those users update through
 /// their package manager, so the UI shows them a download link instead.
 ///
@@ -3704,7 +3704,7 @@ pub fn quit_app(app: tauri::AppHandle) {
 // --- Diagnostics ----------------------------------------------------------------------------
 
 /// The bug-report blob for Settings ▸ About: environment header plus the redacted tail of
-/// `limusic.log`. See `crate::diagnostics`.
+/// `fof-music.log`. See `crate::diagnostics`.
 #[tauri::command]
 pub fn diagnostics(app: tauri::AppHandle, state: St<'_>) -> String {
     crate::diagnostics::report(&app, &state.db)
@@ -4209,7 +4209,7 @@ mod tests {
         put("limusic.sqlite", 100);
         put("limusic.sqlite-wal", 10);
         put("limusic.corrupt-1.sqlite", 1);
-        put("limusic.log", 5);
+        put("fof-music.log", 5);
         put("audio-cache/a", 20);
         put("karaoke-cache/x/y.flac", 300);
         put("models/m.onnx", 40);

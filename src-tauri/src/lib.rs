@@ -500,8 +500,8 @@ fn keep_on_screen(w: &tauri::WebviewWindow) {
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
-/// Logs to stdout **and** to `<app data>/limusic.log`, truncated each launch (the previous run is
-/// kept as `limusic.log.1`).
+/// Logs to stdout **and** to `<app data>/fof-music.log`, truncated each launch (the previous run is
+/// kept as `fof-music.log.1`).
 ///
 /// The filter names `app_lib`, the `[lib]` name, because that is what every tracing target in this
 /// crate carries (`app_lib::orchestrator`). It said `limusic_app` until 2026-08-29, which only ever
@@ -520,8 +520,8 @@ fn init_logging(dir: &std::path::Path) {
         tracing_subscriber::EnvFilter::try_from_default_env()
             .unwrap_or_else(|_| "info,app_lib=debug,ort=warn,flacenc=warn".into())
     };
-    let path = dir.join("limusic.log");
-    let _ = std::fs::rename(&path, dir.join("limusic.log.1"));
+    let path = dir.join("fof-music.log");
+    let _ = std::fs::rename(&path, dir.join("fof-music.log.1"));
     // ponytail: one file per launch, no size cap. A run long enough to matter is a run whose log
     // someone wants anyway; add rotation if that stops being true.
     let file = std::fs::File::create(&path).ok().map(std::sync::Mutex::new);
@@ -678,7 +678,7 @@ fn x11_reachable() -> bool {
 /// `main.rs` sets `windows_subsystem = "windows"` in release, so a panic here writes to a stderr
 /// that is not connected to anything: the user sees a process start and disappear, with no window,
 /// no console and no log line. `init_logging` has already run by the time any caller gets here, so
-/// this reaches limusic.log (the writer is unbuffered, so the line lands before the exit).
+/// this reaches fof-music.log (the writer is unbuffered, so the line lands before the exit).
 ///
 /// There is deliberately no dialog, although the dialog plugin is registered. `setup` runs on the
 /// main thread inside the event loop's `Ready` handler, and the plugin shows a message box by
@@ -721,7 +721,7 @@ fn webview2_failed() -> ! {
 static AUTOSTARTED: AtomicBool = AtomicBool::new(false);
 const RESTARTED_ENV: &str = "LIMUSIC_RESTARTED";
 
-/// What a cold launch was given, so `limusic-app 'https://music.youtube.com/watch?v=…'` or a
+/// What a cold launch was given, so `fof-music-desktop 'https://music.youtube.com/watch?v=…'` or a
 /// `limusic://…` deep link opens once the SPA has mounted (#348). Taken once by
 /// `take_launch_args`, which flips this to `None`; any link arriving after that is emitted
 /// directly as `open-link`. Raw strings either way: the UI decides what is a link, so there is
@@ -978,7 +978,7 @@ pub fn run() {
     // (Windows) pointing somewhere else, or the second copy opens the first one's SQLite file and
     // the two fight over it, which is what the guard exists to prevent:
     //
-    //     LIMUSIC_MULTI=1 XDG_DATA_HOME=/tmp/limusic-b ./target/debug/limusic-app
+    //     LIMUSIC_MULTI=1 XDG_DATA_HOME=/tmp/limusic-b ./target/debug/fof-music-desktop
     if std::env::var_os("LIMUSIC_MULTI").is_none() {
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             // A hotkey bound in the desktop's own settings: run it, leave the window where it is.
@@ -987,7 +987,7 @@ pub fn run() {
                 return;
             }
             tray::show_main(app);
-            // `limusic-app <link>` against this instance (#348). argv[0] leads on every platform.
+            // `fof-music-desktop <link>` against this instance (#348). argv[0] leads on every platform.
             if args.len() > 1 {
                 dispatch_open_links(app, args[1..].to_vec());
             }

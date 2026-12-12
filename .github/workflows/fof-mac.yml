@@ -215,7 +215,7 @@ jobs:
           set -euo pipefail
           APP="target/release/bundle/macos/FOF Music.app"
           # The executable inside the bundle is NOT named after the bundle: productName names the
-          # .app, the cargo package names the binary (limusic-app). Ask the bundle rather than
+          # .app, the cargo package names the binary (fof-music-desktop). Ask the bundle rather than
           # guessing, so a rename of either can't quietly break this.
           BIN="$APP/Contents/MacOS/$(plutil -extract CFBundleExecutable raw "$APP/Contents/Info.plist")"
           [ -x "$BIN" ] || { echo "::error::no executable at $BIN"; ls -l "$APP/Contents/MacOS"; exit 1; }

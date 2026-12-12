@@ -1,8 +1,8 @@
 //! The text a user hands over when something breaks: what this machine is, plus the tail of
-//! `limusic.log` with the secrets taken out.
+//! `fof-music.log` with the secrets taken out.
 //!
 //! A report used to cost a round of questions (version, distro, how they installed it) and then
-//! walking someone to `~/.local/share/limusic/limusic.log` by hand. This is that conversation,
+//! walking someone to `~/.local/share/limusic/fof-music.log` by hand. This is that conversation,
 //! precomputed, behind one button in Settings ▸ About.
 //!
 //! Redaction is the part that is not allowed to be lazy. The blob is written to be pasted into a
@@ -216,15 +216,15 @@ fn include_previous(uptime: Option<Duration>, current_bytes: u64) -> bool {
 
 /// The log to include: this run, preceded by the previous one when this run has barely started.
 fn log_text(dir: &Path, budget: usize, uptime: Option<Duration>) -> String {
-    let current = dir.join("limusic.log");
-    let previous = dir.join("limusic.log.1");
+    let current = dir.join("fof-music.log");
+    let previous = dir.join("fof-music.log.1");
     let mut text = String::new();
     let current_bytes = std::fs::metadata(&current).map(|m| m.len()).unwrap_or(0);
     if include_previous(uptime, current_bytes) {
         if let Some(t) = tail(&previous, PREVIOUS_RUN_CHARS.min(budget / 2)) {
-            text.push_str("=== previous run (limusic.log.1) ===\n");
+            text.push_str("=== previous run (fof-music.log.1) ===\n");
             text.push_str(&t);
-            text.push_str("\n=== this run (limusic.log) ===\n");
+            text.push_str("\n=== this run (fof-music.log) ===\n");
         }
     }
     let left = budget.saturating_sub(text.len());
@@ -414,12 +414,12 @@ mod tests {
         let dir = std::env::temp_dir().join("limusic-diag-prev-test");
         std::fs::create_dir_all(&dir).unwrap();
         let line = "x".repeat(99) + "\n";
-        std::fs::write(dir.join("limusic.log.1"), line.repeat(1000)).unwrap();
-        std::fs::write(dir.join("limusic.log"), line.repeat(1000)).unwrap();
+        std::fs::write(dir.join("fof-music.log.1"), line.repeat(1000)).unwrap();
+        std::fs::write(dir.join("fof-music.log"), line.repeat(1000)).unwrap();
 
         let young = log_text(&dir, 60_000, Some(Duration::from_secs(60)));
-        let (prev, this) = young.split_once("=== this run (limusic.log) ===").unwrap();
-        assert!(prev.starts_with("=== previous run (limusic.log.1) ===\n"), "{prev}");
+        let (prev, this) = young.split_once("=== this run (fof-music.log) ===").unwrap();
+        assert!(prev.starts_with("=== previous run (fof-music.log.1) ===\n"), "{prev}");
         assert!(prev.len() <= PREVIOUS_RUN_CHARS + 64, "{}", prev.len());
         assert!(this.len() > 30_000, "{}", this.len());
 

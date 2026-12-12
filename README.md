@@ -10,6 +10,11 @@ The preview targets Apple silicon with macOS 15 or newer. The disk image contain
 
 ## Personal library
 
+Select **Personal library** and sign in with your FOF email and password to browse cloud songs and playlists. The native player requests a temporary playback link when loading a personal song. Use **Refresh** after editing your library on the web. Quran, Hadith, prayer and sleep open in a separate web window.
+
+## FOF Connect
+
+Select **Connect iPhone** on the Mac. Open **Home → FOF Connect** on the phone and enter the private code. Anyone with that code can control playback until you disconnect. Keep the Mac awake. Use **Send to Mac** or **Play here** for personal songs found on both devices. Up to 20 upcoming personal songs transfer. Streaming songs support remote controls only.
 
 
 ## Source and license

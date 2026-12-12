@@ -22,6 +22,7 @@
 	type Role = Member['role'];
 
 	let allowed = $state(true);
+	let profile = $state.raw<Member | null>(null);
 	let loading = $state(true);
 	let loadError = $state('');
 	let members = $state.raw<Member[]>([]);
@@ -128,7 +129,7 @@
 				class="flex w-full cursor-pointer items-center rounded-lg px-2.5 py-1.5 text-left text-sm hover:bg-muted"
 				onclick={() => {
 					menuFor = null;
-					api.openExternal(`https://limusic.app/lyrics/?u=${encodeURIComponent(m.handle)}`);
+					profile = m;
 				}}
 			>
 				{t('team.open_profile')}
@@ -306,4 +307,15 @@
 			</AlertDialog.Action>
 		</AlertDialog.Footer>
 	</AlertDialog.Content>
+</AlertDialog.Root>
+
+<AlertDialog.Root open={!!profile} onOpenChange={(v)=>{if(!v)profile=null}}>
+  <AlertDialog.Content>
+    {#if profile}
+      <AlertDialog.Title>{profile.handle}</AlertDialog.Title>
+      <AlertDialog.Description>{profile.role} · {profile.approved} approved · {profile.rejected} rejected</AlertDialog.Description>
+      {#if profile.reviews}<p>{profile.reviews.total} reviews · {profile.reviews.fixed} corrections</p>{/if}
+    {/if}
+    <AlertDialog.Cancel>Close</AlertDialog.Cancel>
+  </AlertDialog.Content>
 </AlertDialog.Root>

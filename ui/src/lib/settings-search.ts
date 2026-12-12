@@ -316,7 +316,6 @@ const TABLE: [SettingsTab, K | null, Row[]][] = [
 		'settings.sections.support',
 		[
 			['settings.about.discord', 'settings.about.discord_hint'],
-			['settings.about.kofi', 'settings.about.kofi_hint']
 		]
 	],
 	[

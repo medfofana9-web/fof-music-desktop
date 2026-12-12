@@ -71,7 +71,7 @@ function logo(ctx: CanvasRenderingContext2D, x: number, y: number, size: number,
 	ctx.scale(size / 200, size / 200);
 	ctx.fillStyle = color;
 	ctx.fill(new Path2D(RIND));
-	ctx.fill(new Path2D(NOTE));
+	ctx.fill(new Path2D(NOTE), "evenodd");
 	ctx.restore();
 }
 

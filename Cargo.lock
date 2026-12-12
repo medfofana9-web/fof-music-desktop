@@ -3523,7 +3523,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "limusic-app"
+name = "fof-music-desktop"
 version = "1.6.0-rc.3"
 dependencies = [
  "any_ascii",
