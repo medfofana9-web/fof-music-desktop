@@ -25,6 +25,7 @@ import { friendlyNetError, isUnreachable } from './neterr';
 import { whenBackOnline } from './reconnect';
 import { holdCounter } from './hold';
 import { parseScrobbleConfig } from './scrobble';
+import { platform } from './platform.svelte';
 
 export const playback = $state({
 	now: null as NowPlaying | null,
@@ -383,7 +384,9 @@ export function forgetVideoUrl(videoId: string) {
 
 /** No-op when the user has turned the auto-open off (#64): playback starts, the view stays put. */
 export const openPlayer = () => {
-	if (appearance.openPlayerOnPlay) np.open = true;
+	// Not on the iPhone: there the mini player is the answer to "it's playing", and covering the
+	// list you just picked from would cost the next pick a swipe.
+	if (appearance.openPlayerOnPlay && !platform.isPhone) np.open = true;
 };
 
 /** Play one track (a search row, a song card, a shelf), and show it. */

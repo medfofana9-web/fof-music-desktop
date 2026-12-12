@@ -5,7 +5,8 @@
 	import { fade, fly } from 'svelte/transition';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
-	import { ArrowTurnBackwardIcon, InfinityIcon } from '@hugeicons/core-free-icons';
+	import { ArrowTurnBackwardIcon, DragDropVerticalIcon, InfinityIcon } from '@hugeicons/core-free-icons';
+	import { platform } from '$lib/platform.svelte';
 	import TrackRow from '$lib/components/TrackRow.svelte';
 	import NowPlayingPill from '$lib/components/NowPlayingPill.svelte';
 	import { Button } from '$lib/components/ui/button';
@@ -63,6 +64,35 @@
 		if (to !== null) api.moveInQueue(dragFrom!, to);
 		dragFrom = null;
 		dropAt = null;
+	}
+
+	// iPhone: no HTML drag and drop on touch, so each movable row gets a grip that drives the same
+	// dragFrom/dropAt/onDrop as the desktop drag. The list scrolls itself near its edges.
+	let touchScroll = 0;
+	function gripDown(e: PointerEvent, i: number) {
+		e.preventDefault();
+		e.stopPropagation();
+		(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+		dragFrom = i;
+		dropAt = i;
+	}
+	function gripMove(e: PointerEvent) {
+		if (dragFrom === null || !el) return;
+		const box = el.getBoundingClientRect();
+		const edge = 56;
+		touchScroll = e.clientY < box.top + edge ? -8 : e.clientY > box.bottom - edge ? 8 : 0;
+		if (touchScroll) el.scrollTop += touchScroll;
+		const hit = document
+			.elementFromPoint(box.left + box.width / 2, e.clientY)
+			?.closest<HTMLElement>('[data-row]');
+		if (!hit) return;
+		const i = Number(hit.dataset.i);
+		const r = hit.getBoundingClientRect();
+		dropAt = e.clientY < r.top + r.height / 2 ? i : i + 1;
+	}
+	function gripUp() {
+		touchScroll = 0;
+		if (dragFrom !== null) onDrop();
 	}
 
 	// One list in play order, autoplay's continuation under its own divider (`queue.ts`).
@@ -296,7 +326,22 @@
 					removeLabel={t('player.remove_from_queue')}
 					playlistId={playback.queue.sourceId}
 					queueIndex={i}
+					trailing={platform.isPhone && canDrag(i) ? grip : undefined}
 				/>
+				{#snippet grip()}
+					<!-- svelte-ignore a11y_no_static_element_interactions -- the row's menu has Play next / remove -->
+					<span
+						class="-mr-1 flex size-11 shrink-0 touch-none items-center justify-center text-muted-foreground/70"
+						aria-hidden="true"
+						onpointerdown={(e) => gripDown(e, i)}
+						onpointermove={gripMove}
+						onpointerup={gripUp}
+						onpointercancel={gripUp}
+						onclick={(e) => e.stopPropagation()}
+					>
+						<HugeiconsIcon icon={DragDropVerticalIcon} class="size-5" />
+					</span>
+				{/snippet}
 			</div>
 		{/each}
 	</div>

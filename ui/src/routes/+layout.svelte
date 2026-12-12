@@ -68,6 +68,8 @@
 	import { initZoom } from '$lib/zoom.svelte';
 	import { initShortcuts } from '$lib/shortcuts';
 	import { initErrorLog } from '$lib/errlog';
+	import { platform } from '$lib/platform.svelte';
+	import PhoneShell from '$lib/components/phone/PhoneShell.svelte';
 	import {
 		updateState,
 		availableMessage,
@@ -311,6 +313,11 @@
 {#if isMini}
 	<MiniPlayer />
 {:else}
+	{#if platform.isPhone}
+	<!-- iPhone (docs/IOS.md): the same routes in the phone's own frame. Everything after the shell
+	     (dialogs, toasts, theater) is shared with the desktop. -->
+	<PhoneShell bind:scroller {children} />
+	{:else}
 	<!-- The window itself is transparent; this root paints the background and, when not maximized,
 	     rounds the corners (the compositor can't round an undecorated window for us on Linux).
 	     Theater mode counts as maximized here: it is fullscreen, and rounding it clips the corners
@@ -403,6 +410,7 @@
 			</div>
 		{/if}
 	</div>
+	{/if}
 
 	<!-- Theater mode covers everything, titlebar included, and puts the window in fullscreen for as
 	     long as it is mounted. Nothing playing means nothing to show, and that guard is also what

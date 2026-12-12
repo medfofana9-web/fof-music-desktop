@@ -7,6 +7,8 @@
 @import "@fontsource-variable/outfit";
 @import "@fontsource-variable/dm-sans";
 @import "@fontsource-variable/google-sans";
+/* The iPhone layout. Every rule in it is scoped to html[data-phone], which the Mac never sets. */
+@import "./phone.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -21,7 +23,10 @@
    default hover variant — gated behind @media (hover: hover) — never matches, silently killing
    every hover: and group-hover: utility in the app. Redefine hover to fire on a real :hover
    regardless of the pointer heuristic. (This is a desktop app; hover always applies.) */
-@custom-variant hover (&:hover);
+/* Not on the iPhone layout (html[data-phone], see phone.css): a tap leaves :hover stuck on whatever
+   was touched last, which lit rows and revealed hover-only buttons until the next tap elsewhere.
+   :where() keeps the specificity exactly what it was, so nothing changes on the desktop. */
+@custom-variant hover (&:where(html:not([data-phone]) *):hover);
 
 /* `.theme-default` as well as :root, so the default palette can be put on an element the way the
    presets are. The Appearance tab's miniatures (`ThemeMock.svelte`) carry `theme-<id>` and `dark`

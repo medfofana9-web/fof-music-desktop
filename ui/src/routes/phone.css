@@ -1,0 +1,416 @@
+/* iPhone layout (docs/IOS.md). Every rule here is scoped to `html[data-phone]`, which only
+   `$lib/platform.svelte.ts` sets, and only on a phone: the Mac never renders any of it.
+
+   Safe areas: `viewport-fit=cover` (app.html) hands the whole screen to the page, so the shell pads
+   itself by these. `--safe-*` exist so a dev build in a desktop browser can stand in a Dynamic
+   Island's insets (src/dev/), where env() is always 0. */
+html[data-phone] {
+	--safe-top: env(safe-area-inset-top, 0px);
+	--safe-bottom: env(safe-area-inset-bottom, 0px);
+	--safe-left: env(safe-area-inset-left, 0px);
+	--safe-right: env(safe-area-inset-right, 0px);
+	/* The bottom chrome, stacked: tab bar, then the mini player floating 6px over it. */
+	--tabbar-h: 50px;
+	--mini-h: 58px;
+	--mini-gap: 6px;
+	/* Page content stops above all of it, so nothing ever sits under the mini player. */
+	--phone-bottom: calc(var(--tabbar-h) + var(--safe-bottom));
+	--phone-header-h: 44px;
+	-webkit-text-size-adjust: 100%;
+	-webkit-tap-highlight-color: transparent;
+	/* The shell scrolls its own <main>; the document never moves, so iOS can't rubber-band the
+	   tab bar off the screen. */
+	overflow: hidden;
+	overscroll-behavior: none;
+}
+html[data-phone][data-sim-safe] {
+	--safe-top: var(--sim-top, 0px);
+	--safe-bottom: var(--sim-bottom, 0px);
+	--safe-left: var(--sim-left, 0px);
+	--safe-right: var(--sim-right, 0px);
+}
+html[data-phone] body {
+	overflow: hidden;
+	overscroll-behavior: none;
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-touch-callout: none;
+}
+/* Text you might want to copy stays selectable. */
+html[data-phone] :is(input, textarea, [contenteditable], .selectable) {
+	-webkit-user-select: text;
+	user-select: text;
+}
+/* Long-press opens our own menu, never iOS's link preview or image callout. */
+html[data-phone] :is(a, img) {
+	-webkit-touch-callout: none;
+	-webkit-user-drag: none;
+}
+
+/* --- type ------------------------------------------------------------------------------------
+   Same families and weights as the Mac (the theme's --font-sans / --font-heading). Only the
+   sizes move: the desktop's 12-13px secondary text is too small at arm's length. */
+html[data-phone] [data-app-main] {
+	font-size: 15px;
+}
+html[data-phone] [data-app-main] .text-xs {
+	font-size: 13px;
+	line-height: 1.35;
+}
+html[data-phone] [data-app-main] .text-sm,
+html[data-phone] [data-app-main] .text-\[13px\] {
+	font-size: 15px;
+	line-height: 1.35;
+}
+html[data-phone] [data-app-main] :is(.text-\[10px\], .text-\[11px\]) {
+	font-size: 12px;
+}
+
+/* Phone pages are laid out by the shell's edges, not the desktop's generous gutters. */
+html[data-phone] [data-app-main] :is(.px-6, .lg\:px-9, .p-6) {
+	padding-left: 16px;
+	padding-right: 16px;
+}
+
+/* --- rows and menus --------------------------------------------------------------------------
+   No hover on a phone, so whatever the Mac reveals on hover is either shown or reached by
+   long-press. The ⋯ stays (it is the visible way into the same menu long-press opens); the
+   hover-only thumbs make way, the rating is in that menu too. */
+html[data-phone] [data-track-menu] {
+	visibility: visible !important;
+	opacity: 1 !important;
+	min-width: 40px;
+	min-height: 44px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+}
+html[data-phone] [data-app-main] [data-ctx].group {
+	min-height: 60px;
+	padding-left: 4px;
+	padding-right: 0;
+	gap: 12px;
+	border-radius: 10px;
+}
+html[data-phone] [data-ctx].group .invisible.group-hover\:visible:not([data-track-menu]) {
+	display: none;
+}
+/* Pressing a row (long-press feedback, see `$lib/longpress`): a step back, as a native list does. */
+html[data-phone] [data-pressing] {
+	transform: scale(0.97);
+	transition: transform 0.18s cubic-bezier(0.2, 0, 0, 1);
+}
+html[data-phone] :is([data-ctx], [data-tap]) {
+	transition: transform 0.22s cubic-bezier(0.2, 0, 0, 1);
+}
+html[data-phone] :is(button, a, [role='button']):active {
+	-webkit-tap-highlight-color: transparent;
+}
+
+/* The ⋯ and right-click menus become an action sheet at the bottom, in reach of the thumb. The
+   popup keeps its own markup and items; only where it sits and how big its rows are changes. */
+html[data-phone] div[data-menu] {
+	position: fixed !important;
+	left: calc(10px + var(--safe-left)) !important;
+	right: calc(10px + var(--safe-right)) !important;
+	top: auto !important;
+	bottom: calc(10px + var(--safe-bottom)) !important;
+	max-height: calc(100dvh - var(--safe-top) - 72px);
+	overflow-y: auto;
+	min-width: 0 !important;
+	border-radius: 18px !important;
+	padding: 6px !important;
+	transform-origin: bottom center !important;
+	animation: phone-sheet-in 0.28s cubic-bezier(0.2, 0, 0, 1) both !important;
+	box-shadow: 0 -8px 40px rgb(0 0 0 / 0.35) !important;
+}
+html[data-phone] div[data-menu] :is(button, a) {
+	min-height: 48px;
+	padding-left: 14px !important;
+	padding-right: 14px !important;
+	font-size: 16px !important;
+	gap: 14px !important;
+	border-radius: 12px !important;
+}
+html[data-phone] div[data-menu] :is(button, a) svg {
+	width: 20px;
+	height: 20px;
+}
+html[data-phone] button[data-menu] {
+	background: rgb(0 0 0 / 0.38);
+	animation: phone-fade-in 0.2s ease-out both;
+}
+@keyframes phone-sheet-in {
+	from {
+		transform: translateY(24px);
+		opacity: 0;
+	}
+	to {
+		transform: none;
+		opacity: 1;
+	}
+}
+@keyframes phone-fade-in {
+	from {
+		opacity: 0;
+	}
+}
+
+/* Dialogs (add to playlist, new playlist, share…) rise from the bottom as sheets. */
+html[data-phone] [data-slot='dialog-content'] {
+	top: auto !important;
+	bottom: 0 !important;
+	left: 0 !important;
+	right: 0 !important;
+	translate: none !important;
+	transform: none;
+	width: 100% !important;
+	max-width: none !important;
+	max-height: calc(100dvh - var(--safe-top) - 12px);
+	border-radius: 22px 22px 0 0 !important;
+	padding-bottom: calc(16px + var(--safe-bottom));
+	overflow-y: auto;
+}
+html[data-phone] [data-slot='dialog-content'][data-phone-full] {
+	top: 0 !important;
+	max-height: none;
+	height: 100dvh;
+	border-radius: 0 !important;
+	padding: 0 !important;
+	border: 0 !important;
+}
+
+/* Thin scrollbars are a pointer affordance; iOS draws its own while you scroll. */
+html[data-phone] ::-webkit-scrollbar {
+	display: none;
+}
+
+/* Wider seek target for a finger, same look. */
+html[data-phone] input[type='range'].range {
+	height: 32px;
+}
+html[data-phone] input[type='range'].range::-webkit-slider-thumb {
+	opacity: 1;
+	height: 14px;
+	width: 14px;
+	margin-top: -5px;
+}
+
+/* Horizontal shelves snap card by card under the thumb. */
+html[data-phone] [data-app-main] .rail {
+	scroll-snap-type: x mandatory;
+	scroll-padding-inline: 16px;
+	-webkit-overflow-scrolling: touch;
+}
+html[data-phone] [data-app-main] .rail > * {
+	scroll-snap-align: start;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	html[data-phone] div[data-menu],
+	html[data-phone] button[data-menu] {
+		animation: none !important;
+	}
+	html[data-phone] [data-pressing] {
+		transform: none;
+	}
+}
+
+/* The header floats over the page (PhoneShell) and <main> is padded down by it. A page's artwork
+   wash reaches up under the header to the top of the screen, as it does under the Mac titlebar.
+   (Sticky bars need nothing: sticking is measured from <main>'s padding edge, below the header.) */
+html[data-phone] [data-app-main] .art-wash.top-0 {
+	top: calc(-1 * (var(--safe-top) + var(--phone-header-h)));
+}
+
+/* Card grids (Library, search categories): two columns that fill the width, rows pinned to the
+   card's real height for the same reason the desktop pins them (see .card-grid in layout.css). */
+html[data-phone] [data-app-main] .card-grid {
+	--card-w: calc((100vw - var(--safe-left) - var(--safe-right) - 32px - 14px) / 2);
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	grid-auto-rows: calc(var(--card-w) + 3.6rem);
+	column-gap: 14px;
+	row-gap: 8px;
+}
+html[data-phone][data-landscape] [data-app-main] .card-grid {
+	--card-w: calc((100vw - var(--safe-left) - var(--safe-right) - 32px - 42px) / 4);
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+html[data-phone] [data-app-main] .card-grid > * {
+	contain-intrinsic-size: auto calc(var(--card-w) + 3.6rem);
+}
+
+/* Pill tab rows scroll sideways under the thumb instead of squeezing their labels. */
+html[data-phone] [data-app-main] [data-slot='tabs-list'] {
+	max-width: calc(100% + 32px);
+	margin-left: -16px;
+	margin-right: -16px;
+	padding-left: 16px;
+	padding-right: 16px;
+	overflow-x: auto;
+	justify-content: flex-start;
+	scrollbar-width: none;
+	background: transparent;
+	gap: 8px;
+}
+html[data-phone] [data-app-main] [data-slot='tabs-list']:not([data-variant='line']) {
+	height: auto;
+	padding-top: 2px;
+	padding-bottom: 2px;
+}
+html[data-phone] [data-app-main] [data-slot='tabs-list']:not([data-variant='line']) > [data-slot='tabs-trigger'] {
+	flex: none;
+	min-height: 36px;
+	padding-left: 14px;
+	padding-right: 14px;
+	border-radius: 999px;
+	font-size: 15px;
+	background: color-mix(in oklab, var(--foreground) 7%, transparent);
+}
+html[data-phone] [data-app-main] [data-slot='tabs-list']:not([data-variant='line']) > [data-slot='tabs-trigger'][data-state='active'] {
+	background: var(--primary);
+	color: var(--primary-foreground);
+}
+
+/* Page titles at iOS large-title size, in the app's heading face. */
+html[data-phone] [data-app-main] h1.font-heading:is(.text-2xl, .text-3xl, .text-4xl) {
+	font-size: 32px;
+	line-height: 1.15;
+}
+html[data-phone] [data-app-main] .card-grid > * > [data-ctx] > [role='button'],
+html[data-phone] [data-app-main] .card-grid > [data-ctx] > [role='button'] {
+	padding: 0;
+}
+
+/* Album / playlist / artist heroes on the phone (the pages add .phone-hero / .phone-actions).
+   The hero runs up under the floating header, so its wash reaches the top of the screen. */
+html[data-phone] [data-app-main] .phone-hero {
+	margin-top: calc(-1 * (var(--safe-top) + var(--phone-header-h)));
+	padding-top: calc(var(--safe-top) + var(--phone-header-h));
+	display: flex;
+	flex-direction: column;
+}
+/* Play and Shuffle share the width, as two equal buttons; the rest stay round icons. */
+html[data-phone] [data-app-main] .phone-actions {
+	flex-wrap: nowrap;
+	gap: 10px;
+}
+html[data-phone] [data-app-main] .phone-actions > :is(button, [data-slot]):nth-child(-n + 2) {
+	flex: 1 1 0;
+	justify-content: center;
+	min-height: 46px;
+	font-size: 16px;
+	border-radius: 14px;
+	padding-left: 8px;
+	padding-right: 8px;
+	background: color-mix(in oklab, var(--foreground) 9%, transparent);
+	border: 0;
+	/* The bright step of the accent (the Mac sidebar's playing-from colour): the button's own
+	   crimson is a fill colour and too dark to read as text on a dark page. */
+	color: var(--sidebar-primary);
+}
+html[data-phone] [data-app-main] .phone-actions > :is(button, [data-slot]):nth-child(-n + 2) {
+	gap: 8px;
+	font-weight: 600;
+}
+/* The first is the page's main action (Play; Shuffle on an artist): the app's crimson, as on the Mac. */
+html[data-phone] [data-app-main] .phone-actions > :is(button, [data-slot]):first-child {
+	background: var(--primary);
+	color: var(--primary-foreground);
+}
+html[data-phone] [data-app-main] .phone-actions > :is(button, [data-slot]):nth-child(-n + 2) svg {
+	width: 20px;
+	height: 20px;
+}
+/* Everything after Play and Shuffle shrinks to a 46pt round icon. */
+html[data-phone] [data-app-main] .phone-actions > :nth-child(n + 3):is(button) {
+	flex: none;
+	width: 46px;
+	height: 46px;
+	padding: 0;
+	justify-content: center;
+	font-size: 0;
+	gap: 0;
+	border-radius: 999px;
+	background: color-mix(in oklab, var(--foreground) 9%, transparent);
+	border: 0;
+}
+html[data-phone] [data-app-main] .phone-actions > :nth-child(n + 3):is(button) svg {
+	width: 20px;
+	height: 20px;
+}
+html[data-phone] [data-app-main] .phone-cover {
+	width: min(62vw, 16rem);
+	height: min(62vw, 16rem);
+	border-radius: 14px;
+	box-shadow: 0 18px 50px -20px rgb(0 0 0 / 0.65);
+}
+
+/* Settings on the phone: one grouped list of sections, each pushing in full screen (SettingsDialog). */
+html[data-phone] .phone-settings [data-settings-tabs] {
+	gap: 0;
+	overflow: hidden;
+	border-radius: 14px;
+	background: var(--card);
+	border: 1px solid var(--border);
+}
+html[data-phone] .phone-settings [data-settings-tabs] > button {
+	min-height: 52px;
+	border-radius: 0;
+	padding-left: 16px;
+	font-size: 16px;
+	color: var(--foreground);
+	background: transparent;
+	box-shadow: none;
+	gap: 14px;
+}
+html[data-phone] .phone-settings [data-settings-tabs] > button + button {
+	border-top: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
+}
+html[data-phone] .phone-settings [data-settings-tabs] > button::after {
+	content: '';
+	margin-left: auto;
+	width: 8px;
+	height: 8px;
+	border-right: 2px solid var(--muted-foreground);
+	border-top: 2px solid var(--muted-foreground);
+	transform: rotate(45deg);
+	opacity: 0.6;
+	margin-right: 6px;
+}
+html[data-phone] .phone-settings [data-settings-tabs] > button svg {
+	color: var(--primary);
+	width: 20px;
+	height: 20px;
+}
+html[data-phone] .phone-settings input {
+	height: 44px;
+	font-size: 16px;
+}
+html[data-phone] [data-phone-full] [data-slot='dialog-close'] {
+	top: calc(var(--safe-top) + 10px);
+	right: 12px;
+}
+html[data-phone] .phone-settings [data-settings-header] h2 {
+	font-size: 17px;
+}
+html[data-phone] .phone-settings [data-settings-header] p {
+	display: none;
+}
+html[data-phone] .phone-settings :is(.text-sm) {
+	font-size: 15px;
+}
+html[data-phone] .phone-settings :is(.text-xs) {
+	font-size: 13px;
+}
+html[data-phone] .phone-settings .overflow-y-auto {
+	padding-left: 16px;
+	padding-right: 16px;
+	padding-bottom: calc(var(--safe-bottom) + 24px);
+}
+html[data-phone] [data-phone-full] {
+	background: var(--background) !important;
+}
+html[data-phone] .phone-settings kbd {
+	display: none;
+}
