@@ -248,7 +248,7 @@ export const isMixId = (id: string | undefined | null): boolean =>
 /** Anything with no YouTube item behind it: nothing to share, no radio, no account to save it to. */
 export const isLocalId = (id: string | undefined | null): boolean =>
 	!!id &&
-	(id.startsWith('FOF:') || id.startsWith(LOCAL_SONG_PREFIX) ||
+	(id.startsWith('FOF:') || id.startsWith('FOFURL:') || id.startsWith(LOCAL_SONG_PREFIX) ||
 		id.startsWith(LOCAL_ALBUM_PREFIX) ||
 		id.startsWith(LOCAL_ARTIST_PREFIX) ||
 		id.startsWith(LOCAL_PLAYLIST_PREFIX));

@@ -8,6 +8,7 @@
 </script>
 
 <script lang="ts">
+	import { platform } from '$lib/platform.svelte';
 	import { untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { afterNavigate, goto } from '$app/navigation';
@@ -358,7 +359,13 @@
 	function stickWatch(node: HTMLElement) {
 		const io = new IntersectionObserver(
 			([e]) => (stuck = !e.isIntersecting && e.boundingClientRect.top < (e.rootBounds?.top ?? 0)),
-			{ root: node.closest('main') }
+			// On the iPhone <main> is padded under a floating header: pinned starts at its padding edge.
+			{
+				root: node.closest('main'),
+				rootMargin: platform.isPhone
+					? `-${parseFloat(getComputedStyle(node.closest('main')!).paddingTop) || 0}px 0px 0px 0px`
+					: undefined
+			}
 		);
 		io.observe(node);
 		return () => io.disconnect();
@@ -414,7 +421,7 @@
 		<div class="absolute inset-0 bg-gradient-to-b from-transparent to-background"></div>
 	</div>
 
-	<h1 class="px-6 pt-10 font-heading text-4xl font-bold tracking-tight">{t('common.search')}</h1>
+	<h1 class="px-6 font-heading font-bold tracking-tight {platform.isPhone ? 'pt-2 text-[32px] leading-tight' : 'pt-10 text-4xl'}">{t('common.search')}</h1>
 
 	<div class="h-px" {@attach stickWatch}></div>
 	<div

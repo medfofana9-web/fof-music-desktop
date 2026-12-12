@@ -219,6 +219,7 @@
 <button
 	bind:this={menuTrigger}
 	type="button"
+	data-track-menu
 	class="{triggerClass} {menuOpen ? 'shown!' : ''}"
 	onclick={openMenu}
 	aria-label={t('a11y.track_options')}

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { platform } from '$lib/platform.svelte';
+	import PhonePersonal from '$lib/components/phone/PhonePersonal.svelte';
 	import { library as lib, data, login,logout,refresh,pairPhone,disconnect,extras,phone,syncPhone,stopPhone } from '$lib/fof.svelte';
 	import { choose } from '$lib/fof-library';
 	import { playPlaylist,playNext,addToQueue } from '$lib/api';
@@ -16,6 +18,10 @@
 		if(matches.length)void playPlaylist(matches,i,undefined,'Personal library',shuffle).catch(()=>toast.error('Playback could not start.'));
 	}
 </script>
+{#if platform.isPhone}
+<!-- iPhone: the same library in the main app's design (PhonePersonal). -->
+<PhonePersonal />
+{:else}
 <div class="mx-auto max-w-6xl space-y-5 p-6 lg:p-9">
 	<div class="flex flex-wrap items-center justify-between gap-3">
 		<div><p class="text-xs font-bold tracking-widest text-primary">FOF MUSIC</p><h1 class="font-heading text-3xl font-bold">Personal library</h1></div>
@@ -78,6 +84,7 @@
 		{#if matches.length>limit}<button class="pill" onclick={()=>limit+=80}>Show more</button>{/if}
 	{/if}
 </div>
+{/if}
 <style>
 	.pill{border:1px solid var(--border);border-radius:999px;padding:7px 13px;font-size:13px;white-space:nowrap;cursor:pointer}
 	.pill:hover{border-color:var(--primary)}.main{background:var(--primary);color:var(--primary-foreground)}

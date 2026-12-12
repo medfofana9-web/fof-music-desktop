@@ -4576,6 +4576,15 @@ impl AppState {
             if q.radio_seed.is_none() && crate::local::is_local_song(&last.video_id) {
                 return 0;
             }
+            // Spoken word (Quran, hadith, lectures, podcasts) is never followed by music: not when
+            // the queue was started as spoken word, and not when it is playing or ends on it.
+            let spoken = |i: Option<&SongItem>| i.is_some_and(|i| crate::fof::is_spoken(&i.video_id));
+            if q.source_id.as_deref().is_some_and(crate::fof::is_spoken_source)
+                || spoken(Some(last))
+                || spoken(q.items.get(q.current))
+            {
+                return 0;
+            }
             let seed = q.radio_seed.clone().unwrap_or_else(|| format!("RDAMVM{}", last.video_id));
             (last.video_id.clone(), seed)
         };
@@ -6767,7 +6776,7 @@ fn guest_insert_index(items: &[SongItem], current: usize) -> usize {
 /// time instead. A playlist on this machine has no YouTube radio, so it gets no seed either, while
 /// keeping its `source_id` (that is what the player's "Remove from this playlist" writes to).
 fn radio_seed_for(source_id: Option<String>) -> Option<String> {
-    source_id.filter(|id| !is_local_playlist(id)).map(|id| {
+    source_id.filter(|id| !is_local_playlist(id) && !crate::fof::is_spoken_source(id)).map(|id| {
         let id = id.strip_prefix("VL").unwrap_or(&id);
         // A mix id already *is* a radio playlist; wrapping it in another `RDAMPL` asks for a
         // playlist YouTube has never heard of. This is the seed that continues a mix past the page
@@ -7180,7 +7189,7 @@ fn is_mix(source_id: Option<&str>) -> bool {
 /// on this machine, nor a mix (YouTube generated its rows), nor an album, whose page already
 /// pairs its rows (`InnerTube::album`).
 fn playlist_context(source_id: Option<&str>) -> Option<String> {
-    let id = source_id.filter(|id| !is_local_playlist(id))?;
+    let id = source_id.filter(|id| !is_local_playlist(id) && !crate::fof::is_spoken_source(id))?;
     let id = id.strip_prefix("VL").unwrap_or(id);
     (!id.starts_with("RD") && !id.starts_with("OLAK5uy_")).then(|| id.to_owned())
 }
@@ -7496,7 +7505,7 @@ pub fn native_video() -> bool {
 /// realtime; the proxy re-issues it as bounded ranges, which are served at full speed, so both the
 /// first play and every seek start sooner. audioproxy.rs has the numbers and the kill-switch.
 pub(crate) fn mpv_stream_url(data: &PlaybackData) -> String {
-    if data.video_id.starts_with("FOF:") { return data.stream_url.clone(); }
+    if data.video_id.starts_with("FOF:") || crate::fof::is_spoken(&data.video_id) { return data.stream_url.clone(); }
     // A user proxy reaches mpv as `http-proxy` (#241), and ffmpeg would send the loopback request
     // through it, and it cannot reach our 127.0.0.1, so audio would go silent. Hand mpv the
     // googlevideo URL instead and let the user's proxy carry it: no chunked proxy, but working
@@ -9091,6 +9100,10 @@ mod tests {
         assert_eq!(radio_seed_for(None), None);
         // A playlist on this machine has no YouTube radio: autoplay seeds off the last track.
         assert_eq!(radio_seed_for(Some(format!("{LOCAL_PLAYLIST_PREFIX}7"))), None);
+        // Spoken word (Quran, lectures, podcasts) has no radio and no YouTube playlist behind it.
+        assert_eq!(radio_seed_for(Some("FOFSPOKEN:quran".into())), None);
+        assert_eq!(playlist_context(Some("FOFSPOKEN:quran")), None);
+        assert!(crate::local::is_local_song("FOFURL:aHR0cHM6Ly9leGFtcGxlLmNvbS9hLm1wMw"));
     }
 
     #[test]

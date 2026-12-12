@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { platform } from "$lib/platform.svelte";
     import { page } from "$app/state";
     import { goto } from "$app/navigation";
     import { HugeiconsIcon } from "@hugeicons/svelte";
@@ -241,7 +242,8 @@
     <div class="p-6"><ErrorState message={error} onRetry={() => load(id)} /></div>
 {:else if album}
     <!-- Header with the blurred album cover as a hero backdrop -->
-    <div class="content-in relative overflow-hidden">
+    <!-- iPhone: the hero reaches up under the floating header (PhoneShell), cover centred. -->
+    <div class="content-in relative overflow-hidden {platform.isPhone ? 'phone-hero' : ''}">
         <!-- The wash and its fade share one layer (`art-wash` on the wrapper): see HomeHero. -->
         <div class="art-wash absolute inset-0 overflow-hidden">
             {#if album.thumbnail}
@@ -258,24 +260,24 @@
             ></div>
         </div>
 
-        <div class="absolute right-6 top-6 z-10">
+        <div class="z-10 {platform.isPhone ? 'relative order-last px-4 pb-1' : 'absolute right-6 top-6'}">
             <TrackFilter bind:value={query} placeholder={t("common.search_this_album")} />
         </div>
 
-        <div class="relative flex flex-col gap-5 p-6 pt-10">
-            <div class="flex items-end gap-5">
+        <div class="relative flex flex-col gap-5 {platform.isPhone ? 'px-4 pt-2 pb-4' : 'p-6 pt-10'}">
+            <div class="flex gap-5 {platform.isPhone ? 'flex-col items-center text-center' : 'items-end'}">
                 <!-- Inline width/height so the size holds even against a stale dev-server CSS that -->
                 <!-- hasn't regenerated a newly-used spacing utility (would fall back to intrinsic size). -->
                 {#if album.thumbnail}
                     <img
                         src={thumb(album.thumbnail, 400)}
                         alt=""
-                        style="width:7rem;height:7rem"
+                        style={platform.isPhone ? "width:min(62vw,16rem);height:min(62vw,16rem)" : "width:7rem;height:7rem"}
                         class="shrink-0 rounded-xl object-cover shadow-2xl"
                     />
                 {:else}
                     <div
-                        style="width:7rem;height:7rem"
+                        style={platform.isPhone ? "width:min(62vw,16rem);height:min(62vw,16rem)" : "width:7rem;height:7rem"}
                         class="shrink-0 rounded-xl bg-muted"
                     ></div>
                 {/if}
@@ -286,12 +288,12 @@
                         {album.subtitle ?? "Album"}
                     </div>
                     <h1
-                        class="mt-1 font-heading text-4xl font-bold tracking-tight drop-shadow"
+                        class="mt-1 font-heading font-bold tracking-tight drop-shadow {platform.isPhone ? 'text-[26px] leading-tight' : 'text-4xl'}"
                     >
                         {album.title ?? "Album"}
                     </h1>
                     <div
-                        class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground"
+                        class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground {platform.isPhone ? 'justify-center' : ''}"
                     >
                         {#if album.explicit}
                             <ExplicitIcon class="h-4 w-4 shrink-0" />
@@ -340,7 +342,7 @@
             {/if}
 
             <!-- Controls -->
-            <div class="relative flex items-center gap-3">
+            <div class="relative flex items-center gap-3 {platform.isPhone ? 'phone-actions' : ''}">
                 <button
                     class="flex cursor-pointer items-center gap-2 rounded-full text-foreground bg-primary px-6 py-2.5 text-sm font-semibold transition hover:opacity-90 disabled:opacity-50"
                     onclick={() => playAll(null)}
@@ -384,10 +386,10 @@
                         {inLibrary ? t("library.in_library") : t("library.save_to_library")}
                     </button>
                 {/if}
-                <TrackSelectButton
+                {#if !platform.isPhone}<TrackSelectButton
                     {selection}
                     class="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border transition hover:bg-accent/10 hover:text-foreground"
-                />
+                />{/if}
                 <button
                     class="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border text-muted-foreground transition hover:bg-accent/10 hover:text-foreground"
                     onclick={openMenu}
@@ -489,12 +491,12 @@
     </div>
 
     <!-- Numbered track list -->
-    <div class="content-in p-6 pt-2">
+    <div class="content-in {platform.isPhone ? 'px-2 pt-1 pb-6' : 'p-6 pt-2'}">
         <TrackSelectionBar {selection} from={album.title} />
         {#if shown.length}
             <!-- Its width decides which columns fit (`fitColumns`). -->
             <div bind:clientWidth={listPx}>
-                <TrackColumns available={availCols} columns={cols} selecting={selection.active} />
+                {#if !platform.isPhone}<TrackColumns available={availCols} columns={cols} selecting={selection.active} />{/if}
                 {#each shown as item, i (JSON.stringify([item.video_id, i]))}
                     <TrackRow
                         song={item}
@@ -502,7 +504,7 @@
                         selectionKey={selection.visibleKeys[i]}
                         index={i}
                         hideThumb
-                        columns={cols}
+                        columns={platform.isPhone ? undefined : cols}
                         active={item.video_id === nowId}
                         onplay={() => playAll(i)}
                         onAdd={() => openAddManyToPlaylist([item])}

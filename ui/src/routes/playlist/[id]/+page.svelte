@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { platform } from '$lib/platform.svelte';
 	import { setWebPref } from '$lib/webprefs';
 	import { untrack, tick } from 'svelte';
 	import { page } from '$app/state';
@@ -1242,7 +1243,12 @@
 			{@attach sc.attach}
 			{@attach (node) => dragScroll(node, PLAYLIST_ROW_MIME)}
 		>
-			<div class="relative flex min-h-[38vh] shrink-0 items-end gap-6 overflow-hidden p-6">
+			<!-- iPhone: one centred column, cover first, as the album page does there. -->
+			<div
+				class="relative flex shrink-0 overflow-hidden {platform.isPhone
+					? 'flex-col items-center gap-4 px-4 pt-3 pb-2 text-center'
+					: 'min-h-[38vh] items-end gap-6 p-6'}"
+			>
 				<!-- The backdrop and its fade share one layer (`art-wash` on the wrapper): see HomeHero. -->
 				<div class="art-wash pointer-events-none absolute inset-0 overflow-hidden">
 					{#if backdrop}
@@ -1250,8 +1256,8 @@
 							src={backdrop}
 							alt=""
 							class="absolute inset-0 h-full w-full object-cover object-center"
-							class:scale-110={appearance.blurPlaylistHeader}
-							style:filter={appearance.blurPlaylistHeader ? 'blur(24px)' : undefined}
+							class:scale-110={appearance.blurPlaylistHeader || platform.isPhone}
+							style:filter={appearance.blurPlaylistHeader || platform.isPhone ? 'blur(24px)' : undefined}
 						/>
 					{/if}
 					<!-- Fade the cover into the page so the text stays readable: solid at the bottom and on the
@@ -1263,17 +1269,17 @@
 				</div>
 				{#if isOnRepeat}
 					<div
-						class="relative flex h-40 w-40 items-center justify-center rounded-xl bg-primary/10 text-primary shadow-lg"
+						class="relative flex h-40 w-40 items-center justify-center rounded-xl bg-primary/10 text-primary shadow-lg {platform.isPhone ? 'phone-cover' : ''}"
 					>
 						<HugeiconsIcon icon={ListRestartIcon} class="h-20 w-20" />
 					</div>
 				{:else if art}
-					<img src={art} alt="" class="relative h-40 w-40 rounded-xl object-cover shadow-lg" />
+					<img src={art} alt="" class="relative h-40 w-40 rounded-xl object-cover shadow-lg {platform.isPhone ? 'phone-cover' : ''}" />
 				{:else}
-					<div class="relative h-40 w-40 rounded-xl bg-muted"></div>
+					<div class="relative h-40 w-40 rounded-xl bg-muted {platform.isPhone ? 'phone-cover' : ''}"></div>
 				{/if}
 				<div class="relative min-w-0 flex-1">
-					<div class="flex items-center gap-2 text-xs font-medium uppercase text-muted-foreground">
+					<div class="flex items-center gap-2 text-xs font-medium uppercase text-muted-foreground {platform.isPhone ? 'justify-center' : ''}">
 						{t('common.playlist_singular')}
 						{#if isLocalList}
 							<span
@@ -1303,7 +1309,7 @@
 							</button>
 						{/if}
 					</div>
-					<h1 class="mt-1 font-heading text-4xl font-bold tracking-tight drop-shadow-lg">
+					<h1 class="mt-1 font-heading font-bold tracking-tight drop-shadow-lg {platform.isPhone ? 'text-[26px] leading-tight' : 'text-4xl'}">
 						{pl.title ?? t('common.playlist_singular')}
 					</h1>
 					{#if subtitle}<p class="mt-2 text-sm text-muted-foreground">{subtitle}</p>{/if}
@@ -1324,7 +1330,7 @@
 						</div>
 					{/if}
 					<div class="mt-4 flex flex-wrap items-center justify-between gap-2">
-						<div class="flex items-center gap-2">
+						<div class="flex items-center gap-2 {platform.isPhone ? 'phone-actions w-full' : ''}">
 							<Button
 								class="gap-2"
 								onclick={() => playAll(null)}
@@ -1350,6 +1356,7 @@
 								)}
 							>
 								<ShuffleMark dynamic={shuffleMode === 'dynamic'} class="h-5 w-5" />
+								{#if platform.isPhone}{t('common.shuffle')}{/if}
 							</ShuffleMenu>
 							<Button
 								variant="ghost"
@@ -1360,10 +1367,12 @@
 							>
 								<HugeiconsIcon icon={MoreVerticalIcon} class="h-5 w-5" />
 							</Button>
+							{#if !platform.isPhone}
 							<TrackSelectButton
 								{selection}
 								class="-ml-2 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition hover:bg-muted hover:text-foreground"
 							/>
+							{/if}
 						</div>
 						<!-- Pushed to the far end of the header, away from the play controls. At the narrowest window a
 						     long sort label (another language, "Newest first") would clip it, so the row wraps and
@@ -1406,7 +1415,7 @@
 						</div>
 					</div>
 				</div>
-				<div class="absolute right-6 top-6">
+				<div class={platform.isPhone ? 'relative w-full' : 'absolute right-6 top-6'}>
 					<TrackFilter
 						bind:value={query}
 						placeholder={t('common.search_this_playlist')}
@@ -1420,13 +1429,13 @@
 				onRemove={isLiked || editable ? removeSelected : undefined}
 			/>
 			<div
-				class="p-4 transition-opacity {resorting ? 'opacity-50' : ''}"
+				class="{platform.isPhone ? 'px-2 pt-1 pb-4' : 'p-4'} transition-opacity {resorting ? 'opacity-50' : ''}"
 				aria-busy={resorting}
 			>
 				{#if shown.length}
 					<!-- Its width decides which columns fit (`fitColumns`). -->
 					<div bind:clientWidth={listPx}>
-						<TrackColumns available={availCols} columns={cols} selecting={selection.active} />
+						{#if !platform.isPhone}<TrackColumns available={availCols} columns={cols} selecting={selection.active} />{/if}
 						<!-- The padding stands in for the rows outside the window, so the scrollbar is the
 						     length of the whole playlist even though only ~30 rows exist.
 						     data-rows: what the scroller measures row 0's position from. -->
@@ -1457,7 +1466,7 @@
 										{selection}
 										selectionKey={selection.visibleKeys[n]}
 										index={n}
-										columns={cols}
+										columns={platform.isPhone ? undefined : cols}
 										active={item.video_id === nowId}
 										onplay={() => playAll(n)}
 										onAdd={() => openAddToPlaylist(item)}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { platform } from '$lib/platform.svelte';
 	import { goto } from '$app/navigation';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { HistoryIcon, Search01Icon } from '@hugeicons/core-free-icons';
@@ -83,9 +84,10 @@
 		></div>
 	</div>
 
-	<div class="flex items-center justify-between gap-6 px-6 pb-4 pt-10">
+	<div class="flex items-center justify-between gap-6 px-6 pb-4 {platform.isPhone ? 'pt-2' : 'pt-10'}">
 		<div class="flex min-w-0 items-center gap-4">
-			{#if auth.account?.signedIn && auth.account.thumbnail}
+			<!-- Not on the iPhone: the header's avatar is already the account, a step above. -->
+			{#if auth.account?.signedIn && auth.account.thumbnail && !platform.isPhone}
 				<!-- max-width:none defeats Tailwind Preflight's `img{max-width:100%}`, which in a tight box
 				     clamps width to the content-box while height stays fixed → a vertical oval. Inline so
 				     it's immune to Preflight and to stale dev CSS. -->
@@ -96,7 +98,7 @@
 					class="shrink-0 rounded-full object-cover shadow-md"
 				/>
 			{/if}
-			<h1 class="truncate font-heading text-4xl font-bold tracking-tight drop-shadow-sm">
+			<h1 class="truncate font-heading {platform.isPhone ? 'text-[clamp(26px,7.4vw,32px)] leading-tight' : 'text-4xl'} font-bold tracking-tight drop-shadow-sm">
 				{daypart}{auth.account?.name ? `, ${auth.account.name.split(' ')[0]}` : ''}
 			</h1>
 		</div>
@@ -111,7 +113,8 @@
 			>
 				<HugeiconsIcon icon={HistoryIcon} class="h-5 w-5" />
 			</button>
-			<form class="relative w-full max-w-xs" onsubmit={(e) => { e.preventDefault(); goSearch(); }}>
+			<!-- The phone has a Search tab a thumb away; a second field here would only crowd the title. -->
+			<form class="relative w-full max-w-xs {platform.isPhone ? 'hidden' : ''}" onsubmit={(e) => { e.preventDefault(); goSearch(); }}>
 				<HugeiconsIcon
 					icon={Search01Icon}
 					class="pointer-events-none absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-muted-foreground"

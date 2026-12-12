@@ -14,6 +14,8 @@ mod devicelink;
 mod diagnostics;
 mod discord;
 mod fof;
+mod fof_native;
+mod fof_offline;
 #[cfg_attr(target_os = "ios", path = "ios/hotkeys.rs")]
 mod hotkeys;
 mod http;
@@ -1094,6 +1096,7 @@ pub fn run() {
             let data_dir = app.path().app_data_dir().unwrap_or_else(|_| std::env::temp_dir());
             std::fs::create_dir_all(&data_dir).ok();
             init_logging(&data_dir);
+            fof_offline::init(app.handle());
             // Last.fm's API key and secret, read once here: the environment, then
             // `<config dir>/lastfm.keys`, then whatever this build baked in. A distro package
             // cannot ship a secret, so the same binary has to find one on the machine (see
@@ -1837,6 +1840,15 @@ pub fn run() {
             commands::check_beta_update,
             fof::open_fof_library,
             fof::fof_session,
+            fof_offline::fof_offline_list,
+            fof_offline::fof_offline_download,
+            fof_offline::fof_offline_remove,
+            fof_offline::fof_import_files,
+            fof_offline::fof_sleep_nights,
+            fof_offline::fof_fetch_feed,
+            fof_native::fof_notify_schedule,
+            fof_native::fof_notify_clear,
+            fof_native::fof_network_kind,
             commands::open_external,
             commands::quit_app,
             commands::diagnostics,
