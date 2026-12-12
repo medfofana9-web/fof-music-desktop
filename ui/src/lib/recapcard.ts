@@ -26,7 +26,7 @@ export interface Card {
 const W = 1080;
 const H = 1920;
 const PAD = 88;
-const LIME = '#B8F53A';
+const LIME = '#F1EFF6';
 const INK = '#0D0B14';
 const RED = '#F21B3F';
 const CREAM = '#FFF6EA';
@@ -168,7 +168,7 @@ export async function drawCard(d: Card): Promise<Uint8Array> {
 	ctx.font = font(900, 54);
 	ctx.textAlign = 'left';
 	ctx.textBaseline = 'alphabetic';
-	ctx.fillText('Limusic', PAD + 92, 158);
+	ctx.fillText('FOF Music', PAD + 92, 158);
 	pill(ctx, d.heading.toLocaleUpperCase(), { right: W - PAD }, 138, font(800, 30), null, INK);
 
 	// The song of the year as a polaroid taped to the card, tilted, with its #1 sticker.
@@ -253,7 +253,7 @@ export async function drawCard(d: Card): Promise<Uint8Array> {
 	ctx.fillStyle = INK;
 	ctx.font = font(900, 36);
 	ctx.textAlign = 'left';
-	ctx.fillText('limusic.app', PAD, H - 62);
+	ctx.fillText('FOF Music', PAD, H - 62);
 	if (d.badge) pill(ctx, d.badge, { right: W - PAD }, H - 74, font(800, 30), RED, CREAM);
 
 	const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/png'));

@@ -48,7 +48,7 @@ export interface DiscordConfig {
  *  the badge, which is on by default. */
 export const DISCORD_DEFAULTS: DiscordConfig = {
 	status_line: 'line2',
-	app_name: '',
+	app_name: 'FOF Music',
 	line1: 'title',
 	line2: 'artist',
 	cover: true,
@@ -140,5 +140,5 @@ export const BUTTON_LABELS: Record<string, string> = {
 	listen: 'Listen on YouTube Music',
 	album: 'View album',
 	artist: 'View artist',
-	app: 'Get Limusic'
+	app: 'Get FOF Music'
 };

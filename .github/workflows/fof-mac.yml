@@ -190,7 +190,7 @@ jobs:
       - name: Build the app bundle
         run: |
           set -euo pipefail
-          (cd ui && pnpm build)
+          (cd ui && pnpm test && pnpm check && VITE_FOF_BUILD="$GITHUB_RUN_NUMBER" pnpm build)
           # beforeBuildCommand emptied because we just ran it. Left on, tauri runs `pnpm build` from
           # the repo root, which has no package.json, so which frontend package pnpm picks is down
           # to the filesystem.

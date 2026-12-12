@@ -71,6 +71,8 @@ pub struct PlaybackPing {
 
 #[derive(Debug, thiserror::Error)]
 pub enum ResolveError {
+    #[error("Open Personal library and sign in to FOF Music to play this track.")]
+    Fof,
     #[error("no client could resolve a playable stream for {0}")]
     AllClientsFailed(String),
     /// One of the user's own uploads that no authenticated client would stream. Distinct from
@@ -99,7 +101,7 @@ impl ResolveError {
     /// forward, or to delete a row, has to know: skipping is right for a track YouTube refused and
     /// wrong for an outage, where it walks the whole queue and deletes what it passes.
     pub fn affects_every_track(&self) -> bool {
-        matches!(self, ResolveError::Unreachable(_) | ResolveError::SignInRequired(_))
+        matches!(self, ResolveError::Fof | ResolveError::Unreachable(_) | ResolveError::SignInRequired(_))
     }
 }
 

@@ -222,7 +222,7 @@
 				version,
 				system
 			});
-			await api.openExternal(`https://github.com/SimoHypers/limusic/issues/new?${q}`);
+			await api.openExternal(`https://github.com/medfofana9-web/fof-music-desktop/issues/new?${q}`);
 		} catch (e) {
 			diagError = String(e);
 		}
@@ -1390,8 +1390,8 @@
 							<h3 class={LABEL}>{t('settings.sections.support')}</h3>
 							<div data-settings-card class={CARD}>
 								{@render row({
-									title: t('settings.about.discord'),
-									desc: t('settings.about.discord_hint'),
+									title: 'FOF Music',
+									desc: 'Builds, support and release notes',
 									control: discordButton,
 									tall: true
 								})}
@@ -1765,9 +1765,9 @@
 {/snippet}
 
 {#snippet discordButton()}
-	<Button variant="secondary" size="sm" onclick={() => api.openExternal(api.DISCORD_URL)}>
-		<HugeiconsIcon icon={DiscordIcon} size={15} strokeWidth={1.8} />
-		{t('settings.about.discord_button')}
+	<Button variant="secondary" size="sm" onclick={() => api.openExternal('https://github.com/medfofana9-web/fof-music-desktop/releases')}>
+
+		{'Releases'}
 	</Button>
 {/snippet}
 

@@ -86,7 +86,7 @@
 				? t('lyrics.synced_by', { names: creditNames(lyrics.authors, currentLocale.id) })
 				: lyrics.source.startsWith('Source:')
 					? lyrics.source
-					: t('lyrics.source', { source: lyrics.source })
+					: t('lyrics.source', { source: lyrics.source.replace(/limusic/gi,'Community lyrics') })
 	);
 	const offsetLabel = $derived(
 		t('lyrics.timing_value', {
@@ -423,7 +423,7 @@
 						<span class="block text-sm font-medium">{t('lyrics.automatic')}</span>
 						<span class="block truncate text-xs text-muted-foreground">
 							{!pinned && lyrics
-								? t('lyrics.automatic_showing', { source: lyrics.source })
+								? t('lyrics.automatic_showing', { source: lyrics.source.replace(/limusic/gi,'Community lyrics') })
 								: t('lyrics.automatic_hint')}
 						</span>
 					</span>

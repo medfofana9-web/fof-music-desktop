@@ -189,7 +189,7 @@ impl LinkSession {
             inner: Mutex::new(Inner { config, ..Inner::default() }),
             cmd_tx,
             gen: AtomicU64::new(0),
-            name: if name.is_empty() { "Limusic desktop".into() } else { name },
+            name: if name.is_empty() { "FOF Music desktop".into() } else { name },
             sync: Mutex::default(),
         });
         if s.linked() {

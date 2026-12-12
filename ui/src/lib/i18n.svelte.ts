@@ -77,20 +77,28 @@ function getNestedValue(obj: unknown, path: string): unknown {
  *   t('nav.home')
  *   t('settings.about.version', { version: '0.5.5' })
  */
+function brand(value: string): string {
+	return value.replace(/limusic\.app/gi,'the community site')
+		.replace(/limusic lyrics/gi,'Community lyrics')
+		.replace(/limusic account/gi,'community account')
+		.replace(/limusic/gi,'FOF Music');
+}
+
 export function t(key: TranslationKey, params?: Record<string, string | number>): string {
 	let str = getNestedValue(translations[activeLocale], key);
 	// Weblate writes an untranslated string as "", so empty counts as missing: a half-finished
 	// catalog must render English, not a blank label.
 	if (typeof str !== 'string' || str === '') str = getNestedValue(translations.en, key);
 	if (typeof str !== 'string') return key;
-	if (!params) return str;
-	return str.replace(/\{(\w+)\}/g, (_, k) => (params[k] !== undefined ? String(params[k]) : `{${k}}`));
+	const label = brand(str);
+	if (!params) return label;
+	return label.replace(/\{(\w+)\}/g, (_, k) => (params[k] !== undefined ? String(params[k]) : `{${k}}`));
 }
 
 /** The English string whatever the active language: the settings search matches it too. */
 export function tEn(key: TranslationKey): string {
 	const str = getNestedValue(translations.en, key);
-	return typeof str === 'string' ? str : key;
+	return typeof str === 'string' ? brand(str) : key;
 }
 
 /**

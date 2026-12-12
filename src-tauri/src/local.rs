@@ -50,7 +50,7 @@ pub const UNKNOWN_ARTIST: &str = "Unknown artist";
 const MAX_DEPTH: usize = 10;
 
 pub fn is_local_song(video_id: &str) -> bool {
-    video_id.starts_with(SONG_PREFIX)
+    video_id.starts_with(SONG_PREFIX) || video_id.starts_with("FOF:")
 }
 
 /// The file behind a local videoId, or `None` when this isn't one.

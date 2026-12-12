@@ -10,10 +10,10 @@ function eq(got: unknown, want: unknown, what: string): void {
 
 const room = (server: string, code: string) => ({ server, code });
 
-eq(makeInviteLink('', 'K7QX2M'), 'https://limusic.app/listen/#K7QX2M', 'default server link');
+eq(makeInviteLink('', 'K7QX2M'), 'https://medfofana9-web.github.io/cadence/listen/#K7QX2M', 'default server link');
 eq(
 	makeInviteLink('wss://sync.example.com/ws', 'K7QX2M'),
-	'https://limusic.app/listen/#K7QX2M@sync.example.com',
+	'https://medfofana9-web.github.io/cadence/listen/#K7QX2M@sync.example.com',
 	'self-hosted link carries the host'
 );
 eq(makeInviteLink('', ''), '', 'no room, no link');
@@ -52,7 +52,7 @@ for (const bad of [
 // The Join field takes a pasted link as well as a code, and never reads a URL as a code.
 eq(parseInvite('k7qx2m'), room('', 'K7QX2M'), 'bare code');
 eq(parseInvite('k7qx2m@sync.example.com'), room('wss://sync.example.com/ws', 'K7QX2M'), 'CODE@host');
-eq(parseInvite('https://limusic.app/listen/#K7QX2M'), room('', 'K7QX2M'), 'pasted link');
+eq(parseInvite('https://medfofana9-web.github.io/cadence/listen/#K7QX2M'), room('', 'K7QX2M'), 'pasted link');
 eq(parseInvite('https://music.youtube.com/'), null, 'other URL');
 
 console.log('ok');

@@ -49,7 +49,7 @@ use discord_rich_presence::{activity, DiscordIpc, DiscordIpcClient};
 use innertube::SongItem;
 
 /// Discord application id (a snowflake — digits only). **Must be set before rich presence does
-/// anything.** Register an app named "Limusic" at <https://discord.com/developers/applications> and
+/// anything.** Register an app named "FOF Music" at <https://discord.com/developers/applications> and
 /// paste its Application ID here — the app's *name* is what renders after "Listening to", and its
 /// icon is the fallback artwork. Nothing else in the portal needs configuring: no bot user, no
 /// OAuth redirect, no client secret. (Metrolist needs all of that only because Android has no
@@ -59,13 +59,13 @@ const APP_ID: &str = "1525891596804161727";
 const SONG_URL: &str = "https://music.youtube.com/watch?v=";
 const ARTIST_URL: &str = "https://music.youtube.com/channel/";
 const ALBUM_URL: &str = "https://music.youtube.com/browse/";
-const REPO_URL: &str = "https://github.com/SimoHypers/limusic";
+const REPO_URL: &str = "https://github.com/medfofana9-web/fof-music-desktop";
 /// The small "provider badge" Discord draws in the corner of the artwork, the way Spotify's and
 /// Apple Music's cards do (issue #226). Served straight from the repo so there is no asset to
 /// register in the Discord developer portal and nothing to keep in sync at release time; if this
 /// path ever moves, the badge silently stops rendering and nothing else breaks.
 const BADGE_URL: &str =
-    "https://raw.githubusercontent.com/SimoHypers/limusic/master/src-tauri/icons/128x128.png";
+    "https://raw.githubusercontent.com/medfofana9-web/fof-music-desktop/master/src-tauri/icons/128x128.png";
 
 /// Reconnect backoff while enabled but unconnected (Discord not running, or it quit). Starts short
 /// — Discord may simply be slower to start than we are — and eases off so a permanently-absent
@@ -122,7 +122,7 @@ const MAX_BUTTON_URL: usize = 512;
 pub struct RpcConfig {
     /// Which slot Discord renders after "Listening to": `app` | `line1` | `line2`.
     status_line: String,
-    /// Replaces the registered application name in that slot. Empty keeps "Limusic".
+    /// Replaces the registered application name in that slot. Empty keeps "FOF Music".
     app_name: String,
     /// What the card's first line (`details`) carries: `title` | `artist` | `album`.
     line1: String,
@@ -161,7 +161,7 @@ impl Default for RpcConfig {
     fn default() -> Self {
         RpcConfig {
             status_line: "line2".into(),
-            app_name: String::new(),
+            app_name: "FOF Music".to_owned(),
             line1: "title".into(),
             line2: "artist".into(),
             cover: true,
@@ -635,7 +635,9 @@ impl Presence {
         }
         let cfg = self.cfg.clone();
         let mut act = activity::Activity::new().activity_type(activity::ActivityType::Listening);
-        if !cfg.app_name.is_empty() {
+        if cfg.app_name.is_empty() {
+            act = act.name(field("FOF Music"));
+        } else {
             act = act.name(field(&cfg.app_name));
         }
 
@@ -693,7 +695,7 @@ impl Presence {
                 // Only ever alongside the artwork: `small_image` on its own is not a badge, it becomes
                 // the card's image.
                 if cfg.badge {
-                    let name = if cfg.app_name.is_empty() { "Limusic" } else { &cfg.app_name };
+                    let name = if cfg.app_name.is_empty() { "FOF Music" } else { &cfg.app_name };
                     assets = assets.small_image(BADGE_URL).small_text(field(name));
                 }
                 act = act.assets(assets);
@@ -859,7 +861,7 @@ fn button_for(kind: &str, t: &Track) -> Option<activity::Button<'static>> {
         "listen" => ("Listen on YouTube Music", link_for("title", t)?),
         "album" => ("View album", link_for("album", t)?),
         "artist" => ("View artist", link_for("artist", t)?),
-        "app" => ("Get Limusic", REPO_URL.to_owned()),
+        "app" => ("Get FOF Music", REPO_URL.to_owned()),
         _ => return None,
     };
     (url.len() <= MAX_BUTTON_URL).then(|| activity::Button::new(label, url))

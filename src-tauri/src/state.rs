@@ -1486,6 +1486,7 @@ impl AppState {
         duration_secs: i64,
     ) -> Result<PlaybackData, ResolveError> {
         // A local file is its own "stream": no network, no cache, no extraction (local.rs).
+        if video_id.starts_with("FOF:") { return crate::fof::resolve(video_id).await; }
         if let Some(path) = crate::local::song_path(video_id) {
             return crate::local::playback_data(video_id, path).map_err(|_| {
                 // Gone since the last scan. Forget it here rather than at the next scan, and say
@@ -7495,6 +7496,7 @@ pub fn native_video() -> bool {
 /// realtime; the proxy re-issues it as bounded ranges, which are served at full speed, so both the
 /// first play and every seek start sooner. audioproxy.rs has the numbers and the kill-switch.
 pub(crate) fn mpv_stream_url(data: &PlaybackData) -> String {
+    if data.video_id.starts_with("FOF:") { return data.stream_url.clone(); }
     // A user proxy reaches mpv as `http-proxy` (#241), and ffmpeg would send the loopback request
     // through it, and it cannot reach our 127.0.0.1, so audio would go silent. Hand mpv the
     // googlevideo URL instead and let the user's proxy carry it: no chunked proxy, but working

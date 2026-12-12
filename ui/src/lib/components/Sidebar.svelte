@@ -1,14 +1,5 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { invoke } from '@tauri-apps/api/core';
-
-	async function openPersonalLibrary() {
-		try {
-			await invoke('open_fof_library');
-		} catch {
-			toast.error('Could not open your FOF Music library.');
-		}
-	}
 	import { goto } from '$app/navigation';
 	import { scale } from 'svelte/transition';
 	import { flip } from 'svelte/animate';
@@ -189,16 +180,7 @@
 				<HugeiconsIcon icon={Sun01Icon} strokeWidth={2} class="h-4 w-4 dark:hidden" />
 				<HugeiconsIcon icon={Moon02Icon} strokeWidth={2} class="hidden h-4 w-4 dark:block" />
 			</Button>
-			<Button
-				variant="ghost"
-				size="icon-sm"
-				class="hover:text-primary"
-				onclick={() => openExternal(DISCORD_URL).catch((e) => toast.error(t('toasts.browser_failed', { error: String(e) })))}
-				title={t('nav.discord')}
-				aria-label={t('nav.discord')}
-			>
-				<HugeiconsIcon icon={DiscordIcon} strokeWidth={2} class="h-4 w-4" />
-			</Button>
+
 		</div>
 	</div>
 
@@ -239,7 +221,7 @@
 			</a>
 		{/each}
 		<button
-			onclick={openPersonalLibrary}
+			onclick={() => goto('/personal')}
 			title="FOF Music · Personal library, audiobooks, Quran, Hadith and prayers"
 			aria-label="Personal library"
 			class="group flex items-center justify-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent/50 hover:text-sidebar-foreground {wide('lg:justify-start')}"

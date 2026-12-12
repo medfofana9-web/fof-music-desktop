@@ -15,9 +15,9 @@ export function makeInvite(server: string, code: string): string {
 // A room as a link, because chat apps only make https clickable: limusic.app/listen/ shows the
 // invite and hands it to `limusic://listen/<invite>`, the scheme the installers register. The
 // invite rides in the fragment, so it never reaches a server. Both forms open the Join form.
-const LINK = /^(?:(?:limusic|fofmusic):\/\/listen\/([^/?#\s]+)\/?|https:\/\/limusic\.app\/listen\/?#(\S+))$/i;
+const LINK = /^(?:(?:limusic|fofmusic):\/\/listen\/([^/?#\s]+)\/?|https:\/\/(?:limusic\.app|medfofana9-web\.github\.io\/cadence)\/listen\/?#(\S+))$/i;
 export function makeInviteLink(server: string, code: string): string {
-	return code ? 'https://limusic.app/listen/#' + encodeURI(makeInvite(server, code)) : '';
+	return code ? 'https://medfofana9-web.github.io/cadence/listen/#' + encodeURI(makeInvite(server, code)) : '';
 }
 /** The invite in a room link, or `null` for anything that is not one. */
 export function parseInviteLink(raw: string): { server: string; code: string } | null {

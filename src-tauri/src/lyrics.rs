@@ -75,7 +75,7 @@ pub const PROVIDERS: [&str; 9] =
 /// The attribution a provider's lyrics carry (`Lyrics::source`), also its name in Settings.
 pub fn provider_name(id: &str) -> &'static str {
     match id {
-        "limusic" => "Limusic",
+        "limusic" => "Community lyrics",
         // No longer asked, but lyrics Limusic mirrored from it still name it.
         "boidu" => "Boidu",
         "unison" => "Unison",

@@ -10,12 +10,18 @@ The preview targets Apple silicon with macOS 15 or newer. The disk image contain
 
 ## Personal library
 
-Select **Personal library** in the sidebar to open FOF Music in a separate window. Sign in there with your existing FOF account for songs and playlists. The sidebar in that window also includes audiobooks, podcasts, Quran, Hadith and Sleep. Prayer reminders are under Settings. Available notification features depend on the device. The window requires internet on first use.
 
-The native and personal players keep separate accounts, queues and playback controls. Pause one before using the other. No account tokens are copied from LiMusic, the browser or the classic app. Online services and their availability are controlled by their providers.
 
 ## Source and license
 
 FOF Music modifications dated December 12, 2026 include desktop identity and icons, library window, invite links, update handling and Mac packaging. The upstream copyright notices and attribution remain in the repository. This independent fork is distributed under [GPL version 3](LICENSE). See [third-party notices](THIRD-PARTY-NOTICES.md). FOF Music branding is specific to this edition. The separately hosted FOF web service is accessed through a webview.
 
 For the complete build commands see [the Mac workflow](.github/workflows/fof-mac.yml). Use the source archive at the tag matching the release. For frontend checks run `cd ui && pnpm install --frozen-lockfile && pnpm check && pnpm test && pnpm build`.
+
+## Personal library and Connect update
+
+The Personal library tab now signs in to the existing FOF account and puts cloud music directly into the desktop playback queue. A stable account and track ID identifies each item. The native player requests a temporary playback URL on demand. Playlists and likes are read from your account when the tab loads or you press Refresh. Local playback statistics and queue changes remain on the Mac.
+
+Choose Connect iPhone and enter the private code on the FOF Music home screen under Connect. The code is specific to this session. Anyone with this code can send playback commands until you disconnect. Track transfer requires access to the same personal song on both devices. The existing Listen Together feature is separate.
+
+The Quran, prayer, Hadith and sleep shortcut opens a separate web window. Its sign-in and audio session remain separate. The app checks GitHub for new Mac previews when update banners are enabled. Installation remains manual.
