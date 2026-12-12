@@ -37,6 +37,7 @@ client.auth.onAuthStateChange((_event,session)=>{
 	const changed=owner!==library.owner;
 	if(changed){
 		revision++; disconnect(); library.owner=owner; library.email=session?.user.email||'';
+        phone.status="";phone.auto=false;if(owner)setTimeout(resumePhone,1800);
 		data.songs=[];data.lists=[];library.busy=!!owner;
 		if(!owner&&playback.now?.videoId.startsWith('FOF:')&&!playback.paused)void api.togglePause();
 	}
@@ -98,3 +99,48 @@ export async function pairPhone(){
 	interval=setInterval(()=>{if(Date.now()-library.lastSeen<30000)send();else if(library.lastSeen)library.lastSeen=0;},2500);
 }
 export function extras(){void invoke('open_fof_library').catch(()=>toast.error('Could not open FOF extras.'));}
+
+export const phone=$state({busy:false,status:'',auto:false});
+const phoneKey=(user:string)=>'fof-mirror-v1-'+user;
+async function channelKey(){
+ const a=await api.getAccount();
+ if(!a.signedIn||a.selectionRequired)return '';
+ return a.channelId||a.handle||a.email||'';
+}
+export async function syncPhone(automatic=false){
+ const owner=library.owner;
+ if(!owner||phone.busy)return;
+ phone.busy=true;
+ const valid=()=>owner===library.owner;
+ try{
+  const account=await channelKey();
+  if(!account){phone.status='Sign in to YouTube Music in the main Mac window first.';return;}
+  if(automatic&&localStorage.getItem(phoneKey(owner))!==account){phone.status='Select Sync to phone to confirm this YouTube Music account.';return;}
+  const {phoneLibrary}=await import('./phone-library');
+  const snapshot=await phoneLibrary(s=>{if(valid())phone.status=s;},valid);
+  if(!valid()||await channelKey()!==account)throw Error();
+  phone.status='Saving to your private FOF account…';
+  const result=await client.storage.from('music').upload(owner+'/sync/youtube.json',new Blob([JSON.stringify(snapshot)],{type:'application/json'}),{upsert:true,cacheControl:'0',contentType:'application/json'});
+  if(result.error)throw result.error;
+  if(!valid())return;
+  localStorage.setItem(phoneKey(owner),account);phone.auto=true;
+  phone.status=snapshot.songs.length+' saved songs · '+snapshot.liked.length+' likes · '+snapshot.playlists.length+' playlists'+(snapshot.skipped?' · '+snapshot.skipped+' sections unavailable':'');
+ }catch{if(valid())phone.status='Sync failed. Check both accounts and try again.';}
+ finally{phone.busy=false;}
+}
+export async function stopPhone(){
+ const owner=library.owner;if(!owner||phone.busy)return;
+ localStorage.removeItem(phoneKey(owner));phone.auto=false;phone.busy=true;
+ try{
+ const r=await client.storage.from('music').remove([owner+'/sync/youtube.json']);
+ if(r.error)throw r.error;
+ phone.status='Sync off. Cloud copy removed.';
+ }catch{phone.status='Sync off. Could not remove cloud copy. Try again.';}
+ finally{phone.busy=false;}
+}
+function resumePhone(){
+ const owner=library.owner;if(!owner)return;
+ phone.auto=!!localStorage.getItem(phoneKey(owner));
+ if(phone.auto)void syncPhone(true);
+}
+setInterval(resumePhone,30*60*1000);

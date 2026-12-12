@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { library as lib, data, login,logout,refresh,pairPhone,disconnect,extras } from '$lib/fof.svelte';
+	import { library as lib, data, login,logout,refresh,pairPhone,disconnect,extras,phone,syncPhone,stopPhone } from '$lib/fof.svelte';
 	import { choose } from '$lib/fof-library';
 	import { playPlaylist,playNext,addToQueue } from '$lib/api';
 	import { playback,toast } from '$lib/player.svelte';
@@ -37,6 +37,13 @@
 			<button class="pill" onclick={refresh} disabled={lib.busy}>{lib.busy?'Loading…':'Refresh'}</button>
 			<button class="pill" onclick={logout}>Sign out</button>
 		</div>
+        <section class="space-y-2 rounded-xl border bg-card p-4 text-sm">
+          <h2 class="font-semibold">YouTube Music on iPhone</h2>
+          <p class="text-muted-foreground">Copy saved songs, likes, playlists, recent history and recommendations to this FOF account. Refreshes every 30 minutes while the Mac app is running. Your Google sign-in stays here.</p>
+          <button class="pill main" disabled={phone.busy} onclick={()=>syncPhone()}>Sync to phone</button>
+          {#if phone.auto || phone.status.includes('remove cloud')}<button class="pill" disabled={phone.busy} onclick={()=>stopPhone()}>Stop and remove cloud copy</button>{/if}
+          <p role="status">{phone.status}</p>
+        </section>
 		{#if lib.code}
 			<section class="rounded-xl border bg-card p-5">
 				<h2 class="font-semibold">{lib.lastSeen?'Phone connected':lib.online?'Pair a phone':'Connecting…'}</h2>
