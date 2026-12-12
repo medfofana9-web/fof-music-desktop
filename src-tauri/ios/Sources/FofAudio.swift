@@ -655,6 +655,12 @@ public func fof_nowplaying_set(_ json: UnsafePointer<CChar>?) {
     }
 }
 
+@_cdecl("fof_open_url")
+public func fof_open_url(_ url: UnsafePointer<CChar>?) {
+    guard let u = URL(string: str(url)) else { return }
+    DispatchQueue.main.async { UIApplication.shared.open(u) }
+}
+
 @_cdecl("fof_nowplaying_clear")
 public func fof_nowplaying_clear() {
     DispatchQueue.main.async { NowPlaying.instance.clear() }

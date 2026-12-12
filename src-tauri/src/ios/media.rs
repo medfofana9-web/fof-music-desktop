@@ -17,6 +17,14 @@ use crate::state::AppState;
 extern "C" {
     fn fof_nowplaying_set(json: *const c_char);
     fn fof_nowplaying_clear();
+    fn fof_open_url(url: *const c_char);
+}
+
+/// Open a web link in Safari (lastfm.rs `open_browser`, the iOS branch).
+pub(crate) fn open_url(url: &str) -> std::io::Result<()> {
+    let url = CString::new(url).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e))?;
+    unsafe { fof_open_url(url.as_ptr()) };
+    Ok(())
 }
 
 /// The app, for remote commands arriving on Swift's thread.

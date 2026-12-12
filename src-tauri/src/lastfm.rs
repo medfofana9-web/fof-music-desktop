@@ -1063,6 +1063,9 @@ pub(crate) fn open_browser(url: &str) -> Result<(), String> {
             Err(std::io::Error::last_os_error())
         }
     };
+    // iPhone: UIApplication.open (FofAudio.swift), which hands the link to Safari.
+    #[cfg(target_os = "ios")]
+    let cmd = crate::media::open_url(url);
     cmd.map_err(|e| format!("Couldn't open the browser: {e}"))
 }
 

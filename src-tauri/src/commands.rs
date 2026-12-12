@@ -12,7 +12,9 @@ use innertube::{
 use tauri::{Emitter, Manager, State};
 
 #[cfg(target_os = "ios")]
-use crate::{ios_window_ext::MobileWindowExt as _, tauri_plugin_autostart};
+use crate::ios_window_ext::{MobileDialogExt as _, MobileWindowExt as _};
+#[cfg(target_os = "ios")]
+use crate::tauri_plugin_autostart;
 
 use crate::blocked::BlockedArtist;
 use crate::state::{

@@ -67,3 +67,13 @@ pub trait MobileBuilderExt: Sized {
 }
 
 impl<'a, R: Runtime, M: Manager<R>> MobileBuilderExt for WebviewWindowBuilder<'a, R, M> {}
+
+/// The file dialog's parent window is a desktop notion; on iOS the picker is presented over the
+/// app's only screen.
+pub trait MobileDialogExt: Sized {
+    fn set_parent<W>(self, _parent: &W) -> Self {
+        self
+    }
+}
+
+impl<R: Runtime> MobileDialogExt for tauri_plugin_dialog::FileDialogBuilder<R> {}
