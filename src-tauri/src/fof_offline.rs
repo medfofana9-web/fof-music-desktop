@@ -47,7 +47,12 @@ pub fn init(app: &AppHandle) {
         ];
         (
             support.into_iter().flatten().find(|d| d.is_dir()),
-            p.document_dir().ok().map(|d| d.join("sleep")).filter(|d| d.is_dir()),
+            // Tauri's document_dir follows XDG rules on iOS, which need not be the container's
+            // Documents folder, so the container path itself is tried first.
+            [home.as_ref().map(|h| h.join("Documents/sleep")), p.document_dir().ok().map(|d| d.join("sleep"))]
+                .into_iter()
+                .flatten()
+                .find(|d| d.is_dir()),
         )
     };
     #[cfg(not(target_os = "ios"))]

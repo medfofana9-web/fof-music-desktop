@@ -16,7 +16,9 @@
 import AVFoundation
 import Foundation
 import MediaPlayer
+import Network
 import UIKit
+import UserNotifications
 
 // Rust side (crates/player-ios, src-tauri/src/ios/media.rs). Plain C functions taking a scalar or a
 // pointer, which Swift's calling convention passes in the same registers on arm64.
@@ -183,13 +185,7 @@ final class FofAudio: NSObject {
     // MARK: items
 
     private func makeItem(_ urlString: String, _ headersJSON: String, gainDb: Double) -> AVPlayerItem? {
-        let url: URL?
-        if urlString.hasPrefix("/") {
-            url = URL(fileURLWithPath: urlString)
-        } else {
-            url = URL(string: urlString)
-        }
-        guard let url = url else { return nil }
+        guard let url = mediaURL(urlString) else { return nil }
         var options: [String: Any] = [:]
         if let data = headersJSON.data(using: .utf8),
            let headers = try? JSONSerialization.jsonObject(with: data) as? [String: String],
@@ -533,9 +529,7 @@ final class NowPlaying {
     }
 
     private func fetchArtwork(_ s: String) {
-        let url: URL?
-        if s.hasPrefix("/") { url = URL(fileURLWithPath: s) } else { url = URL(string: s) }
-        guard let url = url else { return }
+        guard let url = mediaURL(s) else { return }
         URLSession.shared.dataTask(with: url) { data, _, _ in
             guard let data = data, let image = UIImage(data: data) else { return }
             let art = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
@@ -546,6 +540,101 @@ final class NowPlaying {
                 MPNowPlayingInfoCenter.default().nowPlayingInfo = self.info
             }
         }.resume()
+    }
+}
+
+/// A stream URL or a plain file path: local downloads, imported files and `LOCAL:` songs arrive as
+/// raw absolute paths, which `URL(string:)` would take for a relative URL.
+func mediaURL(_ s: String) -> URL? {
+    if s.contains("://") { return URL(string: s) }
+    return URL(fileURLWithPath: s)
+}
+
+// MARK: - Notifications and network (src-tauri/src/fof_native.rs)
+
+private final class NetWatch {
+    static let instance = NetWatch()
+    private let monitor = NWPathMonitor()
+    private let lock = NSLock()
+    private var kind: Int32 = 0
+    private var answered = false
+    private let first = DispatchSemaphore(value: 0)
+
+    private init() {
+        monitor.pathUpdateHandler = { [weak self] path in
+            guard let self = self else { return }
+            let k: Int32
+            if path.status != .satisfied { k = 3 }
+            else if path.usesInterfaceType(.wifi) || path.usesInterfaceType(.wiredEthernet) { k = 1 }
+            else if path.usesInterfaceType(.cellular) { k = 2 }
+            else { k = 0 }
+            self.lock.lock()
+            self.kind = k
+            let signal = !self.answered
+            self.answered = true
+            self.lock.unlock()
+            if signal { self.first.signal() }
+        }
+        monitor.start(queue: DispatchQueue(label: "fof.netwatch"))
+    }
+
+    /// Waits up to a second for the monitor's first answer. Never called on the main thread.
+    func current() -> Int32 {
+        lock.lock(); let done = answered; lock.unlock()
+        if !done {
+            if first.wait(timeout: .now() + 1) == .success { first.signal() }
+        }
+        lock.lock(); defer { lock.unlock() }
+        return kind
+    }
+}
+
+/// 0 unknown, 1 Wi-Fi, 2 cellular, 3 offline.
+@_cdecl("fof_network_kind")
+public func fof_network_kind() -> Int32 {
+    NetWatch.instance.current()
+}
+
+@_cdecl("fof_notify_clear")
+public func fof_notify_clear(_ prefix: UnsafePointer<CChar>?) {
+    let p = str(prefix)
+    let center = UNUserNotificationCenter.current()
+    center.getPendingNotificationRequests { pending in
+        center.removePendingNotificationRequests(withIdentifiers: pending.map { $0.identifier }.filter { $0.hasPrefix(p) })
+    }
+}
+
+/// Replaces the pending "prayer-" reminders with `items` ([{id, at (epoch ms), title, body}]) and
+/// answers through `done(ctx, scheduled, denied)` exactly once.
+@_cdecl("fof_notify_schedule")
+public func fof_notify_schedule(
+    _ json: UnsafePointer<CChar>?, _ ctx: UnsafeMutableRawPointer?,
+    _ done: @escaping @convention(c) (UnsafeMutableRawPointer?, Int32, Bool) -> Void
+) {
+    let items = (try? JSONSerialization.jsonObject(with: Data(str(json).utf8)) as? [[String: Any]]) ?? []
+    let center = UNUserNotificationCenter.current()
+    center.getPendingNotificationRequests { pending in
+        center.removePendingNotificationRequests(withIdentifiers: pending.map { $0.identifier }.filter { $0.hasPrefix("prayer-") })
+        if items.isEmpty { done(ctx, 0, false); return }
+        center.requestAuthorization(options: [.alert, .sound]) { ok, _ in
+            guard ok else { done(ctx, 0, true); return }
+            var n: Int32 = 0
+            for it in items.prefix(60) {
+                guard let id = it["id"] as? String, let at = it["at"] as? Double,
+                      let title = it["title"] as? String, let body = it["body"] as? String else { continue }
+                let date = Date(timeIntervalSince1970: at / 1000)
+                if date <= Date() { continue }
+                let c = UNMutableNotificationContent()
+                c.title = title
+                c.body = body
+                c.sound = .default
+                let comps = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+                center.add(UNNotificationRequest(identifier: id, content: c,
+                                                 trigger: UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)))
+                n += 1
+            }
+            done(ctx, n, false)
+        }
     }
 }
 
