@@ -230,6 +230,17 @@
 		// First: it reveals the window (see initWin).
 		const teardownWin = initWin();
 		if (localStorage.getItem('fof-desktop-session')) void import('$lib/fof.svelte');
+		// iPhone only: FOF's own features keep your place in spoken word, run a verse-by-verse
+		// recitation on into the next surah, and keep downloads going (src/lib/fof/). The Mac
+		// opens these features in the web app's window, as before.
+		if (platform.isPhone)
+			void Promise.all([import('$lib/fof/spoken.svelte'), import('$lib/fof/quran-state.svelte'), import('$lib/fof/offline.svelte')]).then(
+				([s, q, o]) => {
+					s.startTracker();
+					q.startQuranFollow();
+					o.startOffline();
+				}
+			);
 		checkForUpdatesQuiet();
 		// Repeat while the app stays open: ✕ hides to tray by default, so this component can stay
 		// mounted for days and a mount-only check would never see a release published in between.

@@ -133,15 +133,71 @@ const LYRICS = [
 ];
 
 let position = 74;
+let nowState: Any = NOW;
+let queueState: Any = null;
+const emit = (event: string, payload: Any) => (window as Any).__FOF_MOCK_EMIT__?.(event, payload);
+
+// FOF features (routes/fof): what the phone's own storage holds in this invented world.
+const OFFLINE = {
+	items: [
+		...Array.from({ length: 14 }, (_, i) => ({ track: `t${i * 3}`, owner: 'mock-owner', bytes: 4.1e6 + i * 3.3e5, legacy: false, title: '', artist: '' })),
+		...Array.from({ length: 9 }, (_, i) => ({ track: `t${i * 3 + 1}`, owner: '', bytes: 5.2e6 + i * 2e5, legacy: true, title: '', artist: '' }))
+	],
+	bytes: 0,
+	legacyBytes: 0
+};
+OFFLINE.bytes = OFFLINE.items.filter((i) => !i.legacy).reduce((a, i) => a + i.bytes, 0);
+OFFLINE.legacyBytes = OFFLINE.items.filter((i) => i.legacy).reduce((a, i) => a + i.bytes, 0);
+const NIGHTS = [0, 1, 2].map((d) => {
+	const start = new Date();
+	start.setDate(start.getDate() - d - 1);
+	start.setHours(22, 40 - d * 12, 0, 0);
+	return { id: `night-${d}`, info: { start: +start, end: +start + (7.4 - d * 0.6) * 3600e3, sound: 'soft-rain', title: 'Soft rain' }, clips: Array.from({ length: 5 - d }, (_, i) => `/mock/Documents/sleep/night-${d}/clip-${i + 1}.m4a`) };
+});
 
 export async function mockInvoke(cmd: string, args: Record<string, Any>): Promise<Any> {
 	switch (cmd) {
+		case 'play_playlist': {
+			const items = (args.items ?? []) as Any[];
+			const start = Math.max(0, Math.min(items.length - 1, Number(args.start) || 0));
+			const it = items[start];
+			if (!it) return null;
+			nowState = {
+				videoId: it.video_id,
+				title: it.title,
+				artists: it.artists,
+				thumbnail: it.thumbnail,
+				duration: it.duration,
+				album: it.album,
+				streamClient: String(it.video_id).startsWith('FOFURL:') ? 'FOFURL' : 'WEB_REMIX',
+				rating: 'indifferent',
+				isEpisode: String(it.video_id).startsWith('FOFURL:')
+			};
+			queueState = { items, currentIndex: start, shuffle: false, repeat: 'off', sourceName: args.sourceName, sourceId: args.sourceId, autoplay: true };
+			position = 0;
+			emit('now-playing', nowState);
+			emit('queue-changed', queueState);
+			emit('playback-state', 'playing');
+			emit('duration', 240);
+			return null;
+		}
+		case 'fof_offline_list':
+			return OFFLINE;
+		case 'fof_sleep_nights':
+			return NIGHTS;
+		case 'fof_fetch_feed':
+			return '';
+		case 'fof_import_files':
+			return { dir: '/mock/Imported', files: [], skipped: 0 };
+		case 'fof_offline_download':
+			await new Promise((r) => setTimeout(r, 1500));
+			return { track: args.track, owner: args.owner, bytes: 4.4e6, legacy: false, title: '', artist: '' };
 		case 'get_playback':
 			return {
 				speed: 1,
 				semitones: 0,
 				reverb: { enabled: false, mix: 0.25, room: 0.5, damping: 0.5, width: 1, preset: 'room' },
-				now: NOW,
+				now: nowState,
 				paused: false,
 				position,
 				duration: 213,
@@ -150,6 +206,7 @@ export async function mockInvoke(cmd: string, args: Record<string, Any>): Promis
 		case 'playback_clock':
 			return position;
 		case 'get_queue':
+			if (queueState) return queueState;
 			return {
 				items: songs.slice(0, 1200),
 				currentIndex: 0,

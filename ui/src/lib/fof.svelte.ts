@@ -144,3 +144,28 @@ function resumePhone(){
  if(phone.auto)void syncPhone(true);
 }
 setInterval(resumePhone,30*60*1000);
+
+// --- Removing songs (phone library) --------------------------------------------------------------
+// Two different actions, never one: removing hides the song from your library everywhere and keeps
+// its uploaded file; deleting the upload is the web app's `deleteTrack` (lib/cloud.js), which also
+// removes the file from cloud storage. Offline copies are a third thing (fof/offline.svelte.ts).
+const FILES='https://cadence-files.medfofana9.workers.dev';
+export async function removeFromLibrary(key:string){
+	const user=library.owner;if(!user)throw Error('Signed out');
+	const row=await client.from('tracks').select('data').eq('user_id',user).eq('id',key).maybeSingle();
+	if(row.error)throw row.error;
+	const r=await client.from('tracks').upsert({user_id:user,id:key,data:row.data?.data??{},deleted:true,updated_at:new Date().toISOString()});
+	if(r.error)throw r.error;
+	data.songs=data.songs.filter(s=>s.key!==key);
+}
+export async function deleteUpload(key:string){
+	const user=library.owner;if(!user)throw Error('Signed out');
+	const r=await client.from('tracks').upsert({user_id:user,id:key,data:{},deleted:true,updated_at:new Date().toISOString()});
+	if(r.error)throw r.error;
+	await client.storage.from('music').remove([`${user}/audio/${key}`,`${user}/art/${key}`]);
+	const token=(await client.auth.getSession()).data.session?.access_token;
+	if(token)await Promise.all(['audio','art'].map(f=>fetch(`${FILES}/f/${user}/${f}/${key}`,{method:'DELETE',headers:{authorization:`Bearer ${token}`}}).catch(()=>{})));
+	data.songs=data.songs.filter(s=>s.key!==key);
+}
+// Dev builds only (FOF_UI_MOCK screenshots): lets the screenshot script stand in a signed-in library.
+if(import.meta.env.DEV&&typeof window!=='undefined')(window as unknown as Record<string,unknown>).__FOF_DEV__={library,data};

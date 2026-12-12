@@ -13,6 +13,10 @@
 		Moon02Icon,
 		PodcastIcon,
 		BookOpen01Icon,
+		Mosque01Icon,
+		SunriseIcon,
+		Car01Icon,
+		Download04Icon,
 		Playlist02Icon,
 		PlayIcon,
 		ShuffleIcon,
@@ -32,22 +36,29 @@
 	import LogoMark from '../LogoMark.svelte';
 
 	type Kind = { id: string; label: string; icon: IconSvgElement; hue: number; pick: (rows: CloudTrack[]) => CloudTrack[] };
-	const has = (re: RegExp) => (rows: CloudTrack[]) =>
-		rows.filter((t) => re.test([t.category, t.genre, t.album, t.title].join(' ')));
-	// The web app's sections (Quran, Hadith, Sleep, Podcasts, Audiobooks) as tiles in one grid with
-	// the music mixes. A tile with nothing behind it in this account is left out.
+	// The music mixes of your own library. A tile with nothing behind it in this account is left out.
+	// The web app's own sections are real pages now (FEATURES, below), not filters of your uploads.
 	const KINDS: Kind[] = [
 		{ id: 'all', label: 'Songs', icon: MusicNote01Icon, hue: 350, pick: (r) => choose(r, 'all') },
 		{ id: 'liked', label: 'Liked', icon: ThumbsUpIcon, hue: 330, pick: (r) => choose(r, 'liked') },
 		{ id: 'daily', label: 'Made for you', icon: SparklesIcon, hue: 285, pick: (r) => choose(r, 'daily') },
 		{ id: 'forgotten', label: 'Rediscover', icon: Clock01Icon, hue: 25, pick: (r) => choose(r, 'forgotten') },
 		{ id: 'afro', label: 'Afrobeats', icon: FireIcon, hue: 40, pick: (r) => choose(r, 'afro') },
-		{ id: 'hip', label: 'Hip-Hop & R&B', icon: MusicNote01Icon, hue: 260, pick: (r) => choose(r, 'hip') },
-		{ id: 'quran', label: 'Quran', icon: Quran01Icon, hue: 160, pick: has(/qur'?an|surah|recitation|tilawa/i) },
-		{ id: 'hadith', label: 'Hadith', icon: TasbihIcon, hue: 185, pick: has(/hadith|sunnah|seerah|islamic stor/i) },
-		{ id: 'sleep', label: 'Sleep', icon: Moon02Icon, hue: 230, pick: has(/sleep|white noise|rain sounds|lullab/i) },
-		{ id: 'podcasts', label: 'Podcasts', icon: PodcastIcon, hue: 300, pick: has(/podcast/i) },
-		{ id: 'books', label: 'Audiobooks', icon: BookOpen01Icon, hue: 15, pick: has(/audio ?book|\bbook\b|lecture/i) }
+		{ id: 'hip', label: 'Hip-Hop & R&B', icon: MusicNote01Icon, hue: 260, pick: (r) => choose(r, 'hip') }
+	];
+
+	// FOF's own features, rebuilt for the phone (routes/fof/). They need no sign-in, except the
+	// ones that read your library (Audiobooks, Downloads).
+	const FEATURES: { href: string; label: string; icon: IconSvgElement; hue: number }[] = [
+		{ href: '/fof/quran', label: 'Quran', icon: Quran01Icon, hue: 150 },
+		{ href: '/fof/hadith', label: 'Hadith', icon: TasbihIcon, hue: 185 },
+		{ href: '/fof/lectures', label: 'Lectures', icon: Mosque01Icon, hue: 35 },
+		{ href: '/fof/prayers', label: 'Prayer times', icon: SunriseIcon, hue: 45 },
+		{ href: '/fof/podcasts', label: 'Podcasts', icon: PodcastIcon, hue: 300 },
+		{ href: '/fof/books', label: 'Audiobooks', icon: BookOpen01Icon, hue: 15 },
+		{ href: '/fof/sleep', label: 'Sleep', icon: Moon02Icon, hue: 225 },
+		{ href: '/fof/drive', label: 'Drive', icon: Car01Icon, hue: 350 },
+		{ href: '/fof/downloads', label: 'Downloads', icon: Download04Icon, hue: 330 }
 	];
 
 	let email = $state('');
@@ -123,6 +134,24 @@
 	{#if lib.owner}<p class="mt-0.5 truncate text-[15px] text-muted-foreground">{lib.email}</p>{/if}
 	{#if lib.error}<p role="alert" class="mt-3 text-[15px] text-primary">{lib.error}</p>{/if}
 
+	<section class="mt-5">
+		<div class="grid grid-cols-3 gap-2.5">
+			{#each FEATURES as f (f.href)}
+				<a
+					href={f.href}
+					data-tap
+					class="flex h-[92px] flex-col justify-between rounded-xl p-3 active:scale-[0.97]"
+					style="background:color-mix(in oklab, hsl({f.hue} 60% 42%) 22%, var(--card))"
+				>
+					<span class="flex size-8 items-center justify-center rounded-lg" style="background:color-mix(in oklab, hsl({f.hue} 70% 55%) 30%, transparent);color:hsl({f.hue} 80% 78%)">
+						<HugeiconsIcon icon={f.icon} class="size-[18px]" />
+					</span>
+					<span class="truncate text-[14px] leading-tight font-semibold">{f.label}</span>
+				</a>
+			{/each}
+		</div>
+	</section>
+
 	{#if !lib.owner}
 		<!-- Signed out: the app's own card and controls, not the web app's poster. -->
 		<form
@@ -167,8 +196,9 @@
 			</div>
 		</form>
 	{:else}
-		<!-- The collections: the web app's sections and the daily mixes, one grid. -->
-		<section class="mt-6">
+		<!-- Your own songs: the daily mixes, one grid. -->
+		<section class="mt-9">
+			<SectionHeading title="Your songs" icon={MusicNote01Icon} />
 			<div class="grid grid-cols-2 gap-2.5">
 				{#each tiles as k (k.id)}
 					{@const on = !list && kind === k.id}

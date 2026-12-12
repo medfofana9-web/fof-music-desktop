@@ -22,7 +22,13 @@
 		VolumeHighIcon,
 		UserGroup02Icon,
 		Link04Icon,
-		Clock01Icon
+		Clock01Icon,
+		Quran01Icon,
+		SunriseIcon,
+		PodcastIcon,
+		Moon01Icon,
+		Car01Icon,
+		Download04Icon
 	} from '@hugeicons/core-free-icons';
 	import { ON_REPEAT_ID, type BrowseItem } from '$lib/api';
 	import { thumb } from '$lib/thumb';
@@ -66,6 +72,14 @@
 		{ href: '/personal', label: 'Personal library', icon: HeadphonesIcon },
 		{ href: '/history', label: t('nav.history'), icon: Clock01Icon }
 	]);
+	const fofNav = [
+		{ href: '/fof/quran', label: 'Quran', icon: Quran01Icon },
+		{ href: '/fof/prayers', label: 'Prayer times', icon: SunriseIcon },
+		{ href: '/fof/podcasts', label: 'Podcasts', icon: PodcastIcon },
+		{ href: '/fof/sleep', label: 'Sleep', icon: Moon01Icon },
+		{ href: '/fof/drive', label: 'Drive mode', icon: Car01Icon },
+		{ href: '/fof/downloads', label: 'Downloads', icon: Download04Icon }
+	];
 	const isActive = (href: string) =>
 		href === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(href);
 
@@ -182,6 +196,23 @@
 				{t('nav.settings')}
 			</button>
 		</nav>
+
+		<!-- FOF's own: the web app's sections, rebuilt for the phone (routes/fof/). -->
+		<div class="mt-3 border-t border-sidebar-border pt-3">
+			<p class="px-3 pb-1 text-[12px] font-semibold tracking-[0.14em] text-sidebar-foreground/50 uppercase">FOF</p>
+			<nav class="flex flex-col gap-0.5">
+				{#each fofNav as n (n.href)}
+					<button
+						type="button"
+						onclick={() => go(n.href)}
+						class="flex h-11 items-center gap-4 rounded-xl px-3 text-[16px] font-medium {isActive(n.href) ? 'bg-primary/10 text-primary' : 'text-sidebar-foreground/85 active:bg-sidebar-accent'}"
+					>
+						<HugeiconsIcon icon={n.icon} class="size-[22px] shrink-0" />
+						{n.label}
+					</button>
+				{/each}
+			</nav>
+		</div>
 
 		<div class="mt-3 border-t border-sidebar-border pt-4">
 			<button
