@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { platform } from '$lib/platform.svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
@@ -185,15 +186,15 @@
 	<div class="p-6"><ErrorState message={error} onRetry={() => load(id)} /></div>
 {:else if artist}
 	<!-- Hero -->
-	<div class="content-in relative flex min-h-[45vh] flex-col justify-end overflow-hidden">
+	<div class="content-in relative flex min-h-[45vh] flex-col justify-end overflow-hidden {platform.isPhone ? 'phone-hero min-h-[58vh]! justify-end!' : ''}">
 		{#if artist.thumbnail}
 			<img src={artist.thumbnail} alt="" class="absolute inset-0 h-full w-full object-cover" />
 		{/if}
 		<div
 			class="absolute inset-0 bg-gradient-to-t from-background via-background/60 to-background/10"
 		></div>
-		<div class="relative max-w-3xl p-8">
-			<h1 class="font-heading text-5xl font-bold tracking-tight drop-shadow-lg">{artist.name}</h1>
+		<div class="relative max-w-3xl {platform.isPhone ? 'mt-auto px-4 pb-3' : 'p-8'}">
+			<h1 class="font-heading font-bold tracking-tight drop-shadow-lg {platform.isPhone ? 'text-[40px] leading-[1.05]' : 'text-5xl'}">{artist.name}</h1>
 			{#if artist.subscribers || artist.monthlyListeners}
 				<p class="mt-2 text-sm text-muted-foreground">
 					{#if artist.subscribers}{artist.subscribers}{/if}
@@ -212,7 +213,7 @@
 					{expanded ? t('common.less') : t('common.more')}
 				</button>
 			{/if}
-			<div class="mt-5 flex items-center gap-3">
+			<div class="mt-5 flex items-center gap-3 {platform.isPhone ? 'phone-actions' : ''}">
 				<button
 					class="flex items-center gap-2 rounded-full bg-foreground px-5 py-2.5 text-sm font-semibold text-background transition hover:opacity-90 disabled:opacity-50"
 					onclick={shuffle}
