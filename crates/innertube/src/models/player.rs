@@ -325,6 +325,9 @@ pub fn find_format(data: &StreamingData, quality: AudioQuality) -> Option<&Forma
     if audio.is_empty() {
         audio = data.formats.iter().flatten().filter(|f| f.is_audio()).collect();
     }
+    // AVPlayer has no WebM/Opus demuxer: on iPhone only the MP4 (AAC) and MPEG streams can play.
+    #[cfg(target_os = "ios")]
+    audio.retain(|f| !f.mime_type.contains("webm"));
     if audio.is_empty() {
         return None;
     }
