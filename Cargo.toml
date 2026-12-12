@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/innertube",
     "crates/player",
+    "crates/player-ios",
     "crates/listen-protocol",
     "crates/sync-server",
     "crates/karaoke",
@@ -50,3 +51,11 @@ opt-level = 3
 
 [profile.dev.package.ort]
 opt-level = 3
+
+# The iPhone simulator smoke test in CI (.github/workflows/fof-ios.yml): optimized, without the
+# release profile's LTO and single codegen unit, which only cost build time there. Desktop builds
+# never select it.
+[profile.ios-sim]
+inherits = "release"
+lto = false
+codegen-units = 16

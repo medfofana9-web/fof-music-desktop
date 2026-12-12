@@ -1,0 +1,16 @@
+[package]
+name = "player-ios"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "FOF Music's iPhone audio backend: the `player` crate's API on AVQueuePlayer (src-tauri/ios/Sources/FofAudio.swift)"
+
+# src-tauri depends on this crate on iOS only and renames it `player` there (see src-tauri/src/lib.rs),
+# so the app's `use player::...` lines compile unchanged against either backend.
+[dependencies]
+tokio = { workspace = true, features = ["sync"] }
+tracing = { workspace = true }
+thiserror = { workspace = true }
+anyhow = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
