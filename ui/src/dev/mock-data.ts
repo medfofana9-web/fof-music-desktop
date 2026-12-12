@@ -1,0 +1,366 @@
+// DEV ONLY (see tauri-core-mock.ts). Invented catalogue, plausibly shaped, for layout screenshots.
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
+type Any = any;
+
+function cover(seed: number, label = ''): string {
+	const h1 = (seed * 67) % 360;
+	const h2 = (h1 + 40 + ((seed * 13) % 80)) % 360;
+	const style = seed % 4;
+	const shapes = [
+		`<circle cx="270" cy="150" r="120" fill="hsl(${h2} 85% 62%)" opacity=".85"/><circle cx="110" cy="300" r="80" fill="hsl(${(h1 + 180) % 360} 70% 70%)" opacity=".55"/>`,
+		`<rect x="0" y="230" width="400" height="170" fill="hsl(${h2} 70% 30%)"/><circle cx="200" cy="230" r="95" fill="hsl(${(h2 + 20) % 360} 90% 65%)"/>`,
+		`<path d="M0 400 L200 90 L400 400Z" fill="hsl(${h2} 75% 55%)" opacity=".9"/><path d="M60 400 L260 180 L400 330 L400 400Z" fill="hsl(${(h1 + 200) % 360} 60% 25%)" opacity=".8"/>`,
+		`<g opacity=".8">${Array.from({ length: 7 }, (_, i) => `<rect x="${i * 60 - 20}" y="0" width="28" height="400" fill="hsl(${(h2 + i * 9) % 360} 80% ${45 + i * 4}%)" transform="rotate(18 200 200)"/>`).join('')}</g>`
+	][style];
+	const text = label
+		? `<text x="28" y="368" font-family="Helvetica,Arial" font-size="26" font-weight="700" letter-spacing="2" fill="rgba(255,255,255,.88)">${label.toUpperCase().replace(/&/g, '')}</text>`
+		: '';
+	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${h1} 65% 22%)"/><stop offset="1" stop-color="hsl(${h2} 70% 42%)"/></linearGradient></defs><rect width="400" height="400" fill="url(#g)"/>${shapes}${text}</svg>`;
+	return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
+
+const ARTISTS = [
+	'Nova Reyes', 'The Velvet Hours', 'Kairo', 'Amara Lane', 'Midnight Atlas', 'Jules Okafor',
+	'Saint Lucia Blue', 'Odessa June', 'Low Tide Club', 'Marcus Vale'
+];
+const ALBUMS = [
+	['Afterglow', 0], ['Neon Psalms', 1], ['Paper Suns', 2], ['Gold Coast Tapes', 3],
+	['静かな夜', 4], ['Heavy Water', 5], ['Lantern Season', 6], ['Saltlines', 7],
+	['City of Small Hours', 8], ['Fever Dream Choir', 9], ['Run Toward the Light', 0], ['Velvet', 1]
+] as const;
+const WORDS = [
+	'Golden', 'Midnight', 'Satellite', 'Honey', 'Paper', 'Fire', 'Ocean', 'Motion', 'Ghost',
+	'Summer', 'Neon', 'Signal', 'Heartbeat', 'River', 'Static', 'Sugar', 'Glass', 'Velvet', 'Dawn',
+	'Echo', 'Gravity', 'Wildflower', 'Chrome', 'Silver'
+];
+const SECOND = ['Lights', 'Hours', 'Drive', 'Rain', 'Runner', 'Season', 'Bloom', 'Waves', 'Kiss', 'Theory', 'Avenue', 'Skies'];
+
+const covers = ALBUMS.map((a, i) => cover(i + 3, i % 3 === 0 ? a[0] : ''));
+const vid = (n: number) => `mock${String(n).padStart(7, '0')}`;
+
+export const songs = Array.from({ length: 1200 }, (_, n) => {
+	const ai = n % ALBUMS.length;
+	const [album, artistIdx] = ALBUMS[ai];
+	const title =
+		n === 0
+			? 'Golden Hour (Extended Version) [feat. Amara Lane]'
+			: `${WORDS[(n * 7) % WORDS.length]} ${SECOND[(n * 5) % SECOND.length]}`;
+	const secs = 150 + ((n * 37) % 160);
+	return {
+		video_id: vid(n),
+		title,
+		artists: ARTISTS[artistIdx],
+		artist_id: `UCartist${artistIdx}`,
+		artist_runs: [{ text: ARTISTS[artistIdx], id: `UCartist${artistIdx}` }],
+		album,
+		album_id: `MPREalbum${ai}`,
+		year: String(2016 + (ai % 9)),
+		duration: `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`,
+		thumbnail: covers[ai],
+		explicit: n % 5 === 1,
+		play_count: `${(n * 13) % 90 + 1}M`
+	};
+});
+
+const songCard = (s: (typeof songs)[number]) => ({
+	kind: 'song',
+	id: s.video_id,
+	title: s.title,
+	subtitle: s.artists,
+	thumbnail: s.thumbnail,
+	duration: s.duration,
+	albumId: s.album_id,
+	artistRuns: s.artist_runs,
+	explicit: s.explicit
+});
+const albumCard = (i: number) => ({
+	kind: 'album',
+	id: `MPREalbum${i}`,
+	title: ALBUMS[i][0],
+	subtitle: `Album • ${ARTISTS[ALBUMS[i][1]]} • ${2016 + (i % 9)}`,
+	thumbnail: covers[i],
+	explicit: i % 4 === 1
+});
+const artistCard = (i: number) => ({
+	kind: 'artist',
+	id: `UCartist${i}`,
+	title: ARTISTS[i],
+	subtitle: `${(i * 3 + 2) % 9 + 1}.${i}M monthly audience`,
+	thumbnail: cover(i + 40)
+});
+const PLAYLISTS = [
+	['Late Night Drive', 52], ['Sunday Reset', 31], ['Gym Rotation', 77], ['Focus Flow', 120],
+	['Throwbacks', 64], ['Road Trip 2026', 48], ['Soul Kitchen', 29], ['Rainy Days', 40]
+] as const;
+const playlistCard = (i: number) => ({
+	kind: 'playlist',
+	id: `VLPLmock${i}`,
+	title: PLAYLISTS[i][0],
+	subtitle: `Playlist • You • ${PLAYLISTS[i][1]} tracks`,
+	thumbnail: cover(i + 20, PLAYLISTS[i][0])
+});
+
+const now = songs[0];
+const NOW = {
+	videoId: now.video_id,
+	title: now.title,
+	artists: now.artists,
+	artistId: now.artist_id,
+	artistRuns: now.artist_runs,
+	thumbnail: now.thumbnail,
+	duration: now.duration,
+	album: now.album,
+	streamClient: 'WEB_REMIX',
+	rating: 'like'
+};
+
+const LYRICS = [
+	'City lights are fading slow',
+	'Painted gold on the window',
+	'Every word you never said',
+	'Rings like music in my head',
+	'Hold me through the golden hour',
+	'Let the evening turn to flower',
+	'We were young and we were sure',
+	'Nothing ever felt so pure',
+	'Hold me through the golden hour',
+	'Every second, every power',
+	'Turn the radio up loud',
+	'Lose ourselves inside the crowd',
+	'And if the morning never comes',
+	'We will dance until we’re done'
+];
+
+let position = 74;
+
+export async function mockInvoke(cmd: string, args: Record<string, Any>): Promise<Any> {
+	switch (cmd) {
+		case 'get_playback':
+			return {
+				speed: 1,
+				semitones: 0,
+				reverb: { enabled: false, mix: 0.25, room: 0.5, damping: 0.5, width: 1, preset: 'room' },
+				now: NOW,
+				paused: false,
+				position,
+				duration: 213,
+				volume: 80
+			};
+		case 'playback_clock':
+			return position;
+		case 'get_queue':
+			return {
+				items: songs.slice(0, 1200),
+				currentIndex: 0,
+				shuffle: false,
+				repeat: 'off',
+				sourceName: 'Late Night Drive',
+				sourceId: 'VLPLmock0',
+				autoplay: true
+			};
+		case 'get_account':
+			return { signedIn: true, name: 'FOF Listener', handle: '@fof', thumbnail: cover(90), canSwitch: false };
+		case 'get_account_identities':
+		case 'get_google_accounts':
+			return [];
+		case 'get_settings':
+			return {};
+		case 'get_home':
+		case 'get_home_more':
+			if (cmd === 'get_home_more') return { chips: [], sections: [] };
+			return {
+				chips: ['Energize', 'Relax', 'Feel good', 'Workout', 'Commute', 'Focus', 'Party', 'Romance'].map(
+					(title, i) => ({ title, params: `chip${i}` })
+				),
+				sections: [
+					{ title: 'Quick picks', kind: 'songs', items: songs.slice(1, 17).map(songCard) },
+					{ title: 'Listen again', items: [0, 1, 2, 3, 4, 5, 6, 7].map(albumCard) },
+					{ title: 'Mixed for you', items: [0, 1, 2, 3, 4, 5].map(playlistCard) },
+					{ title: 'Recommended artists', items: [0, 1, 2, 3, 4, 5, 6].map(artistCard) },
+					{ title: 'New releases', items: [8, 9, 10, 11, 3, 5].map(albumCard) }
+				]
+			};
+		case 'get_live_now':
+		case 'get_moods':
+		case 'local_playlists':
+		case 'readonly_playlists':
+		case 'get_blocked_artists':
+		case 'get_upload_albums':
+		case 'get_library_subscriptions':
+		case 'top_artists':
+			return [];
+		case 'play_counts':
+		case 'playlist_index':
+		case 'sync_playlist_index':
+		case 'get_mood_art':
+			return {};
+		case 'get_library':
+			return [
+				{ kind: 'playlist', id: 'VLLM', title: 'Liked Music', subtitle: 'Auto playlist • 1,204 songs', thumbnail: cover(77, 'Liked') },
+				...PLAYLISTS.map((_, i) => playlistCard(i))
+			];
+		case 'get_library_albums':
+			return ALBUMS.map((_, i) => albumCard(i));
+		case 'get_library_artists':
+			return ARTISTS.map((_, i) => ({ ...artistCard(i), subtitle: `${(i * 7) % 40 + 3} songs` }));
+		case 'get_playlist': {
+			const id = String(args.playlistId ?? args.id ?? '');
+			const i = Math.max(0, PLAYLISTS.findIndex((_, k) => id.includes(`PLmock${k}`)));
+			const liked = id === 'VLLM' || id === 'LM';
+			const items = id.startsWith('FEmusic_liked_videos') ? songs.slice(0, 400) : songs.slice(i * 3, i * 3 + (liked ? 120 : PLAYLISTS[i][1]));
+			return {
+				title: liked ? 'Liked Music' : id.startsWith('FEmusic') ? 'Songs' : PLAYLISTS[i][0],
+				subtitle: `Playlist • FOF Listener • 2026`,
+				thumbnail: liked ? cover(77, 'Liked') : cover(i + 20, PLAYLISTS[i][0]),
+				description: 'Windows down, volume up. The songs that sound best after dark.',
+				privacy: 'PRIVATE',
+				items,
+				owned: true,
+				collaborative: false,
+				contributor: false
+			};
+		}
+		case 'get_playlist_more':
+			return { items: [] };
+		case 'get_playlist_suggestions':
+			return { items: [] };
+		case 'get_album': {
+			const i = Math.max(0, Number(String(args.browseId ?? args.id ?? '').replace(/\D/g, '')) || 0) % ALBUMS.length;
+			return {
+				title: ALBUMS[i][0],
+				artist: ARTISTS[ALBUMS[i][1]],
+				artistId: `UCartist${ALBUMS[i][1]}`,
+				artistRuns: [{ text: ARTISTS[ALBUMS[i][1]], id: `UCartist${ALBUMS[i][1]}` }],
+				subtitle: `Album • ${2016 + (i % 9)}`,
+				secondSubtitle: '12 songs • 41 minutes',
+				thumbnail: covers[i],
+				items: songs.filter((s) => s.album_id === `MPREalbum${i}`).slice(0, 12),
+				explicit: true,
+				playlistId: `OLAKmock${i}`,
+				inLibrary: i % 2 === 0,
+				sections: [{ title: 'More by this artist', items: [1, 3, 5, 7].map(albumCard) }]
+			};
+		}
+		case 'get_artist':
+		case 'get_artist_appears_on': {
+			const i = Number(String(args.channelId ?? args.browseId ?? args.id ?? '').replace(/\D/g, '')) % ARTISTS.length || 0;
+			if (cmd === 'get_artist_appears_on') return [];
+			return {
+				name: ARTISTS[i],
+				thumbnail: cover(i + 40),
+				avatar: cover(i + 40),
+				description: 'Genre-blurring songwriter from Indianapolis.',
+				subscribers: '1.2M',
+				monthlyListeners: '8.4M monthly audience',
+				channelId: `UCartist${i}`,
+				subscribed: true,
+				topSongs: songs.filter((s) => s.artist_id === `UCartist${i}`).slice(0, 5),
+				topSongsId: `VLtop${i}`,
+				sections: [
+					{ title: 'Albums', items: ALBUMS.map((a, k) => [a, k] as const).filter(([a]) => a[1] === i).map(([, k]) => albumCard(k)).concat([albumCard(3), albumCard(6)]) },
+					{ title: 'Singles & EPs', items: [7, 8, 9, 10].map(albumCard) },
+					{ title: 'Fans might also like', items: [1, 2, 3, 4, 5].map(artistCard) }
+				]
+			};
+		}
+		case 'search_all':
+			return {
+				top: [artistCard(0)],
+				songs: songs.slice(1, 7).map(songCard),
+				albums: [0, 10, 3, 4].map(albumCard),
+				artists: [0, 3, 6].map(artistCard),
+				playlists: [0, 1, 2].map(playlistCard)
+			};
+		case 'search_videos':
+			return songs.slice(40, 46).map((s) => ({ ...s, is_video: true }));
+		case 'search':
+			return songs.slice(1, 30);
+		case 'search_cards':
+			return args.category === 'artists' ? [0, 1, 2].map(artistCard) : args.category === 'albums' ? [0, 1, 2, 3].map(albumCard) : [0, 1].map(playlistCard);
+		case 'search_suggestions':
+			return {
+				queries: [
+					{ text: `${args.query} live`, history: true },
+					{ text: `${args.query} remix`, history: false },
+					{ text: `${args.query} acoustic`, history: false }
+				],
+				items: [artistCard(0), songCard(songs[2])]
+			};
+		case 'get_lyrics':
+		case 'choose_lyrics_source':
+			return {
+				source: 'lrclib',
+				provider: 'LRCLIB',
+				synced: true,
+				instrumental: false,
+				lines: LYRICS.map((text, i) => ({ time_ms: 52000 + i * 4200, end_time_ms: 52000 + i * 4200 + 4000, text })),
+				pinned: false,
+				offset_ms: 0
+			};
+		case 'get_history':
+			return [
+				{ title: 'Today', items: songs.slice(3, 15) },
+				{ title: 'Yesterday', items: songs.slice(20, 30) }
+			];
+		case 'listening_stats': {
+			const day = 86400000;
+			const top = songs.slice(0, 10).map((song, i) => ({ song, plays: 60 - i * 5, secs: (60 - i * 5) * 200 }));
+			return {
+				secs: 412000,
+				prevSecs: 380000,
+				plays: 2210,
+				songs: 640,
+				newSongs: 120,
+				artists: 88,
+				days: Array.from({ length: 30 }, (_, i) => [new Date(Date.now() - (29 - i) * day).toISOString().slice(0, 10), 2000 + ((i * 1777) % 9000)]),
+				hours: Array.from({ length: 24 }, (_, h) => Math.round(400 + 2000 * Math.max(0, Math.sin(((h - 6) / 24) * Math.PI * 2)))),
+				topSongs: top,
+				topArtists: ARTISTS.slice(0, 8).map((name, i) => ({ name, id: `UCartist${i}`, thumbnail: cover(i + 40), plays: 200 - i * 20, secs: (200 - i * 20) * 200 })),
+				topAlbums: ALBUMS.slice(0, 8).map((a, i) => ({ id: `MPREalbum${i}`, title: a[0], artist: ARTISTS[a[1]], thumbnail: covers[i], plays: 150 - i * 15, secs: (150 - i * 15) * 200 })),
+				firstSong: { song: songs[4], at: Date.now() - 300 * day },
+				firstAt: Date.now() - 300 * day,
+				streak: 12,
+				bestStreak: 41
+			};
+		}
+		case 'get_local_library':
+			return { folders: [], albums: [], artists: [], songs: [], removed: [] };
+		case 'link_state':
+			return {
+				status: 'off', error: null, server: '', selfName: 'iPhone', pairing: null, devices: [], player: null,
+				track: null, isPlaying: false, remote: false, prompt: null, matchTheme: false
+			};
+		case 'lt_get_state':
+			return {
+				status: 'disconnected', role: 'none', requesting: false, roomCode: null, myId: null, serverUrl: '',
+				defaultServerUrl: '', autoAdmit: false, allowGuests: false, guestControl: false, users: [],
+				currentTrack: null, queue: [], pendingJoins: [], suggestions: []
+			};
+		case 'auto_backup_status':
+			return { schedule: { enabled: false }, error: null };
+		case 'karaoke_engine_status':
+			return { available: false, reason: 'unsupported' };
+		case 'karaoke_model_status':
+			return {};
+		case 'release_notes':
+			return [];
+		case 'storage_usage':
+			return { library: 1e7, audio: 3e8, karaoke: 0, models: 0, web: 2e6, other: 1e6 };
+		case 'diagnostics':
+		case 'diagnostics_summary':
+			return '';
+		case 'toggle_pause':
+		case 'next_track':
+		case 'prev_track':
+			return null;
+		default:
+			return null;
+	}
+}
+
+// Keep the scrubber moving like a real backend does.
+setInterval(() => {
+	position = (position + 1) % 213;
+	(window as Any).__FOF_MOCK_EMIT__?.('position', { position });
+}, 1000);
