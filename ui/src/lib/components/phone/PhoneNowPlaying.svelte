@@ -47,7 +47,6 @@
 	import LiveBadge from '../LiveBadge.svelte';
 	import LogoMark from '../LogoMark.svelte';
 	import LyricsView from '../LyricsView.svelte';
-	import Marquee from '../Marquee.svelte';
 	import CoverLyric from '../CoverLyric.svelte';
 	import QueueList from '../QueueList.svelte';
 	import ShuffleMark from '../ShuffleMark.svelte';
@@ -272,7 +271,8 @@
 	<div class="flex items-center gap-2">
 		<div class="min-w-0 flex-1">
 			<div class="flex min-w-0 items-center gap-2">
-				<Marquee text={playback.now?.title ?? ''} class="font-heading text-[22px] leading-[1.2] font-bold tracking-tight" />
+				<!-- Wraps to two lines rather than scrolling: the whole title is readable at a glance. -->
+				<p class="line-clamp-2 min-w-0 font-heading text-[22px] leading-[1.2] font-bold tracking-tight [overflow-wrap:anywhere]" title={playback.now?.title ?? ''}>{playback.now?.title ?? ''}</p>
 				{#if currentSong?.explicit}<ExplicitIcon class="size-4 shrink-0 text-muted-foreground" />{/if}
 			</div>
 			<div class="mt-0.5 flex min-w-0 items-baseline gap-1.5 text-[17px] leading-snug">
@@ -359,7 +359,7 @@
 			aria-label={episode ? t('player.skip_back', { seconds: SKIP_SECS }) : t('player.previous')}
 			class="flex size-14 items-center justify-center rounded-full active:scale-90 active:bg-foreground/10 transition-transform"
 		>
-			<HugeiconsIcon icon={episode ? GoBackward15SecIcon : PreviousIcon} class="{big ? 'size-[34px]' : 'size-7'} fill-current" />
+			<HugeiconsIcon icon={episode ? GoBackward15SecIcon : PreviousIcon} class="{big ? 'size-[34px]' : 'size-7'} {episode ? '' : 'fill-current'}" />
 		</button>
 		<button
 			type="button"
@@ -376,7 +376,7 @@
 			aria-label={episode ? t('player.skip_forward', { seconds: SKIP_SECS }) : t('player.next')}
 			class="flex size-14 items-center justify-center rounded-full active:scale-90 active:bg-foreground/10 transition-transform"
 		>
-			<HugeiconsIcon icon={episode ? GoForward15SecIcon : NextIcon} class="{big ? 'size-[34px]' : 'size-7'} fill-current" />
+			<HugeiconsIcon icon={episode ? GoForward15SecIcon : NextIcon} class="{big ? 'size-[34px]' : 'size-7'} {episode ? '' : 'fill-current'}" />
 		</button>
 		<button
 			type="button"
@@ -558,11 +558,11 @@
 						? 'pointer-events-none scale-95 opacity-0'
 						: ''}"
 				>
-					{@render cover('min(100cqw - 48px, 100cqh - 20px)')}
+					{@render cover('min(100cqw - 40px, 100cqh - 8px)')}
 				</div>
 				{@render panels()}
 			</div>
-			<div class="shrink-0 px-6 pt-1">
+			<div class="shrink-0 px-5 pt-1">
 				<!-- The live line under the cover, as on the Mac. Not while the lyrics are open. -->
 				{#if appearance.coverLyric}
 					<div class="-mt-2 mb-1 text-[16px] transition-opacity duration-200 {panel === 'lyrics' ? 'invisible' : ''}">
