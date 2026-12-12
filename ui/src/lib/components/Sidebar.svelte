@@ -1,5 +1,14 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { invoke } from '@tauri-apps/api/core';
+
+	async function openPersonalLibrary() {
+		try {
+			await invoke('open_fof_library');
+		} catch {
+			toast.error('Could not open your FOF Music library.');
+		}
+	}
 	import { goto } from '$app/navigation';
 	import { scale } from 'svelte/transition';
 	import { flip } from 'svelte/animate';
@@ -151,7 +160,7 @@
 	)}"
 >
 	<div class="flex items-center justify-center px-2 py-2 {wide('lg:justify-between')}">
-		<span class="hidden font-heading text-lg font-bold tracking-tight {wide('lg:block')}">Limusic</span>
+		<span class="hidden font-heading text-lg font-bold tracking-tight {wide('lg:block')}">FOF Music</span>
 		<!-- Column on the 64px rail (two buttons don't fit side by side), a row only when wide (#886). -->
 		<div class="flex flex-col items-center gap-1 {wide('lg:flex-row')}">
 			<Button
@@ -229,6 +238,15 @@
 				<span class="hidden {wide('lg:inline')}">{n.label}</span>
 			</a>
 		{/each}
+		<button
+			onclick={openPersonalLibrary}
+			title="FOF Music · Personal library, audiobooks, Quran, Hadith and prayers"
+			aria-label="Personal library"
+			class="group flex items-center justify-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent/50 hover:text-sidebar-foreground {wide('lg:justify-start')}"
+		>
+			<HugeiconsIcon icon={ComputerIcon} class="h-5 w-5 shrink-0" />
+			<span class="hidden {wide('lg:inline')}">Personal library</span>
+		</button>
 		<button
 			onclick={() => (ui.settingsOpen = true)}
 			title={t('nav.settings')}

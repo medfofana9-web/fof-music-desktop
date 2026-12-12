@@ -143,7 +143,7 @@ mod imp {
         }
 
         fn title(&self) -> String {
-            "Limusic".into()
+            "FOF Music".into()
         }
 
         fn icon_pixmap(&self) -> Vec<Icon> {
@@ -179,7 +179,7 @@ mod imp {
                 })
             };
             vec![
-                item("Show Limusic", "show"),
+                item("Show FOF Music", "show"),
                 MenuItem::Separator,
                 item(if self.playing { "Pause" } else { "Play" }, "play_pause"),
                 item("Next", "next"),
@@ -253,7 +253,7 @@ mod imp {
     }
 
     pub fn init(app: &AppHandle) -> tauri::Result<()> {
-        let show = MenuItem::with_id(app, "show", "Show Limusic", true, None::<&str>)?;
+        let show = MenuItem::with_id(app, "show", "Show FOF Music", true, None::<&str>)?;
         let play_pause = MenuItem::with_id(app, "play_pause", "Play", true, None::<&str>)?;
         let next = MenuItem::with_id(app, "next", "Next", true, None::<&str>)?;
         let prev = MenuItem::with_id(app, "prev", "Previous", true, None::<&str>)?;
@@ -278,7 +278,7 @@ mod imp {
         let mut builder = TrayIconBuilder::with_id("main")
             .menu(&menu)
             .show_menu_on_left_click(false)
-            .tooltip("Limusic")
+            .tooltip("FOF Music")
             .on_menu_event(|app, event| handle_menu(app, event.id.as_ref()))
             .on_tray_icon_event(|tray, event| {
                 #[cfg(target_os = "macos")]
@@ -302,7 +302,7 @@ mod imp {
         let tray = builder.build(app)?;
         #[cfg(target_os = "macos")]
         {
-            let _ = tray.set_tooltip(Some("Limusic"));
+            let _ = tray.set_tooltip(Some("FOF Music"));
             patch_macos_tray();
         }
         #[cfg(not(target_os = "macos"))]

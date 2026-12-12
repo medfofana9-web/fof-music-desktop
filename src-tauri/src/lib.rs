@@ -12,6 +12,7 @@ mod db;
 mod devicelink;
 mod diagnostics;
 mod discord;
+mod fof;
 mod hotkeys;
 mod http;
 mod import;
@@ -1808,6 +1809,7 @@ pub fn run() {
             commands::release_notes,
             commands::can_self_update,
             commands::check_beta_update,
+            fof::open_fof_library,
             commands::open_external,
             commands::quit_app,
             commands::diagnostics,
@@ -2118,11 +2120,11 @@ mod tests {
     }
 
     #[test]
-    fn deep_link_registers_limusic_scheme() {
+    fn deep_link_registers_fofmusic_scheme() {
         let base: serde_json::Value =
             serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
         let schemes = base["plugins"]["deep-link"]["desktop"]["schemes"].as_array().unwrap();
-        assert!(schemes.contains(&serde_json::json!("limusic")));
+        assert!(schemes.contains(&serde_json::json!("fofmusic")));
         // GIO and kde-open pass a URL only to a `%u`, and the bundler's own template has none.
         assert!(include_str!("../limusic.desktop").contains("Exec={{exec}} %u"));
     }
