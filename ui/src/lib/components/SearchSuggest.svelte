@@ -76,12 +76,11 @@
 		}
 		open = true;
 		if (q !== loadedFor) {
-			// Loading starts now, not when the timer fires: otherwise the empty panel reads as
-			// "no results" for the whole debounce, on every query.
-			[items, queries] = [[], []];
+			// The last answer stays up while the next one loads, so the panel never blanks to
+			// placeholders between keystrokes; the skeleton shows only before the very first answer.
 			loading = true;
 		}
-		debounce = setTimeout(() => load(q), 300);
+		debounce = setTimeout(() => load(q), 160);
 	}
 
 	// Deliberately no reopen-on-focus: rows preventDefault on mousedown, so the input keeps focus
@@ -90,6 +89,8 @@
 	function close() {
 		clearTimeout(debounce);
 		open = false;
+		[items, queries] = [[], []];
+		loadedFor = '';
 		loading = false;
 		active = -1;
 	}
