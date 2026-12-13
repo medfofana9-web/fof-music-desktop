@@ -1,4 +1,6 @@
 <script lang="ts">
+	import OfflineView from '$lib/components/OfflineView.svelte';
+	import { isNetworkError } from '$lib/fof/ytOffline.svelte';
 	import { platform } from '$lib/platform.svelte';
 	import { setWebPref } from '$lib/webprefs';
 	import { untrack, tick } from 'svelte';
@@ -1233,7 +1235,11 @@
 	{#if loading}
 		<div class="flex flex-1 items-center justify-center"><LimusicLoader /></div>
 	{:else if error}
-		<div class="p-6"><ErrorState message={error} onRetry={() => load(id)} /></div>
+		{#if isNetworkError(error)}
+			<div class="flex-1 overflow-y-auto"><OfflineView collection={id} onRetry={() => load(id)} /></div>
+		{:else}
+			<div class="p-6"><ErrorState message={error} onRetry={() => load(id)} /></div>
+		{/if}
 	{:else if pl}
 		<!-- One scroller for the whole page: the header scrolls away above the rows, same as the
 		     album page. `pb-12` is the Now playing pill's height plus its offset, so at the end of

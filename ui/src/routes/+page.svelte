@@ -1,4 +1,6 @@
 <script lang="ts">
+	import OfflineView from '$lib/components/OfflineView.svelte';
+	import { isNetworkError } from '$lib/fof/ytOffline.svelte';
 	import { platform } from '$lib/platform.svelte';
 	import { onMount, untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
@@ -519,7 +521,11 @@
 			{#if loading}
 				{@render shelfSkeletons(3)}
 			{:else if error}
-				<ErrorState message={error} onRetry={() => load(selected)} />
+				{#if isNetworkError(error)}
+					<OfflineView onRetry={() => load(selected)} />
+				{:else}
+					<ErrorState message={error} onRetry={() => load(selected)} />
+				{/if}
 			{:else if !home?.sections.length}
 				<!-- A dead end needs a way out, not a sentence. Signed out, that's the sign-in that fills
 				     this page; signed in, an empty feed is a bad response and retrying usually fixes it. -->

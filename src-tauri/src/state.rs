@@ -1875,6 +1875,54 @@ impl AppState {
     /// so theirs comes off the artist page (`radio_playlist_id`). Once started it continues
     /// through the same autoplay path as any other queue ([`Self::extend_queue_radio`]), which is
     /// why this only has to install a first page and a seed.
+    /// The radio behind an item: (seed videoId?, radio playlist id). Shared by `start_radio` and
+    /// `radio_preview`, so both open exactly the same mix.
+    async fn radio_seed(&self, kind: &str, id: &str) -> Result<(Option<String>, String), String> {
+        if crate::local::is_local_song(id)
+            || id.starts_with(crate::local::ALBUM_PREFIX)
+            || id.starts_with(crate::local::ARTIST_PREFIX)
+            || id == ON_REPEAT_ID
+            || is_local_playlist(id)
+        {
+            return Err("This has no radio behind it.".into());
+        }
+        let client = self.clients.get(innertube::METADATA_CLIENT).ok_or("no metadata client")?;
+        // Resolve the seed to (videoId?, radio playlist id). Album and artist need a page fetch:
+        // an album's radio keys off its audio playlist, not its `MPRE…` browseId, and an artist
+        // radio id is server-supplied.
+        let seed = match kind {
+            "song" => (Some(id.to_owned()), format!("RDAMVM{id}")),
+            "playlist" => (None, radio_seed_for(Some(id.to_owned())).unwrap()),
+            "album" => {
+                let page = self.it.album(client, id).await.map_err(|e| e.to_string())?;
+                let pl = page.playlist_id.ok_or("This album has no radio.")?;
+                (None, radio_seed_for(Some(pl)).unwrap())
+            }
+            "artist" => {
+                let page = self.it.artist(client, id).await.map_err(|e| e.to_string())?;
+                match page.radio_playlist_id {
+                    Some(pl) => (None, pl),
+                    // No radio button on the header: fall back to a radio on this artist's most
+                    // played track, which is roughly what that button seeds anyway.
+                    None => {
+                        let top = page.top_songs.first().ok_or("This artist has no radio.")?;
+                        (Some(top.video_id.clone()), format!("RDAMVM{}", top.video_id))
+                    }
+                }
+            }
+            other => return Err(format!("unknown radio kind: {other}")),
+        };
+        Ok(seed)
+    }
+
+    /// A radio's tracks without touching the queue: what the For You mixes and the playlist maker
+    /// are built from (ui/src/lib/taste.svelte.ts).
+    pub async fn radio_preview(&self, kind: &str, id: &str) -> Result<Vec<SongItem>, String> {
+        let (video_id, playlist_id) = self.radio_seed(kind, id).await?;
+        let (items, _) = self.fetch_radio(video_id.as_deref(), &playlist_id).await?;
+        Ok(items)
+    }
+
     pub async fn start_radio(
         self: &std::sync::Arc<Self>,
         kind: &str,
@@ -1897,32 +1945,7 @@ impl AppState {
         {
             return Err("This has no radio behind it.".into());
         }
-        let client = self.clients.get(innertube::METADATA_CLIENT).ok_or("no metadata client")?;
-        // Resolve the seed to (videoId?, radio playlist id). Album and artist need a page fetch:
-        // an album's radio keys off its audio playlist, not its `MPRE…` browseId, and an artist
-        // radio id is server-supplied.
-        let (video_id, playlist_id) = match kind {
-            "song" => (Some(id.to_owned()), format!("RDAMVM{id}")),
-            "playlist" => (None, radio_seed_for(Some(id.to_owned())).unwrap()),
-            "album" => {
-                let page = self.it.album(client, id).await.map_err(|e| e.to_string())?;
-                let pl = page.playlist_id.ok_or("This album has no radio.")?;
-                (None, radio_seed_for(Some(pl)).unwrap())
-            }
-            "artist" => {
-                let page = self.it.artist(client, id).await.map_err(|e| e.to_string())?;
-                match page.radio_playlist_id {
-                    Some(pl) => (None, pl),
-                    // No radio button on the header: fall back to a radio on this artist's most
-                    // played track, which is roughly what that button seeds anyway.
-                    None => {
-                        let top = page.top_songs.first().ok_or("This artist has no radio.")?;
-                        (Some(top.video_id.clone()), format!("RDAMVM{}", top.video_id))
-                    }
-                }
-            }
-            other => return Err(format!("unknown radio kind: {other}")),
-        };
+        let (video_id, playlist_id) = self.radio_seed(kind, id).await?;
 
         let (mut items, seed) = self.fetch_radio(video_id.as_deref(), &playlist_id).await?;
         // The seed song comes back inside the first page (usually first, but the panel decides):
@@ -4956,7 +4979,11 @@ impl AppState {
         // Login launches can run before Wi-Fi or DNS is ready (#483); a local file needs no
         // network. The other checks come after the wait: in that minute the user can start
         // something, join a room as a guest or turn this off.
-        if !crate::local::is_local_song(&item.video_id) && !crate::http::wait_for_network().await {
+        // A downloaded YouTube song (yt_offline) plays from disk too, airplane mode included.
+        if !crate::local::is_local_song(&item.video_id)
+            && crate::yt_offline::local_copy(&item.video_id).is_none()
+            && !crate::http::wait_for_network().await
+        {
             return;
         }
         // A linked phone already playing keeps the music; routed, this index would land on its queue.

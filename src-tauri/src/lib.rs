@@ -1730,6 +1730,7 @@ pub fn run() {
             commands::get_mood_art,
             commands::play_playlist,
             commands::start_radio,
+            commands::radio_preview,
             commands::rate,
             commands::set_song_saved,
             commands::set_album_saved,

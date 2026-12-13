@@ -1896,6 +1896,12 @@ pub async fn start_radio(
     state.start_radio(&kind, &id, name, start).await
 }
 
+/// A radio's songs without playing them (For You mixes, the playlist maker).
+#[tauri::command]
+pub async fn radio_preview(state: St<'_>, kind: String, id: String) -> Result<Vec<innertube::SongItem>, String> {
+    state.inner().radio_preview(&kind, &id).await
+}
+
 // --- write actions (context/01 ✎, context/15) ----------------------------------------------
 
 fn require_login(state: &Arc<AppState>) -> Result<&innertube::YouTubeClient, String> {
