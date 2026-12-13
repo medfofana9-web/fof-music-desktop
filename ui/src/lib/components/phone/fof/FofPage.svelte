@@ -3,6 +3,7 @@
 	// feature has its own hue, the way the Mac's pages take theirs from artwork), a small crimson
 	// eyebrow, the large title, and the page's own content. Phone-only.
 	import type { Snippet } from 'svelte';
+	import { platform } from '$lib/platform.svelte';
 	let {
 		title,
 		eyebrow = '',
@@ -15,10 +16,10 @@
 
 <div class="relative">
 	<div
-		class="pointer-events-none absolute inset-x-0 -top-[calc(var(--safe-top)+var(--phone-header-h))] h-[420px]"
+		class="pointer-events-none absolute inset-x-0 h-[420px] {platform.isPhone ? '-top-[calc(var(--safe-top)+var(--phone-header-h))]' : 'top-0'}"
 		style="background:radial-gradient(120% 80% at 30% 0%, hsl({wash} / .34), transparent 70%)"
 	></div>
-	<div class="relative px-4 pt-2 pb-10">
+	<div class="relative {platform.isPhone ? 'px-4 pt-2 pb-10' : 'mx-auto max-w-5xl px-6 pt-8 pb-16 lg:px-9'}">
 		<div class="flex items-end justify-between gap-3">
 			<div class="min-w-0">
 				{#if eyebrow}<p class="text-[12px] font-semibold tracking-[0.14em] text-foreground/60 uppercase">{eyebrow}</p>{/if}
