@@ -669,3 +669,10 @@ html[data-phone] [data-app-main] :has(> .phone-plays) [data-row-duration] {
 html[data-phone] [data-rating] > :nth-child(2) {
 	display: none;
 }
+
+/* Tile titles wrap between words, never inside one ("Commut / e"). */
+html[data-phone] [data-app-main] .mood-title {
+	overflow-wrap: normal;
+	word-break: normal;
+	hyphens: none;
+}

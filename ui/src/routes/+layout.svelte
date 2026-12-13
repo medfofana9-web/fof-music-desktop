@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pageArrive } from '$lib/motion';
 	import './layout.css';
 	import favicon from '$lib/assets/favicon.svg';
 	import { ModeWatcher, mode } from 'mode-watcher';
@@ -124,6 +125,7 @@
 	});
 	afterNavigate((nav) => {
 		if (!scroller || !nav.to) return;
+		if (nav.from?.url?.pathname !== nav.to?.url?.pathname) pageArrive(scroller);
 		// Kit invokes snapshot.restore after afterNavigate on its own, so back/forward needs
 		// nothing here. Direct navigation (a link, the sidebar, a fresh history entry) starts at
 		// the top instead.

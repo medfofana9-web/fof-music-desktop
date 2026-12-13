@@ -1187,6 +1187,16 @@ html.art-tint.theme-amoled {
 }
 .content-in { animation: content-in 150ms ease-out; }
 
+/* A page arriving: a short fade and a few pixels of lift, on the Mac and the iPhone alike.
+   Opacity and transform only, so it composites; no fill-mode, so nothing lingers after it. */
+@keyframes page-in {
+	from { opacity: 0; transform: translateY(6px); }
+}
+.page-in { animation: page-in 260ms cubic-bezier(0.2, 0, 0, 1); }
+@media (prefers-reduced-motion: reduce) {
+	.page-in { animation: none; }
+}
+
 /* The card grid behind Library, Local music, search results and "See all". Same reasoning as
    Shelf.svelte: WebKit keeps every card in style, layout and paint, and because it rasterizes in
    tiles, one card's hover repaint re-rasterizes the images around it — so hovering gets slower the
@@ -1631,4 +1641,34 @@ input[type='range'].range:active::-webkit-slider-thumb {
 		transition-duration: 0.01ms !important;
 		scroll-behavior: auto !important;
 	}
+}
+
+/* Library's tabs as a segmented control on the Mac too, matching the iPhone: text only, one soft
+   track, the chosen segment lifted. */
+html:not([data-phone]) [data-slot='tabs-list'].lib-seg {
+	height: 32px;
+	padding: 2px;
+	gap: 0;
+	border-radius: 9px;
+	background: color-mix(in oklab, var(--foreground) 9%, transparent);
+}
+html:not([data-phone]) [data-slot='tabs-list'].lib-seg > [data-slot='tabs-trigger'] {
+	height: 28px;
+	min-width: 84px;
+	padding: 0 14px;
+	border-radius: 7px;
+	font-size: 13px;
+	font-weight: 500;
+	box-shadow: none;
+	color: var(--foreground);
+	background: transparent;
+}
+html:not([data-phone]) [data-slot='tabs-list'].lib-seg > [data-slot='tabs-trigger'] svg {
+	display: none;
+}
+html:not([data-phone]) [data-slot='tabs-list'].lib-seg > [data-slot='tabs-trigger'][data-state='active'] {
+	background: color-mix(in oklab, var(--foreground) 22%, transparent);
+}
+[data-slot='tabs-list'].lib-seg > [data-slot='tabs-trigger'] {
+	border-color: transparent !important;
 }
