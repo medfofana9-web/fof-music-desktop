@@ -22,16 +22,17 @@
 		RepeatOne01Icon,
 		Mic01Icon,
 		Queue01Icon,
-		UserStar01Icon,
 		Comment01Icon,
 		GoBackward15SecIcon,
 GoForward15SecIcon,
 		VolumeLowIcon,
 		VolumeHighIcon,
-		QuoteDownIcon
+		QuoteDownIcon,
+		Radio01Icon
 	} from '@hugeicons/core-free-icons';
 	import * as api from '$lib/api';
 	import {
+		startRadio,
 		cycleRepeat,
 		np,
 		openAddToPlaylist,
@@ -136,7 +137,18 @@ GoForward15SecIcon,
 		api.seek(v);
 	}
 
-// --- volume: the app's own level, the same one the Mac's player bar sets ----------------------
+	// --- radio: the artist's radio, from whatever is playing (the song's own radio when there's no artist)
+	function artistRadio() {
+		tick();
+		const now = playback.now;
+		if (!now) return;
+		const run = now.artistRuns?.find((r) => r.id);
+		const id = run?.id ?? now.artistId;
+		if (id) startRadio('artist', id, run?.text ?? now.artists);
+		else startRadio('song', now.videoId, now.title);
+	}
+
+	// --- volume: the app's own level, the same one the Mac's player bar sets ----------------------
 	let volDrag = $state<number | null>(null);
 	const shownVolume = $derived(volDrag ?? playback.volume);
 	function onVolume(e: Event) {
@@ -463,8 +475,20 @@ class="range np-range block w-full"
 		/>
 		<HugeiconsIcon icon={VolumeHighIcon} strokeWidth={2} class="size-[15px] shrink-0" />
 	</div>
-	<div class="mt-3 flex items-center {items.length > 2 ? 'justify-between px-12' : 'justify-center gap-24'}">
-		{#each items as it (it.id)}
+	<div class="mt-3 flex items-center justify-between px-10">
+		{#each items.slice(0, 1) as it (it.id)}
+			{@const on = panel === it.id}
+			<button type="button" class="{rowBtn} {on ? 'np-glass text-foreground' : 'text-foreground/55'}" onclick={() => togglePanel(it.id)} aria-label={it.label} aria-pressed={on}>
+				<HugeiconsIcon icon={it.icon} strokeWidth={2} class="size-[21px]" />
+			</button>
+		{/each}
+		{#if !episode && !local}
+			<!-- The artist's radio, one tap: what plays next becomes more of whoever is on now. -->
+			<button type="button" class="{rowBtn} text-foreground/55" onclick={artistRadio} aria-label="Artist radio">
+				<HugeiconsIcon icon={Radio01Icon} strokeWidth={2} class="size-[21px]" />
+			</button>
+		{/if}
+		{#each items.slice(1) as it (it.id)}
 			{@const on = panel === it.id}
 			<button type="button" class="{rowBtn} {on ? 'np-glass text-foreground' : 'text-foreground/55'}" onclick={() => togglePanel(it.id)} aria-label={it.label} aria-pressed={on}>
 				<HugeiconsIcon icon={it.icon} strokeWidth={2} class="size-[21px]" />
@@ -476,7 +500,6 @@ class="range np-range block w-full"
 {#snippet toggles()}
 	{@const items = [
 		{ id: 'lyrics' as const, icon: Mic01Icon, label: t('player.lyrics') },
-		{ id: 'artist' as const, icon: UserStar01Icon, label: 'Artist' },
 		{ id: 'queue' as const, icon: Queue01Icon, label: t('player.up_next') }
 	]}
 	<div class="flex items-center justify-between px-6">

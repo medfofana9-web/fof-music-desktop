@@ -8,6 +8,7 @@
 		RepeatIcon,
 		RepeatOne01Icon,
 		Queue01Icon,
+		Radio01Icon,
 		Comment01Icon,
 		Mic01Icon,
 		VolumeHighIcon,
@@ -37,6 +38,7 @@
 		skipBy,
 		toggleMute,
 		toggleNowPlayingRating,
+		startRadio,
 		ui,
 		wheelVolume
 	} from '$lib/player.svelte';
@@ -520,6 +522,24 @@
 					aria-label={t('player.comments')}
 				>
 					<HugeiconsIcon icon={Comment01Icon} class="h-5 w-5" />
+				</Button>
+			{/if}
+			{#if playback.now && !playback.now.isEpisode && !api.isLocalId(playback.now.videoId)}
+				<!-- The artist's radio, same as the iPhone's Now Playing. -->
+				<Button
+					variant="ghost"
+					size="icon-sm"
+					onclick={() => {
+						const now = playback.now!;
+						const run = now.artistRuns?.find((r) => r.id);
+						const id = run?.id ?? now.artistId;
+						if (id) startRadio('artist', id, run?.text ?? now.artists);
+						else startRadio('song', now.videoId, now.title);
+					}}
+					aria-label="Artist radio"
+					title="Artist radio"
+				>
+					<HugeiconsIcon icon={Radio01Icon} class="h-5 w-5" />
 				</Button>
 			{/if}
 			<Button
