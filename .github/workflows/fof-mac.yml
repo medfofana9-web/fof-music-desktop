@@ -195,7 +195,7 @@ jobs:
           # the repo root, which has no package.json, so which frontend package pnpm picks is down
           # to the filesystem.
           tauri build --bundles app --config \
-            '{"build":{"beforeBuildCommand":""},"bundle":{"createUpdaterArtifacts":false}}'
+            '{"version":"1.6.'"$GITHUB_RUN_NUMBER"'","build":{"beforeBuildCommand":""},"bundle":{"createUpdaterArtifacts":false}}'
           [ -d "target/release/bundle/macos/FOF Music.app" ] \
             || { echo "::error::no .app at target/release/bundle/macos/FOF Music.app"; find target/release/bundle -maxdepth 2; exit 1; }
 
@@ -396,12 +396,39 @@ jobs:
           hdiutil create -volname "FOF Music" -srcfolder disk -format UDZO FOF-Music-arm64.dmg
           hdiutil verify FOF-Music-arm64.dmg
           shasum -a 256 FOF-Music-arm64.dmg > SHA256SUMS
+
+      # Self-update: the finished, bundled and signed app as the updater's tarball, signed with the
+      # repo's TAURI_SIGNING_PRIVATE_KEY (its public half is in tauri.conf.json), and the manifest
+      # the app checks (`latest.json`, published under the stable `fof-mac-latest` release).
+      - name: Updater package
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        run: |
+          set -euo pipefail
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then echo "::warning::no TAURI_SIGNING_PRIVATE_KEY secret: no self-update package"; exit 0; fi
+          tar -C disk -czf FOF-Music.app.tar.gz "FOF Music Desktop.app"
+          tauri signer sign FOF-Music.app.tar.gz
+          URL="https://github.com/$GITHUB_REPOSITORY/releases/download/fof-mac-$GITHUB_RUN_NUMBER/FOF-Music.app.tar.gz"
+          python3 - "$URL" <<'PY'
+          import json, sys, datetime, os
+          sig = open('FOF-Music.app.tar.gz.sig').read().strip()
+          json.dump({"version": "1.6." + os.environ["GITHUB_RUN_NUMBER"],
+                     "notes": "FOF Music for Mac, preview " + os.environ["GITHUB_RUN_NUMBER"],
+                     "pub_date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                     "platforms": {"darwin-aarch64": {"signature": sig, "url": sys.argv[1]}}},
+                    open("latest.json", "w"))
+          PY
+          cat latest.json
       - uses: actions/upload-artifact@v4
         with:
           name: fof-mac
           path: |
             FOF-Music-arm64.dmg
             SHA256SUMS
+            FOF-Music.app.tar.gz
+            FOF-Music.app.tar.gz.sig
+            latest.json
           if-no-files-found: error
   publish:
     needs: build
@@ -418,7 +445,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha256sum -c SHA256SUMS
-          gh release create "fof-mac-$GITHUB_RUN_NUMBER" FOF-Music-arm64.dmg SHA256SUMS \
+          extra=""; [ -f FOF-Music.app.tar.gz ] && extra="FOF-Music.app.tar.gz FOF-Music.app.tar.gz.sig"
+          gh release create "fof-mac-$GITHUB_RUN_NUMBER" FOF-Music-arm64.dmg SHA256SUMS $extra \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
             --title "FOF Music for Mac · Preview $GITHUB_RUN_NUMBER" \
             --notes "Apple silicon, macOS 15+. Ad-hoc signed, not notarized. Independent GPLv3 fork of LiMusic. Includes native personal music, FOF Connect and a separate window for Quran and extras. Source and build scripts are included in the source archives below."
+          # The manifest every installed copy checks, at one address that never moves.
+          if [ -f latest.json ]; then
+            gh release view fof-mac-latest --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+              || gh release create fof-mac-latest --repo "$GITHUB_REPOSITORY" --prerelease \
+                   --title "FOF Music for Mac · update channel" --notes "Update manifest for installed copies. Download the newest fof-mac-N release instead."
+            gh release upload fof-mac-latest latest.json --clobber --repo "$GITHUB_REPOSITORY"
+          fi

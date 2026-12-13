@@ -1,6 +1,6 @@
 // Independent distribution. Never install an upstream build over this fork.
 import { openExternal, getSettings } from './api';
-import { toast } from './player.svelte';
+import { toast, playback } from './player.svelte';
 export const QUIET_INTERVAL_MS = 6 * 60 * 60 * 1000;
 export const updateState = $state({
 	available: null as { version: string; rollback: boolean } | null,
@@ -22,10 +22,14 @@ async function checkRelease() {
 		const latest=Math.max(0,...releases.filter(r=>!r.draft&&r.assets.some(a=>a.name==='FOF-Music-arm64.dmg'))
 			.map(r=>Number(/^fof-mac-(\d+)$/.exec(r.tag_name)?.[1]||0)));
 		updateState.available=latest>build?{version:'Preview '+latest,rollback:false}:null;
+		updateState.canInstall=!!updateState.available;
 	} finally { clearTimeout(timeout);updateState.checking=false; }
 }
 export async function checkForUpdatesQuiet() {
 	try { if(build && (await getSettings()).update_banner!=='false') await checkRelease(); } catch { /* offline */ }
+	// Updates arrive on their own: with nothing playing the new build installs and the app restarts
+	// into it; mid-song it waits, and the banner offers it instead.
+	if (updateState.available && (!playback.now || playback.paused)) await installUpdate();
 }
 export async function recheckForUpdates() { await checkForUpdatesQuiet(); }
 export async function checkForUpdatesInteractive() {
@@ -38,4 +42,24 @@ export function openDownloadPage() {
 	openExternal('https://github.com/medfofana9-web/fof-music-desktop/releases')
 		.catch(() => toast.error('Could not open FOF Music releases.'));
 }
-export async function installUpdate() { openDownloadPage(); }
+/** Download and install the newest Mac build in place (Tauri updater, signed `latest.json` on the
+ *  `fof-mac-latest` release), then restart into it. Falls back to the download page. */
+export async function installUpdate() {
+	if (updateState.installing) return;
+	updateState.installing = true;
+	try {
+		const { check } = await import('@tauri-apps/plugin-updater');
+		const update = await check();
+		if (!update) {
+			openDownloadPage();
+			return;
+		}
+		await update.downloadAndInstall();
+		const { relaunch } = await import('@tauri-apps/plugin-process');
+		await relaunch();
+	} catch {
+		openDownloadPage();
+	} finally {
+		updateState.installing = false;
+	}
+}
