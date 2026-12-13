@@ -26,6 +26,7 @@ import { whenBackOnline } from './reconnect';
 import { holdCounter } from './hold';
 import { parseScrobbleConfig } from './scrobble';
 import { platform } from './platform.svelte';
+import { noteTrackChange, noteRating } from './taste.svelte';
 
 export const playback = $state({
 	now: null as NowPlaying | null,
@@ -2020,6 +2021,10 @@ export function initApp(mini = false): () => void {
 			Object.assign(playback, p);
 		}),
 		api.onNowPlaying((n) => {
+			// The taste engine hears an early exit as a skip (taste.svelte.ts).
+			const before = playback.now;
+			if (before && n && before.videoId !== n.videoId)
+				noteTrackChange({ videoId: before.videoId, artists: before.artists }, playback.position, playback.duration);
 			playback.now = n;
 			// Nothing of its own to show after a linked device's playback (devicelink).
 			if (!n) return;
@@ -2042,6 +2047,7 @@ export function initApp(mini = false): () => void {
 		api.onVideoReady((videoId) => (videoReady[videoId] = true)),
 		api.onRating((videoId, rating) => {
 			ratings[videoId] = rating;
+			noteRating({ video_id: videoId, artists: playback.now?.videoId === videoId ? playback.now.artists : '' }, rating);
 			capOverrides(ratings);
 			if (playback.now?.videoId === videoId) playback.rating = rating;
 		}),

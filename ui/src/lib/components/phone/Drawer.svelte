@@ -12,6 +12,7 @@
 		Search01Icon,
 		LibraryIcon,
 		Chart02Icon,
+		SparklesIcon,
 		HeadphonesIcon,
 		Settings01Icon,
 		Sun01Icon,
@@ -66,6 +67,7 @@
 
 	const nav = $derived([
 		{ href: '/', label: t('nav.home'), icon: Home01Icon },
+		{ href: '/foryou', label: 'For You', icon: SparklesIcon },
 		{ href: '/search', label: t('nav.search'), icon: Search01Icon },
 		{ href: '/library', label: t('nav.library'), icon: LibraryIcon },
 		{ href: '/stats', label: t('nav.stats'), icon: Chart02Icon },
