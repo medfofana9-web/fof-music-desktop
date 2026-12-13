@@ -30,10 +30,27 @@ private func applyChrome() -> Bool {
     for scene in UIApplication.shared.connectedScenes {
         guard let ws = scene as? UIWindowScene else { continue }
         for window in ws.windows {
+            let pages = webViews(in: window)
+            if let main, !pages.contains(where: { $0 === main }), !pages.isEmpty {
+                // A window that only holds helper pages (Tauri gives each webview window its own
+                // UIWindow on iPhone). It must never paint over the app: clear, below, untouchable.
+                window.backgroundColor = .clear
+                window.rootViewController?.view.backgroundColor = .clear
+                window.isOpaque = false
+                window.isUserInteractionEnabled = false
+                if window.windowLevel >= (main.window?.windowLevel ?? .normal) {
+                    window.windowLevel = UIWindow.Level(rawValue: (main.window?.windowLevel ?? .normal).rawValue - 1)
+                }
+                for web in pages where web.url?.scheme == "limusicharness" {
+                    web.autoresizingMask = []
+                    web.frame = CGRect(x: 0, y: 0, width: 1, height: 1)
+                }
+                continue
+            }
             window.overrideUserInterfaceStyle = .dark
             window.backgroundColor = ink
             window.rootViewController?.view.backgroundColor = ink
-            for web in webViews(in: window) {
+            for web in pages {
                 if let main, web !== main {
                     // A helper page (the sign-in page keeps the size it was opened with). If the hidden
                     // cipher page was already stretched, put it back to a dot so it can't cover the app.
@@ -258,6 +275,30 @@ private func lookAtScreen(_ web: WKWebView, epoch: Int, triesLeft: Int) {
     }
 }
 
+// One line per window and page, so the simulator log shows what is in front after coming back.
+private func describeScreen() {
+    let main = mainPage()
+    for scene in UIApplication.shared.connectedScenes {
+        guard let ws = scene as? UIWindowScene else { continue }
+        for window in ws.windows {
+            NSLog("[FofChrome] window level=%.0f key=%ld hidden=%ld alpha=%.2f frame=%@ bg=%@",
+                  window.windowLevel.rawValue, window.isKeyWindow ? 1 : 0, window.isHidden ? 1 : 0,
+                  window.alpha, NSCoder.string(for: window.frame), String(describing: window.backgroundColor))
+            for web in webViews(in: window) {
+                if web === main {
+                    web.evaluateJavaScript("JSON.stringify({hiddenAttr:document.documentElement.hasAttribute('data-fof-ios-hidden'),docHidden:document.hidden,text:(document.body&&document.body.innerText||'').length,vis:document.visibilityState})") { r, e in
+                        NSLog("[FofChrome]   main page state %@ %@", String(describing: r), String(describing: e))
+                    }
+                }
+                NSLog("[FofChrome]   page main=%ld url=%@ frame=%@ hidden=%ld alpha=%.2f index=%ld/%ld",
+                      web === main ? 1 : 0, web.url?.absoluteString ?? "nil", NSCoder.string(for: web.frame),
+                      web.isHidden ? 1 : 0, web.alpha,
+                      web.superview?.subviews.firstIndex(of: web) ?? -1, web.superview?.subviews.count ?? 0)
+            }
+        }
+    }
+}
+
 @_cdecl("fof_app_ready")
 public func fof_app_ready() {
     DispatchQueue.main.async {
@@ -290,6 +331,8 @@ public func fof_app_ready() {
             checking = false
             comingBack = true
             NSLog("[FofChrome] foreground")
+            describeScreen()
+            if let mainWindow = mainPage()?.window, !mainWindow.isKeyWindow { mainWindow.makeKeyAndVisible() }
             checkPages()
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { checkPages() }
         }
