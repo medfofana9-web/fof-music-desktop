@@ -212,11 +212,10 @@
 <!-- Both rating buttons, so they can't drift apart. `icon` is a constant per call site, not a
      reactive ternary, which is the only way HugeiconsIcon takes it (it freezes at mount). -->
 {#snippet rateButton(icon: IconSvgElement, want: 'like' | 'dislike', label: string)}
-	<!-- Dec 13 2026 (Med): a liked song shows a red heart at all times, so you can see at a glance
-	     what is already in Liked Music. A song you haven't liked shows its outline only when the
-	     pointer is on the row (Mac) or the row has focus; on the iPhone, with no hover, it always shows. -->
+	<!-- Dec 13 2026 (Med): the heart is always on every row, Mac and iPhone alike: red and filled when
+	     the song is liked, an outline when it isn't, so liking is one tap from anywhere. -->
 	<button
-		class="cursor-pointer rounded-md p-1.5 text-muted-foreground transition-opacity hover:bg-accent/20 hover:text-foreground {want === 'like' && rated !== 'like' && !platform.isPhone ? 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100' : ''}"
+		class="cursor-pointer rounded-md p-1.5 text-muted-foreground transition-opacity hover:bg-accent/20 hover:text-foreground"
 		aria-label={rated === want ? t('player.remove_rating') : label}
 		aria-pressed={rated === want}
 		onclick={(e) => {
