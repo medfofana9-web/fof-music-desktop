@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { fingerSlider } from './fingerSlider';
+	import { coverWash } from './coverWash';
 	// Now Playing on the iPhone. The Mac's player view, held in one hand: the cover as the
 	// centrepiece in the same lit room (artroom.svelte.ts: the baked wash, the mesh off its colour,
 	// the glow behind it), then what's playing, the scrubber and the transport where the thumb is.
@@ -130,6 +132,12 @@ GoForward15SecIcon,
 	function onSeekInput(e: Event) {
 		seekDrag = Number((e.target as HTMLInputElement).value) * playback.speed;
 	}
+	function seekTo(secs: number) {
+		const v = secs * playback.speed;
+		playback.position = v;
+		seekDrag = null;
+		api.seek(v);
+	}
 	function onSeekCommit(e: Event) {
 		const v = Number((e.target as HTMLInputElement).value) * playback.speed;
 		playback.position = v;
@@ -151,6 +159,12 @@ GoForward15SecIcon,
 	// --- volume: the app's own level, the same one the Mac's player bar sets ----------------------
 	let volDrag = $state<number | null>(null);
 	const shownVolume = $derived(volDrag ?? playback.volume);
+	function setVol(v: number) {
+		v = Math.round(v);
+		volDrag = v;
+		playback.volume = v;
+		api.setVolume(v).catch(() => {});
+	}
 	function onVolume(e: Event) {
 		const v = Number((e.target as HTMLInputElement).value);
 		volDrag = v;
@@ -180,7 +194,7 @@ GoForward15SecIcon,
 	let g: { x: number; y: number; t: number; axis: null | 'x' | 'y'; onArt: boolean; scrollTop: number } | null = null;
 	function gStart(e: TouchEvent) {
 		const target = e.target as Element;
-		if (e.touches.length !== 1 || target.closest('input, [data-menu]')) return void (g = null);
+		if (e.touches.length !== 1 || target.closest('input, [data-menu], [data-scrub]')) return void (g = null);
 		// Inside a list, only a pull down from its very top closes the view.
 		const list = target.closest('[data-np-scroll]') ? target.closest<HTMLElement>('.overflow-y-auto') : null;
 		g = {
@@ -350,6 +364,17 @@ GoForward15SecIcon,
 		<div class="flex h-12 items-center justify-center"><LiveBadge /></div>
 	{:else}
 		<div class="pt-1">
+			<div
+				data-scrub
+				class="np-scrub -my-2.5 py-2.5"
+				use:fingerSlider={{
+					min: 0,
+					max: shownDuration || 0,
+					value: () => shownPosition,
+					onMove: (v) => (seekDrag = v * playback.speed),
+					onEnd: seekTo
+				}}
+			>
 			<input
 				type="range"
 class="range np-range block w-full"
@@ -362,6 +387,7 @@ class="range np-range block w-full"
 				onchange={onSeekCommit}
 				aria-label={t('player.seek')}
 			/>
+			</div>
 <div class="mt-1.5 flex justify-between text-[12px] font-medium text-foreground/50 tabular-nums">
 				<span>{fmt(shownPosition)}</span>
 				<span>-{fmt(Math.max(0, shownDuration - shownPosition))}</span>
@@ -461,9 +487,14 @@ class="range np-range block w-full"
 	]}
 	<div class="flex items-center gap-3 px-6 text-foreground/50">
 		<HugeiconsIcon icon={VolumeLowIcon} strokeWidth={2} class="size-[15px] shrink-0" />
+		<div
+			data-scrub
+			class="np-scrub -my-2.5 min-w-0 flex-1 py-2.5"
+			use:fingerSlider={{ min: 0, max: 100, value: () => shownVolume, onMove: setVol, onEnd: () => (volDrag = null) }}
+		>
 		<input
 			type="range"
-			class="range np-range block min-w-0 flex-1"
+			class="range np-range block w-full"
 			style="--pct:{shownVolume}%"
 			min="0"
 			max="100"
@@ -473,6 +504,7 @@ class="range np-range block w-full"
 			onchange={() => (volDrag = null)}
 			aria-label={t('player.volume')}
 		/>
+		</div>
 		<HugeiconsIcon icon={VolumeHighIcon} strokeWidth={2} class="size-[15px] shrink-0" />
 	</div>
 	<div class="mt-3 flex items-center justify-between px-10">
@@ -614,7 +646,7 @@ class="dark absolute inset-0 z-[45] overflow-hidden bg-black text-white"
 	{#if srcs[1]}
 		{#key srcs[1]}
 			<div class="pointer-events-none absolute inset-0 overflow-hidden" transition:fade={{ duration: 700 }}>
-				<img src={srcs[1]} alt="" class="np-drift absolute top-1/2 left-1/2 h-[160%] w-[160%] max-w-none object-cover" style="filter:blur(70px) saturate(1.6)" />
+				<canvas use:coverWash={srcs[2] ?? srcs[1]} class="np-drift absolute top-1/2 left-1/2 h-[160%] w-[160%]" aria-hidden="true"></canvas>
 				<div class="absolute inset-0 bg-black/35"></div>
 			</div>
 		{/key}
@@ -776,6 +808,13 @@ class="dark absolute inset-0 z-[45] overflow-hidden bg-black text-white"
 		background: linear-gradient(to right, rgb(255 255 255 / 0.85) var(--pct), rgb(255 255 255 / 0.22) var(--pct));
 		transition: height 0.2s cubic-bezier(0.2, 0, 0, 1);
 	}
+	.np-scrub {
+		touch-action: none;
+	}
+	.np-scrub input {
+		pointer-events: none;
+	}
+	.np-scrub[data-active] :global(input[type='range'].np-range::-webkit-slider-runnable-track),
 	:global(html[data-phone] input[type='range'].np-range:active::-webkit-slider-runnable-track) {
 		height: 9px;
 		background: linear-gradient(to right, #fff var(--pct), rgb(255 255 255 / 0.3) var(--pct));
