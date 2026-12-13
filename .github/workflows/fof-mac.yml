@@ -11,7 +11,9 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    runs-on: macos-15
+    # macos-15's Apple Silicon pool was full for hours (Dec 13 2026); macOS 14 runs the same build.
+    # A repository variable FOF_MAC_RUNNER picks another image without editing this file.
+    runs-on: ${{ vars.FOF_MAC_RUNNER || 'macos-14' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
