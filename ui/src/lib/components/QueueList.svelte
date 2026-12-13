@@ -11,6 +11,7 @@
 	import NowPlayingPill from '$lib/components/NowPlayingPill.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Switch } from '$lib/components/ui/switch';
+	import Toggle from '$lib/components/phone/fof/Toggle.svelte';
 	import * as api from '$lib/api';
 	import {
 		followPlaying,
@@ -358,7 +359,26 @@
 
 <!-- The list on its own, so the side panel, the now-playing view's Queue tab and theater mode
      render the same one instead of drifting apart. -->
-{#if view.rows.length}
+{#if view.rows.length && platform.isPhone}
+	<!-- The iPhone's header (LiMusic's): the list's name, what is left of it, and Autoplay as an iOS
+	     switch beside it. Where it plays from is already in the player's top bar. -->
+	<div class="flex shrink-0 items-center gap-3 px-5 pt-2 pb-2">
+		<div class="min-w-0 flex-1">
+			<p class="font-heading text-[22px] leading-tight font-bold tracking-tight">{t('player.queue')}</p>
+			{#if leftLabel}
+				<p class="mt-0.5 truncate text-[13.5px] text-foreground/55 tabular-nums">{leftLabel}</p>
+			{/if}
+		</div>
+		{#if canEdit}
+			<span class="shrink-0 text-[15px] font-medium text-foreground/70">{t('player.autoplay')}</span>
+			<Toggle
+				label={t('player.autoplay')}
+				checked={playback.queue.autoplay ?? prefs.autoplay}
+				onchange={(v) => setAutoplay(v)}
+			/>
+		{/if}
+	</div>
+{:else if view.rows.length}
 	<div class="flex shrink-0 items-center gap-3 px-4 pt-3 pb-2">
 		<div class="min-w-0 flex-1">
 			{#if playback.queue.sourceName}

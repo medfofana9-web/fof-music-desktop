@@ -5,9 +5,9 @@
 	// sideways skips, the title following the finger.
 	import { fade } from 'svelte/transition';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
-	import { PlayIcon, PauseIcon, NextIcon } from '@hugeicons/core-free-icons';
+	import { PlayIcon, PauseIcon, NextIcon, FavouriteIcon } from '@hugeicons/core-free-icons';
 	import * as api from '$lib/api';
-	import { np, playback } from '$lib/player.svelte';
+	import { np, playback, toggleNowPlayingRating } from '$lib/player.svelte';
 	import { thumb } from '$lib/thumb';
 	import { artworkAccent } from '$lib/artcolor';
 	import { t } from '$lib/i18n.svelte';
@@ -21,6 +21,15 @@
 		const cur = playback.queue.items[playback.queue.currentIndex];
 		return cur?.video_id === playback.now?.videoId ? cur : null;
 	});
+
+	// The heart: the same rating the Mac's player bar toggles. Pops once on a like.
+	let justLiked = $state(false);
+	function toggleLike() {
+		if (playback.rating !== 'like') justLiked = true;
+		tick();
+		toggleNowPlayingRating();
+	}
+	const likeable = $derived(!!playback.now && !api.isLocalId(playback.now.videoId));
 
 	// The cover's colour, for the tint. Cached by artcolor, so the player and this share one read.
 	let tint = $state<string | null>(null);
@@ -157,9 +166,26 @@
 					</div>
 				{/key}
 			</div>
+			{#if likeable}
+				<button
+					type="button"
+					class="-mr-1.5 flex size-11 shrink-0 items-center justify-center transition-transform duration-150 active:scale-90 active:opacity-60"
+					onclick={toggleLike}
+					aria-label={t('common.like')}
+					aria-pressed={playback.rating === 'like'}
+				>
+					<span class="inline-flex" class:animate-heart-pop={justLiked} onanimationend={() => (justLiked = false)}>
+						<HugeiconsIcon
+							icon={FavouriteIcon}
+							strokeWidth={1.8}
+							class="size-[23px] {playback.rating === 'like' ? 'fill-current text-primary' : 'text-foreground/75'}"
+						/>
+					</span>
+				</button>
+			{/if}
 			<button
 				type="button"
-				class="flex size-11 shrink-0 items-center justify-center rounded-full active:bg-foreground/10"
+				class="flex size-11 shrink-0 items-center justify-center transition-transform duration-150 active:scale-90 active:opacity-60"
 				onclick={() => (tick(), api.togglePause())}
 				aria-label={playback.paused ? t('player.play') : t('player.pause')}
 			>
@@ -167,7 +193,7 @@
 			</button>
 			<button
 				type="button"
-				class="-ml-1 flex size-11 shrink-0 items-center justify-center rounded-full active:bg-foreground/10"
+				class="-ml-1.5 flex size-11 shrink-0 items-center justify-center transition-transform duration-150 active:scale-90 active:opacity-60"
 				onclick={() => (tick(), api.nextTrack())}
 				aria-label={t('player.next')}
 			>

@@ -300,16 +300,6 @@
 				</span>
 			</button>
 		{/if}
-		{#if !landscape}
-		<button
-			type="button"
-			onclick={addToPlaylist}
-			aria-label={t('player.save_to_playlist')}
-			class="-ml-1 flex size-11 shrink-0 items-center justify-center rounded-full text-foreground/80 active:bg-foreground/10"
-		>
-			<HugeiconsIcon icon={Add01Icon} class="size-[26px]" />
-		</button>
-		{/if}
 	</div>
 {/snippet}
 
@@ -332,15 +322,17 @@
 			/>
 			<div class="-mt-1 flex justify-between text-[13px] font-medium text-foreground/55 tabular-nums">
 				<span>{fmt(shownPosition)}</span>
-				<span>-{fmt(Math.max(0, shownDuration - shownPosition))}</span>
+				<span>{fmt(shownDuration)}</span>
 			</div>
 		</div>
 	{/if}
 {/snippet}
 
 {#snippet transport(big: boolean)}
-	<div class="flex items-center justify-between {big ? 'px-1' : ''}">
-		{#if episode}
+	<div class="flex items-center {big ? 'justify-center gap-[clamp(20px,9vw,44px)]' : 'justify-between'}">
+		{#if big}
+			<!-- Portrait: shuffle and repeat live in the action row below, as LiMusic's do. -->
+		{:else if episode}
 			<SpeedPicker class="inline-flex size-11 items-center justify-center rounded-full text-[15px] font-semibold" />
 		{:else}
 			<button
@@ -378,6 +370,7 @@
 		>
 			<HugeiconsIcon icon={episode ? GoForward15SecIcon : NextIcon} class="{big ? 'size-[34px]' : 'size-7'} {episode ? '' : 'fill-current'}" />
 		</button>
+		{#if !big}
 		<button
 			type="button"
 			onclick={() => (tick(), cycleRepeat())}
@@ -386,6 +379,49 @@
 			class="flex size-11 items-center justify-center rounded-full active:bg-foreground/10"
 		>
 			<HugeiconsIcon icon={RepeatIcon} altIcon={RepeatOne01Icon} showAlt={repeat === 'one'} class="size-[22px] {repeat !== 'off' ? 'text-primary' : 'text-foreground/70'}" />
+		</button>
+		{/if}
+	</div>
+{/snippet}
+
+{#snippet actions()}
+	<!-- Portrait's action row, in LiMusic's order (add, repeat, lyrics, shuffle, queue), with the
+	     artist panel last; plain glyphs that light crimson when on, no chips. -->
+	{@const rowBtn = 'flex size-11 items-center justify-center rounded-full transition-[transform,opacity] duration-150 active:scale-90 active:opacity-60'}
+	<div class="flex items-center justify-between px-4">
+		<button type="button" class={rowBtn} onclick={() => (tick(), addToPlaylist())} aria-label={t('player.save_to_playlist')}>
+			<HugeiconsIcon icon={Add01Icon} strokeWidth={1.7} class="size-[23px] text-foreground/70" />
+		</button>
+		<button
+			type="button"
+			class={rowBtn}
+			onclick={() => (tick(), cycleRepeat())}
+			aria-label={t('player.repeat_state', { state: repeat === 'off' ? t('player.repeat_off') : repeat === 'one' ? t('player.repeat_one') : t('player.repeat_all') })}
+			aria-pressed={repeat !== 'off'}
+		>
+			<HugeiconsIcon icon={RepeatIcon} altIcon={RepeatOne01Icon} showAlt={repeat === 'one'} strokeWidth={1.7} class="size-[22px] {repeat !== 'off' ? 'text-primary' : 'text-foreground/70'}" />
+		</button>
+		<button type="button" class={rowBtn} onclick={() => togglePanel('lyrics')} aria-label={t('player.lyrics')} aria-pressed={panel === 'lyrics'}>
+			<HugeiconsIcon icon={Mic01Icon} strokeWidth={panel === 'lyrics' ? 2 : 1.7} class="size-[22px] {panel === 'lyrics' ? 'text-primary' : 'text-foreground/70'}" />
+		</button>
+		{#if episode}
+			<SpeedPicker class="inline-flex size-11 items-center justify-center rounded-full text-[15px] font-semibold text-foreground/70" />
+		{:else}
+			<button
+				type="button"
+				class={rowBtn}
+				onclick={() => (tick(), api.toggleShuffle())}
+				aria-label={t(dynamicOn ? 'player.dynamic_shuffle' : 'player.shuffle')}
+				aria-pressed={shuffleOn}
+			>
+				<ShuffleMark dynamic={dynamicOn} class="size-[22px] {shuffleOn ? 'text-primary' : 'text-foreground/70'}" />
+			</button>
+		{/if}
+		<button type="button" class={rowBtn} onclick={() => togglePanel('queue')} aria-label={t('player.up_next')} aria-pressed={panel === 'queue'}>
+			<HugeiconsIcon icon={Queue01Icon} strokeWidth={panel === 'queue' ? 2 : 1.7} class="size-[22px] {panel === 'queue' ? 'text-primary' : 'text-foreground/70'}" />
+		</button>
+		<button type="button" class={rowBtn} onclick={() => togglePanel('artist')} aria-label="Artist" aria-pressed={panel === 'artist'}>
+			<HugeiconsIcon icon={UserStar01Icon} strokeWidth={panel === 'artist' ? 2 : 1.7} class="size-[22px] {panel === 'artist' ? 'text-primary' : 'text-foreground/70'}" />
 		</button>
 	</div>
 {/snippet}
@@ -417,6 +453,12 @@
 {#snippet panels()}
 	{#if panel === 'lyrics'}
 		<div data-np-scroll class="absolute inset-0 flex flex-col" transition:fly={{ y: 28, duration: flyMs, easing: cubicOut, opacity: 0 }}>
+			{#if !landscape}
+				<!-- LiMusic's lyrics header: the panel's name, then whose words these are. -->
+				<div class="shrink-0 px-6 pt-1 pb-1">
+					<p class="font-heading text-[22px] leading-tight font-bold tracking-tight">{t('player.lyrics')}</p>
+				</div>
+			{/if}
 			<div class="phone-lyrics flex min-h-0 flex-1 flex-col [mask-image:linear-gradient(transparent,#000_7%,#000_88%,transparent)]">
 				<LyricsView />
 			</div>
@@ -508,9 +550,7 @@
 				<HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={2} class="size-[26px]" />
 			</button>
 			<div class="min-w-0 flex-1 text-center leading-tight">
-				{#if panel === 'queue' && !landscape}
-					<p class="text-[15px] font-semibold">{t('player.up_next')}</p>
-				{:else if playback.queue.sourceName}
+				{#if playback.queue.sourceName}
 					<p class="text-[11px] font-semibold tracking-[0.08em] text-foreground/50 uppercase">{t('player.playing_from')}</p>
 					<p class="truncate text-[14px] font-semibold">{playback.queue.sourceName}</p>
 				{:else}
@@ -573,7 +613,7 @@
 				<div class="mt-3">{@render scrubber()}</div>
 				<div class="mt-2">{@render transport(true)}</div>
 			</div>
-			<div class="shrink-0 pt-4">{@render toggles()}</div>
+			<div class="shrink-0 pt-3">{@render actions()}</div>
 		{/if}
 	</div>
 </div>

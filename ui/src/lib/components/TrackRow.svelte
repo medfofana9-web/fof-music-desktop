@@ -384,9 +384,9 @@
 	<!-- Album rows only. Wide rows are mostly empty between the title and the duration, so it takes a
 	     centred column of its own there; narrow ones sit it next to the duration at its natural width
 	     rather than dropping it, since it never needs more than "1,234 plays" worth of room. -->
-	<!-- Not on the phone: the title needs the width more than the count does. -->
-	{#if song.play_count && showPlayCount && !compact && !columns && !platform.isPhone}
-		<div class="flex shrink-0 items-center justify-center text-xs text-muted-foreground lg:flex-1">
+	<!-- On the phone too, as LiMusic's artist page has it ("78K plays"), but at its natural width. -->
+	{#if song.play_count && showPlayCount && !compact && !columns}
+		<div class="flex shrink-0 items-center justify-center text-xs text-muted-foreground {platform.isPhone ? 'phone-plays' : 'lg:flex-1'}">
 			<span class="truncate">{t('library.play_count', { count: song.play_count })}</span>
 		</div>
 	{/if}
@@ -506,7 +506,7 @@
 			     5ch holds up to 59:59; an hour-long track still widens its own row. The slot stays
 			     empty for a row whose stored length didn't survive (a listen recorded without one,
 			     #911), or the row ends a few pixels over from its neighbours. -->
-			<span class="min-w-[5ch] shrink-0 text-right text-xs tabular-nums text-muted-foreground">{duration ?? ''}</span>
+			<span class="min-w-[5ch] shrink-0 text-right text-xs tabular-nums text-muted-foreground" data-row-duration>{duration ?? ''}</span>
 		{/if}
 		{#if compact}
 			<!-- Persistent, not hover-only: a filled heart is state the row has to keep showing. -->

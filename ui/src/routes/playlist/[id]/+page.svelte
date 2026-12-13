@@ -1228,7 +1228,7 @@
 />
 
 <!-- relative: the Now playing pill floats over the bottom of the scroller. -->
-<div class="relative flex h-full flex-col">
+<div class="relative flex h-full flex-col {platform.isPhone ? 'phone-pl-page' : ''}">
 	{#if loading}
 		<div class="flex flex-1 items-center justify-center"><LimusicLoader /></div>
 	{:else if error}
@@ -1246,7 +1246,7 @@
 			<!-- iPhone: one centred column, cover first, as the album page does there. -->
 			<div
 				class="relative flex shrink-0 overflow-hidden {platform.isPhone
-					? 'flex-col items-center gap-4 px-4 pt-3 pb-2 text-center'
+					? 'phone-pl-hero flex-col gap-3 px-4 pb-2'
 					: 'min-h-[38vh] items-end gap-6 p-6'}"
 			>
 				<!-- The backdrop and its fade share one layer (`art-wash` on the wrapper): see HomeHero. -->
@@ -1279,7 +1279,7 @@
 					<div class="relative h-40 w-40 rounded-xl bg-muted {platform.isPhone ? 'phone-cover' : ''}"></div>
 				{/if}
 				<div class="relative min-w-0 flex-1">
-					<div class="flex items-center gap-2 text-xs font-medium uppercase text-muted-foreground {platform.isPhone ? 'justify-center' : ''}">
+					<div class="flex items-center gap-2 text-xs font-medium uppercase text-muted-foreground {platform.isPhone ? 'phone-kicker' : ''}">
 						{t('common.playlist_singular')}
 						{#if isLocalList}
 							<span
@@ -1309,7 +1309,7 @@
 							</button>
 						{/if}
 					</div>
-					<h1 class="mt-1 font-heading font-bold tracking-tight drop-shadow-lg {platform.isPhone ? 'text-[26px] leading-tight' : 'text-4xl'}">
+					<h1 class="mt-1 font-heading font-bold tracking-tight drop-shadow-lg {platform.isPhone ? 'text-[30px] leading-[1.1]' : 'text-4xl'}">
 						{pl.title ?? t('common.playlist_singular')}
 					</h1>
 					{#if subtitle}<p class="mt-2 text-sm text-muted-foreground">{subtitle}</p>{/if}

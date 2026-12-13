@@ -58,6 +58,8 @@
 		requestAnimationFrame(() => onScroll());
 	});
 	const title = $derived(TITLES[page.url.pathname]?.() ?? borrowed);
+	// Home carries the avatar beside its greeting; the header's own joins once that scrolls away.
+	const homeTop = $derived(page.url.pathname === '/' && !scrolled);
 
 	// --- left edge: back on a pushed page, the drawer on a top-level one ------------------------
 	// The page follows the finger on the way back; the drawer follows it on the way in.
@@ -124,7 +126,10 @@
 						type="button"
 						onclick={() => (phone.drawer = true)}
 						aria-label="Menu"
-						class="flex size-11 items-center justify-center rounded-full active:opacity-60"
+						class="flex size-11 items-center justify-center rounded-full transition-opacity duration-200 active:opacity-60 {homeTop
+							? 'pointer-events-none opacity-0'
+							: ''}"
+						tabindex={homeTop ? -1 : undefined}
 					>
 						<span class="size-[30px] overflow-hidden rounded-full bg-muted ring-1 ring-foreground/10">
 							{#if avatar}

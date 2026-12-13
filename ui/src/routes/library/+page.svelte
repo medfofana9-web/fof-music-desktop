@@ -47,6 +47,7 @@
 	import { t } from '$lib/i18n.svelte';
 	import { openImport } from '$lib/import.svelte';
 	import ExperimentalBadge from '$lib/components/ExperimentalBadge.svelte';
+	import PhoneLibraryTop from '$lib/components/phone/PhoneLibraryTop.svelte';
 
 	// `?tab=local` so anything that sends you back here (an album whose files were deleted) lands
 	// on the tab you came from instead of a sign-in prompt.
@@ -343,7 +344,9 @@
 			<ErrorState message={error} onRetry={load} />
 		{:else}
 			<Tabs.Content value="all">
-				{#if tab === 'all'}
+				{#if tab === 'all' && platform.isPhone && all.length}
+					<PhoneLibraryTop {playlists} {albums} {artists} onTab={(v) => (tab = v)} />
+				{:else if tab === 'all'}
 					{@render grid(
 						all,
 						signedOut ? t('library.empty_signed_out') : t('library.empty'),

@@ -180,10 +180,122 @@
 	}
 </script>
 
+{#snippet body(artist: ArtistPage)}
+	<div class="content-in flex flex-col gap-8 p-6">
+		{#if artist.topSongs.length}
+			<section>
+				<!-- Same header shape as Shelf: title and "See all" both navigate. -->
+				<div class="mb-3 flex items-baseline justify-between gap-3">
+					{#if artist.topSongsId}
+						<button
+							class="min-w-0 cursor-pointer text-left hover:underline"
+							onclick={() => goto(`/playlist/${artist!.topSongsId}`)}
+							title={t('common.see_all')}
+						>
+							<h2 class="truncate font-heading text-xl font-bold">{t('artist.top_songs')}</h2>
+						</button>
+						<button
+							class="flex shrink-0 cursor-pointer items-center gap-0.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+							onclick={() => goto(`/playlist/${artist!.topSongsId}`)}
+						>
+							{t('common.see_all')}
+							<HugeiconsIcon icon={ArrowRight01Icon} class="h-3.5 w-3.5" />
+						</button>
+					{:else}
+						<h2 class="truncate font-heading text-xl font-bold">{t('artist.top_songs')}</h2>
+					{/if}
+				</div>
+				{#each artist.topSongs as song, i (song.video_id + i)}
+					<TrackRow
+						{song}
+						showPlayCount
+						active={song.video_id === nowId}
+						onplay={() => playFrom(asItem(), artist!.topSongs, i)}
+						onAdd={() => openAddToPlaylist(song)}
+					/>
+				{/each}
+			</section>
+		{/if}
+
+		{#each artist.sections as section, i (i + ':' + section.title)}
+			<Shelf
+				title={section.title}
+				items={section.items}
+				onMore={section.moreBrowseId ? () => showMore(section) : undefined}
+			/>
+		{/each}
+
+		{#if appearsOn.length}
+			<Shelf title={t('artist.appears_on')} items={appearsOn} />
+		{/if}
+	</div>
+{/snippet}
+
 {#if loading}
 	<div class="flex h-full items-center justify-center"><LimusicLoader /></div>
 {:else if error}
 	<div class="p-6"><ErrorState message={error} onRetry={() => load(id)} /></div>
+{:else if artist && platform.isPhone}
+	<!-- The iPhone's hero (LiMusic's phone layout): the portrait edge to edge, name and audience laid
+	     over its foot, the crimson shuffle at its bottom-right; the rest of the actions under it. -->
+	<div class="content-in phone-hero phone-artist-hero relative overflow-hidden">
+		{#if artist.thumbnail}
+			<img src={artist.thumbnail} alt="" class="absolute inset-0 h-full w-full object-cover" />
+		{/if}
+		<div class="absolute inset-0 bg-gradient-to-t from-background via-background/25 to-background/0"></div>
+		<div class="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-background/50 to-transparent"></div>
+		<div class="relative mt-auto flex items-end gap-3 px-4 pb-2">
+			<div class="min-w-0 flex-1">
+				<h1 class="font-heading text-[38px] leading-[1.05] font-bold tracking-tight drop-shadow-lg">{artist.name}</h1>
+				{#if artist.subscribers || artist.monthlyListeners}
+					<p class="mt-1.5 truncate text-[14px] text-foreground/70">
+						{[artist.subscribers && !/[a-z]/i.test(artist.subscribers) ? `${artist.subscribers} subscribers` : artist.subscribers, artist.monthlyListeners]
+							.filter(Boolean)
+							.join(' · ')}
+					</p>
+				{/if}
+			</div>
+			<button
+				class="phone-hero-play"
+				onclick={shuffle}
+				disabled={!artist.topSongs.length || shuffleBusy}
+				aria-label={t('common.shuffle')}
+			>
+				<HugeiconsIcon icon={ShuffleIcon} strokeWidth={2} class="size-[26px]" />
+			</button>
+		</div>
+	</div>
+	<div class="content-in px-4">
+		{#if artist.description}
+			<button class="mt-2 block w-full text-left" onclick={() => (expanded = !expanded)}>
+				<p class="text-[14px] leading-snug text-foreground/65 {expanded ? '' : 'line-clamp-2'}">{artist.description}</p>
+				<span class="mt-0.5 block text-right text-[13px] font-semibold text-foreground/80">{expanded ? t('common.less') : t('common.more')}</span>
+			</button>
+		{/if}
+		<div class="phone-artist-actions mt-3 flex items-center gap-2.5">
+			<button onclick={() => startRadio('artist', id, artist?.name)}>
+				<HugeiconsIcon icon={Radio02Icon} class="h-[18px] w-[18px]" /> {t('common.radio')}
+			</button>
+			{#if auth.account?.signedIn}
+				<button class={subscribed ? 'on' : ''} onclick={toggleSub} disabled={subBusy}>
+					<HugeiconsIcon icon={Add01Icon} altIcon={Tick02Icon} showAlt={subscribed} class="h-[18px] w-[18px]" />
+					{subscribed ? t('artist.subscribed') : t('artist.subscribe')}
+				</button>
+			{:else}
+				<button
+					class={savedHere ? 'on' : ''}
+					onclick={() => toast.success(toggleSaved(asItem()) ? t('library.in_library') : t('common.remove'))}
+				>
+					<HugeiconsIcon icon={BookmarkAdd02Icon} altIcon={BookmarkCheck02Icon} showAlt={savedHere} class="h-[18px] w-[18px]" />
+					{savedHere ? t('library.in_library') : t('library.save_to_library')}
+				</button>
+			{/if}
+			<button class="round" onclick={openMenu} aria-label={t('common.more')}>
+				<HugeiconsIcon icon={MoreVerticalIcon} class="h-5 w-5" />
+			</button>
+		</div>
+	</div>
+	{@render body(artist)}
 {:else if artist}
 	<!-- Hero -->
 	<div class="content-in relative flex min-h-[45vh] flex-col justify-end overflow-hidden {platform.isPhone ? 'phone-hero min-h-[58vh]! justify-end!' : ''}">
@@ -272,54 +384,7 @@
 		</div>
 	</div>
 
-	<div class="content-in flex flex-col gap-8 p-6">
-		{#if artist.topSongs.length}
-			<section>
-				<!-- Same header shape as Shelf: title and "See all" both navigate. -->
-				<div class="mb-3 flex items-baseline justify-between gap-3">
-					{#if artist.topSongsId}
-						<button
-							class="min-w-0 cursor-pointer text-left hover:underline"
-							onclick={() => goto(`/playlist/${artist!.topSongsId}`)}
-							title={t('common.see_all')}
-						>
-							<h2 class="truncate font-heading text-xl font-bold">{t('artist.top_songs')}</h2>
-						</button>
-						<button
-							class="flex shrink-0 cursor-pointer items-center gap-0.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-							onclick={() => goto(`/playlist/${artist!.topSongsId}`)}
-						>
-							{t('common.see_all')}
-							<HugeiconsIcon icon={ArrowRight01Icon} class="h-3.5 w-3.5" />
-						</button>
-					{:else}
-						<h2 class="truncate font-heading text-xl font-bold">{t('artist.top_songs')}</h2>
-					{/if}
-				</div>
-				{#each artist.topSongs as song, i (song.video_id + i)}
-					<TrackRow
-						{song}
-						showPlayCount
-						active={song.video_id === nowId}
-						onplay={() => playFrom(asItem(), artist!.topSongs, i)}
-						onAdd={() => openAddToPlaylist(song)}
-					/>
-				{/each}
-			</section>
-		{/if}
-
-		{#each artist.sections as section, i (i + ':' + section.title)}
-			<Shelf
-				title={section.title}
-				items={section.items}
-				onMore={section.moreBrowseId ? () => showMore(section) : undefined}
-			/>
-		{/each}
-
-		{#if appearsOn.length}
-			<Shelf title={t('artist.appears_on')} items={appearsOn} />
-		{/if}
-	</div>
+	{@render body(artist)}
 {/if}
 
 {#if menuOpen}

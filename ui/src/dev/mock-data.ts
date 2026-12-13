@@ -238,8 +238,15 @@ export async function mockInvoke(cmd: string, args: Record<string, Any>): Promis
 					{ title: 'New releases', items: [8, 9, 10, 11, 3, 5].map(albumCard) }
 				]
 			};
+		case 'get_moods': {
+			const tile = (title: string, color: string, i: number) => ({ title, color, params: 'mood' + i + title });
+			return [
+				{ title: 'For you', items: ['1990s', '2000s', 'Feel-good', 'Afrobeats'].map((x, i) => tile(x, ['#7b2d3b', '#2d4a7b', '#7b6a2d', '#2d7b55'][i], i)) },
+				{ title: 'Moods & moments', items: ['Chill', 'Commute', 'Energize', 'Feel good', 'Focus', 'Party', 'Romance', 'Sleep'].map((x, i) => tile(x, ['#3a6ea5', '#c9a227', '#d0453e', '#4fae5b', '#8a5bd6', '#d94f9a', '#c2334d', '#3c4f8a'][i], i + 10)) },
+				{ title: 'Genres', items: ['Hip-Hop', 'R&B', 'Pop', 'Gospel', 'Jazz', 'Soul'].map((x, i) => tile(x, ['#a33', '#539', '#3a5', '#a83', '#357', '#835'][i], i + 30)) }
+			];
+		}
 		case 'get_live_now':
-		case 'get_moods':
 		case 'local_playlists':
 		case 'readonly_playlists':
 		case 'get_blocked_artists':
@@ -312,7 +319,7 @@ export async function mockInvoke(cmd: string, args: Record<string, Any>): Promis
 				monthlyListeners: '8.4M monthly audience',
 				channelId: `UCartist${i}`,
 				subscribed: true,
-				topSongs: songs.filter((s) => s.artist_id === `UCartist${i}`).slice(0, 5),
+				topSongs: songs.filter((s) => s.artist_id === `UCartist${i}`).slice(0, 5).map((s, k) => ({ ...s, play_count: ['78M', '14M', '5.9M', '2.1M', '880K'][k] })),
 				topSongsId: `VLtop${i}`,
 				sections: [
 					{ title: 'Albums', items: ALBUMS.map((a, k) => [a, k] as const).filter(([a]) => a[1] === i).map(([, k]) => albumCard(k)).concat([albumCard(3), albumCard(6)]) },

@@ -464,7 +464,7 @@ html[data-phone] .phone-queue .text-primary:not(svg):not(button) {
 	color: var(--foreground);
 	font-weight: 650;
 }
-html[data-phone] .phone-queue [class*='bg-primary'] {
+html[data-phone] .phone-queue [class*='bg-primary']:not([role='switch']) {
 	background-color: color-mix(in oklab, var(--foreground) 10%, transparent);
 }
 
@@ -474,4 +474,158 @@ html[data-phone][data-keyboard] :is([data-phone-tabbar], [data-phone-mini]) {
 	pointer-events: none;
 	transform: translateY(24px);
 	transition: opacity 120ms ease, transform 160ms ease;
+}
+
+/* --- Home's header row (LiMusic's): avatar and greeting on the navigation bar's own line, the
+   history button at its end. The shell hides its avatar until this has scrolled away. */
+html[data-phone] .phone-home-head {
+	margin-top: calc(-1 * var(--phone-header-h));
+	min-height: var(--phone-header-h);
+	padding-bottom: 10px;
+}
+
+/* --- Search's browse page, as LiMusic's phone lays it out: recent searches one scrolling line of
+   chips, For you a row of wide cards, then Moods & moments and Genres two to a row. */
+html[data-phone] [data-app-main] .phone-chip-row {
+	margin-inline: -16px;
+	padding-inline: 16px;
+	scrollbar-width: none;
+}
+html[data-phone] [data-app-main] .phone-chip-row::-webkit-scrollbar {
+	display: none;
+}
+html[data-phone] [data-app-main] .mood-grid {
+	gap: 10px;
+}
+html[data-phone] [data-app-main] .mood-grid.for-you {
+	display: flex;
+	overflow-x: auto;
+	margin-inline: -16px;
+	padding-inline: 16px;
+	scroll-snap-type: x mandatory;
+	scroll-padding-inline: 16px;
+	scrollbar-width: none;
+}
+html[data-phone] [data-app-main] .mood-grid.for-you::-webkit-scrollbar {
+	display: none;
+}
+html[data-phone] [data-app-main] .mood-grid.for-you > .mood {
+	flex: 0 0 72%;
+	scroll-snap-align: start;
+}
+html[data-phone] [data-app-main] .mood-grid:is(.moods, .genres) {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+html[data-phone] [data-app-main] .mood:active {
+	transform: scale(0.97);
+	opacity: 0.8;
+	transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+/* --- Artist (LiMusic's phone hero, drawn the iOS way): the portrait full-bleed and square-ish, the
+   name over its foot, one round crimson button for the main action at its bottom-right. */
+html[data-phone] [data-app-main] .phone-artist-hero {
+	height: min(108vw, 62vh);
+	justify-content: flex-end;
+}
+html[data-phone] [data-app-main] .phone-hero-play {
+	display: flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	width: 60px;
+	height: 60px;
+	margin-bottom: 4px;
+	border-radius: 999px;
+	background: var(--primary);
+	color: var(--primary-foreground);
+	box-shadow: 0 10px 28px -10px color-mix(in oklab, var(--primary) 70%, black);
+	transition: transform 0.15s ease, opacity 0.15s ease;
+}
+html[data-phone] [data-app-main] .phone-hero-play:active {
+	transform: scale(0.92);
+	opacity: 0.85;
+}
+html[data-phone] [data-app-main] .phone-hero-play:disabled {
+	opacity: 0.5;
+}
+html[data-phone] [data-app-main] .phone-artist-actions > button {
+	display: flex;
+	flex: 1 1 0;
+	min-width: 0;
+	align-items: center;
+	justify-content: center;
+	gap: 7px;
+	height: 42px;
+	border-radius: 12px;
+	font-size: 15px;
+	font-weight: 600;
+	white-space: nowrap;
+	background: color-mix(in oklab, var(--foreground) 9%, transparent);
+	transition: transform 0.15s ease, opacity 0.15s ease;
+}
+html[data-phone] [data-app-main] .phone-artist-actions > button.on {
+	color: var(--primary);
+}
+html[data-phone] [data-app-main] .phone-artist-actions > button.round {
+	flex: none;
+	width: 42px;
+	border-radius: 999px;
+}
+html[data-phone] [data-app-main] .phone-artist-actions > button:active {
+	transform: scale(0.96);
+	opacity: 0.7;
+}
+html[data-phone] [data-app-main] .phone-plays {
+	min-width: 72px;
+	justify-content: flex-end;
+	padding-inline: 6px 2px;
+	font-size: 12.5px;
+	color: color-mix(in oklab, var(--foreground) 50%, transparent);
+}
+html[data-phone] [data-app-main] .mood-grid.for-you > .mood {
+	height: 7.25rem;
+}
+html[data-phone] [data-app-main] .mood-grid:is(.moods, .genres) > .mood {
+	height: 5.5rem;
+}
+
+/* --- Playlist (LiMusic's phone hero, the iOS way): the page runs up under the header, the cover
+   fills the top edge to edge and fades into the page, the title sits over its foot, left-aligned,
+   with Play (crimson) and Shuffle below as Apple Music has them. */
+html[data-phone] [data-app-main] .phone-pl-page {
+	margin-top: calc(-1 * (var(--safe-top) + var(--phone-header-h)));
+	height: calc(100% + var(--safe-top) + var(--phone-header-h));
+}
+html[data-phone] [data-app-main] .phone-pl-hero {
+	--pl-hero: min(100vw, 56vh);
+	padding-top: calc(var(--pl-hero) - 96px);
+	text-align: left;
+	align-items: stretch;
+}
+html[data-phone] [data-app-main] .phone-pl-hero > .phone-cover {
+	position: absolute;
+	inset: 0 0 auto 0;
+	width: 100%;
+	height: var(--pl-hero);
+	border-radius: 0;
+	box-shadow: none;
+	object-fit: cover;
+	mask-image: linear-gradient(to bottom, #000 40%, rgb(0 0 0 / 0.55) 72%, transparent 100%);
+	-webkit-mask-image: linear-gradient(to bottom, #000 40%, rgb(0 0 0 / 0.55) 72%, transparent 100%);
+}
+html[data-phone] [data-app-main] .phone-pl-hero > .art-wash {
+	display: none;
+}
+html[data-phone] [data-app-main] .phone-pl-hero .phone-kicker {
+	justify-content: flex-start;
+	color: color-mix(in oklab, var(--foreground) 75%, transparent);
+	text-shadow: 0 1px 8px rgb(0 0 0 / 0.5);
+}
+html[data-phone] [data-app-main] .phone-pl-hero h1 {
+	text-shadow: 0 2px 16px rgb(0 0 0 / 0.55);
+}
+/* A row that shows its plays (an artist's Popular) gives the title the length's room, as LiMusic's do. */
+html[data-phone] [data-app-main] :has(> .phone-plays) [data-row-duration] {
+	display: none;
 }

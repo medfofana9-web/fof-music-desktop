@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { platform } from '$lib/platform.svelte';
 	// The home grid the user curates (was "Quick Picks" — renamed: YouTube Music has a shelf by that
 	// name and it isn't this one). It holds what was put in it, in the order it was dragged into, plus
 	// On Repeat once that has enough songs (the only tile the app suggests, and removing it is
@@ -127,7 +128,16 @@
 				before = undefined;
 		}}
 	>
-		{#if !picks.length}
+		{#if !picks.length && platform.isPhone}
+			<!-- The phone has no dragging: one quiet line that opens the picker. -->
+			<button
+				onclick={() => (picking = true)}
+				class="flex h-12 w-full items-center gap-3 rounded-xl bg-foreground/5 px-3 text-left transition-opacity active:opacity-60"
+			>
+				<HugeiconsIcon icon={Add01Icon} strokeWidth={2} class="h-5 w-5 text-primary" />
+				<span class="text-[15px] font-medium">{t('home.add_shortcut')}</span>
+			</button>
+		{:else if !picks.length}
 			<!-- Empty: one wide drop target, not a heading plus a paragraph plus a row of ghost tiles.
 			     This sits at the top of home for anyone who never uses the feature, so it earns its
 			     space by being a single line and an obvious place to drop something. -->
@@ -151,7 +161,7 @@
 				</span>
 			</button>
 		{:else}
-			<div data-grid class="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-2">
+			<div data-grid class="grid {platform.isPhone ? 'grid-cols-2' : 'grid-cols-[repeat(auto-fill,minmax(15rem,1fr))]'} gap-2">
 				{#each picks as item (item.id)}
 					{@const round = item.kind === 'artist'}
 					{@const onRepeat = item.id === ON_REPEAT_ID}
@@ -227,7 +237,7 @@
 								{/if}
 							</div>
 							<!-- pr-14 keeps the title clear of the ⋯ and remove buttons in the corner. -->
-							<div class="min-w-0 flex-1 pr-14">
+							<div class="min-w-0 flex-1 {platform.isPhone ? 'pr-2' : 'pr-14'}">
 								<div class="truncate text-sm font-medium">{item.title}</div>
 								{#if item.subtitle}
 									<div class="truncate text-xs text-muted-foreground">{item.subtitle}</div>

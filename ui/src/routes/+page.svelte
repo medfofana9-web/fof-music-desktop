@@ -467,7 +467,7 @@
 		     instead of above them, and a drag in Edit home can put any of them anywhere.
 		     Space is the only thing between sections, no rules (#319), so it has to be generous:
 		     any closer than gap-12 and a heading reads as the caption of the row above it. -->
-		<div class="content-in flex flex-col gap-12">
+		<div class="content-in flex flex-col {platform.isPhone ? 'gap-8' : 'gap-12'}">
 			{#each visible as block (block.id)}
 				{#if block.shelf}
 					<Shelf

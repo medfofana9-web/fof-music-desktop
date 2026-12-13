@@ -594,7 +594,7 @@
 				<p class="text-sm text-muted-foreground">{t('common.nothing_found')}</p>
 			{/if}
 		{:else}
-			<div class="content-in flex flex-col gap-10">
+			<div class="content-in flex flex-col {platform.isPhone ? 'gap-7' : 'gap-10'}">
 				{#if personal.searches.length}
 					<section>
 						<SectionHeading title={t('search.recent')} icon={Clock01Icon}>
@@ -605,10 +605,10 @@
 								{t('search.clear_recent')}
 							</button>
 						</SectionHeading>
-						<div class="flex flex-wrap gap-2">
+						<div class={platform.isPhone ? 'rail phone-chip-row flex gap-2 overflow-x-auto' : 'flex flex-wrap gap-2'}>
 							{#each personal.searches as { q } (q)}
 								<div
-									class="flex items-center rounded-full bg-foreground/5 text-sm transition-colors hover:bg-foreground/10"
+									class="flex items-center rounded-full bg-foreground/5 text-sm transition-colors hover:bg-foreground/10 {platform.isPhone ? 'shrink-0' : ''}"
 								>
 									<button
 										class="flex cursor-pointer items-center gap-2 py-1.5 pl-3.5 pr-1.5 font-medium text-foreground/80 hover:text-foreground"

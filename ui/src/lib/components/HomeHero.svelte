@@ -7,6 +7,8 @@
 	import { auth, personal, playback } from '$lib/player.svelte';
 	import { thumb } from '$lib/thumb';
 	import { t, type TranslationKey } from '$lib/i18n.svelte';
+	import { phone } from '$lib/components/phone/phone.svelte';
+	import LogoMark from '$lib/components/LogoMark.svelte';
 
 	// Fixed at mount — a greeting that flips mid-session is uncanny.
 	const hour = new Date().getHours();
@@ -84,8 +86,8 @@
 		></div>
 	</div>
 
-	<div class="flex items-center justify-between gap-6 px-6 pb-4 {platform.isPhone ? 'pt-2' : 'pt-10'}">
-		<div class="flex min-w-0 items-center gap-4">
+	<div class="flex items-center justify-between gap-6 px-6 pb-4 {platform.isPhone ? 'phone-home-head pt-0' : 'pt-10'}">
+		<div class="flex min-w-0 items-center {platform.isPhone ? 'gap-3' : 'gap-4'}">
 			<!-- Not on the iPhone: the header's avatar is already the account, a step above. -->
 			{#if auth.account?.signedIn && auth.account.thumbnail && !platform.isPhone}
 				<!-- max-width:none defeats Tailwind Preflight's `img{max-width:100%}`, which in a tight box
@@ -98,7 +100,23 @@
 					class="shrink-0 rounded-full object-cover shadow-md"
 				/>
 			{/if}
-			<h1 class="truncate font-heading {platform.isPhone ? 'text-[clamp(26px,7.4vw,32px)] leading-tight' : 'text-4xl'} font-bold tracking-tight drop-shadow-sm">
+			<!-- The iPhone puts the account beside the greeting, on one line (LiMusic's phone header):
+			     it opens the drawer, as the shell's header avatar does once this has scrolled away. -->
+			{#if platform.isPhone}
+				<button
+					type="button"
+					onclick={() => (phone.drawer = true)}
+					aria-label="Menu"
+					class="-mr-1.5 size-[38px] shrink-0 overflow-hidden rounded-full bg-muted ring-1 ring-foreground/10 transition-opacity active:opacity-60"
+				>
+					{#if auth.account?.signedIn && auth.account.thumbnail}
+						<img src={thumb(auth.account.thumbnail, 96)} alt="" class="h-full w-full object-cover" style="max-width:none" />
+					{:else}
+						<span class="flex h-full w-full items-center justify-center bg-primary/15 text-primary"><LogoMark class="size-[70%]" /></span>
+					{/if}
+				</button>
+			{/if}
+			<h1 class="truncate font-heading {platform.isPhone ? 'text-[clamp(24px,6.6vw,28px)] leading-tight' : 'text-4xl'} font-bold tracking-tight drop-shadow-sm">
 				{daypart}{auth.account?.name ? `, ${auth.account.name.split(' ')[0]}` : ''}
 			</h1>
 		</div>
@@ -109,7 +127,7 @@
 				onclick={() => goto('/history')}
 				title={t('nav.history')}
 				aria-label={t('nav.history')}
-				class="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+				class="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full {platform.isPhone ? 'text-foreground/80 active:opacity-60' : 'border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground'}"
 			>
 				<HugeiconsIcon icon={HistoryIcon} class="h-5 w-5" />
 			</button>
