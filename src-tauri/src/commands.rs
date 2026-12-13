@@ -1600,6 +1600,8 @@ fn on_repeat_songs(state: &Arc<AppState>) -> Vec<SongItem> {
         .db
         .top_plays(since, ON_REPEAT_LIMIT)
         .into_iter()
+        // Played once or twice isn't on repeat: only songs you keep coming back to.
+        .filter(|(_, plays)| *plays >= crate::state::ON_REPEAT_MIN_PLAYS)
         .filter_map(|(json, _plays)| serde_json::from_str(&json).ok())
         .map(shed_queue_context)
         .collect()

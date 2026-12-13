@@ -182,6 +182,11 @@ const NIGHTS = [0, 1, 2].map((d) => {
 
 export async function mockInvoke(cmd: string, args: Record<string, Any>): Promise<Any> {
 	switch (cmd) {
+		case 'listen_identify':
+			await new Promise((r) => setTimeout(r, (globalThis as Any).__listenDelay ?? 1500));
+			return { title: 'Golden Hour', artist: 'Nova Reyes', album: 'Afterglow' };
+		case 'listen_cancel':
+			return null;
 		case 'play_playlist': {
 			const items = (args.items ?? []) as Any[];
 			const start = Math.max(0, Math.min(items.length - 1, Number(args.start) || 0));

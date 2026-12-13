@@ -50,6 +50,7 @@ discord-rich-presence = "1.1.0"
 # saved-account key (db.rs::account_key).
 md-5 = "0.10"
 sha2 = "0.10"
+shazam = { path = "../crates/shazam" }
 lofty = "0.22.2"
 tauri-plugin-dialog = "2.7.2"
 tempfile = "3.27"
@@ -103,6 +104,8 @@ tauri = { version = "2", features = ["test"] }
 # mac-notification-sys and tao already pull in.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
+# Listen: the microphone on the Mac (listen.rs). The iPhone records in Swift (FofListen.swift).
+cpal = "0.15"
 
 # Taskbar thumbnail toolbar (#47), and holding off sleep while playing (inhibit_windows.rs, #788).
 # Same `windows` version tauri-runtime-wry already pulls in, so `Window::hwnd()` hands us a

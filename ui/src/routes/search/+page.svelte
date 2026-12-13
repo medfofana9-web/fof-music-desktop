@@ -22,13 +22,17 @@
 		SmileIcon,
 		SparklesIcon,
 		StarAward02Icon,
-		Video01Icon
+		Video01Icon,
+		AudioWave01Icon,
+		Radio01Icon
 	} from '@hugeicons/core-free-icons';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import ErrorState from '$lib/components/ErrorState.svelte';
 	import MediaCard from '$lib/components/MediaCard.svelte';
 	import MediaCardSkeleton from '$lib/components/MediaCardSkeleton.svelte';
 	import SearchSuggest from '$lib/components/SearchSuggest.svelte';
+	import ListenView from '$lib/components/ListenView.svelte';
+	import { forgetFind, listen, playFind, radioFind, startListening } from '$lib/listen.svelte';
 	import SectionHeading from '$lib/components/SectionHeading.svelte';
 	import Shelf from '$lib/components/Shelf.svelte';
 	import TopResult from '$lib/components/TopResult.svelte';
@@ -463,6 +467,18 @@
 					noteSearch(query);
 				}}
 			/>
+			{#if !query}
+				<!-- Listen: name the song playing around you (ListenView, the same on Mac and iPhone). -->
+				<button
+					type="button"
+					class="absolute right-2 top-1/2 z-10 flex h-8 -translate-y-1/2 cursor-pointer items-center gap-1.5 rounded-full bg-foreground px-3 text-[13px] font-semibold text-background transition-[opacity,transform] duration-150 hover:opacity-90 active:scale-95"
+					aria-label="Listen"
+					title="Name the song playing around you"
+					onclick={startListening}
+				>
+					<HugeiconsIcon icon={AudioWave01Icon} strokeWidth={2} class="h-4 w-4" />Listen
+				</button>
+			{/if}
 			{#if query}
 				<button
 					type="button"
@@ -608,6 +624,33 @@
 			{/if}
 		{:else}
 			<div class="content-in flex flex-col {platform.isPhone ? 'gap-7' : 'gap-10'}">
+				{#if !platform.isPhone && listen.phase !== 'idle'}<ListenView />{/if}
+				{#if listen.history.length}
+					<section>
+						<SectionHeading title="Found with Listen" />
+						<div class="flex max-w-2xl flex-col">
+							{#each listen.history.slice(0, platform.isPhone ? 5 : 8) as f (f.at)}
+								<div class="group flex items-center gap-3 border-b border-foreground/[0.08] py-2 last:border-0">
+									<button type="button" class="flex min-w-0 flex-1 items-center gap-3 text-left transition-opacity active:opacity-60" onclick={() => playFind(f)}>
+										<span class="size-11 shrink-0 overflow-hidden rounded-md bg-muted">
+											{#if f.cover ?? f.song?.thumbnail}<img src={f.cover ?? f.song?.thumbnail} alt="" class="h-full w-full object-cover" />{/if}
+										</span>
+										<span class="min-w-0 flex-1">
+											<span class="block truncate text-[15px]">{f.title}</span>
+											<span class="block truncate text-[13px] text-muted-foreground">{f.artist} · {new Date(f.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span>
+										</span>
+									</button>
+									<button type="button" class="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground {platform.isPhone ? '' : 'opacity-0 group-hover:opacity-100'}" aria-label="Start artist radio" title="Start artist radio" onclick={() => radioFind(f)}>
+										<HugeiconsIcon icon={Radio01Icon} class="h-4 w-4" />
+									</button>
+									<button type="button" class="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground {platform.isPhone ? '' : 'opacity-0 group-hover:opacity-100'}" aria-label="Remove" title="Remove" onclick={() => forgetFind(f)}>
+										<HugeiconsIcon icon={Cancel01Icon} class="h-3.5 w-3.5" />
+									</button>
+								</div>
+							{/each}
+						</div>
+					</section>
+				{/if}
 				{#if personal.searches.length}
 					<section>
 						<SectionHeading title={t('search.recent')} icon={Clock01Icon}>

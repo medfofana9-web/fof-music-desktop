@@ -35,6 +35,8 @@ pub const ON_REPEAT_ID: &str = "LIMUSIC_ON_REPEAT";
 pub const ON_REPEAT_WINDOW_SECS: i64 = 30 * 24 * 60 * 60;
 /// How many songs it holds.
 pub const ON_REPEAT_LIMIT: usize = 20;
+/// A song joins On Repeat only once it has really been on repeat: played this many times in the window.
+pub const ON_REPEAT_MIN_PLAYS: i64 = 3;
 
 /// A playlist kept on this machine (issue #251) is the browseId `LOCALPLAYLIST:<row id>`. Like On
 /// Repeat, the playlist commands intercept it and answer from SQLite, and YouTube never sees one.
