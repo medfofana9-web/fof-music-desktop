@@ -212,8 +212,11 @@
 <!-- Both rating buttons, so they can't drift apart. `icon` is a constant per call site, not a
      reactive ternary, which is the only way HugeiconsIcon takes it (it freezes at mount). -->
 {#snippet rateButton(icon: IconSvgElement, want: 'like' | 'dislike', label: string)}
+	<!-- Dec 13 2026 (Med): a liked song shows a red heart at all times, so you can see at a glance
+	     what is already in Liked Music. A song you haven't liked shows its outline only when the
+	     pointer is on the row (Mac) or the row has focus; on the iPhone, with no hover, it always shows. -->
 	<button
-		class="cursor-pointer rounded-md p-1.5 text-muted-foreground hover:bg-accent/20 hover:text-foreground"
+		class="cursor-pointer rounded-md p-1.5 text-muted-foreground transition-opacity hover:bg-accent/20 hover:text-foreground {want === 'like' && rated !== 'like' && !platform.isPhone ? 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100' : ''}"
 		aria-label={rated === want ? t('player.remove_rating') : label}
 		aria-pressed={rated === want}
 		onclick={(e) => {
@@ -224,7 +227,7 @@
 		<!-- Liked wears the accent; disliked fills plain, since the accent reads as approval. -->
 		<HugeiconsIcon
 			{icon}
-			class="h-4 w-4 {rated === want ? 'fill-current text-foreground' : ''}"
+			class="h-4 w-4 {rated === want ? (want === 'like' ? 'fill-current text-[#fa2d48]' : 'fill-current text-foreground') : ''}"
 		/>
 	</button>
 {/snippet}
@@ -523,7 +526,7 @@
 			>
 				<HugeiconsIcon
 					icon={FavouriteIcon}
-					class="h-4 w-4 {isLiked(song) ? 'fill-current text-primary' : ''}"
+					class="h-4 w-4 {isLiked(song) ? 'fill-current text-[#fa2d48]' : ''}"
 				/>
 			</button>
 		{/if}
