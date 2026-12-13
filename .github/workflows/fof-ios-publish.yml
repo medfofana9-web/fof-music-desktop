@@ -4,7 +4,7 @@ name: Publish FOF Music for iPhone
 # and keeps that run's simulator screenshots on the ios-shots branch.
 on:
   push:
-    tags: ["ios-v*"]
+    branches: [ios-release]
   workflow_dispatch:
     inputs:
       run_id:
@@ -23,7 +23,7 @@ permissions:
   actions: read
 
 env:
-  TAG: ${{ inputs.tag || github.ref_name }}
+  TAG: ${{ inputs.tag || format('ios-v1.6.0-b{0}', github.run_number) }}
 
 jobs:
   publish:
