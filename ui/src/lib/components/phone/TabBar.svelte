@@ -1,18 +1,18 @@
 <script lang="ts">
-	// The phone's four tabs. The sidebar's first three, then Personal library (see TAB_ROOTS). The
-	// active tab takes the accent, the way the sidebar's active row does, with the same icons.
+	// The phone's four tabs, as Apple Music lays them out: Home, For You, Library, Search (see
+	// TAB_ROOTS). The active one is white; the rest are quiet grey.
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
-	import { Home01Icon, Search01Icon, LibraryIcon, HeadphonesIcon } from '@hugeicons/core-free-icons';
+	import { Home01Icon, Search01Icon, LibraryIcon, SparklesIcon } from '@hugeicons/core-free-icons';
 	import { t } from '$lib/i18n.svelte';
 	import { activeTab, tick } from './phone.svelte';
 
 	const tabs = $derived([
 		{ href: '/', label: t('nav.home'), icon: Home01Icon },
-		{ href: '/search', label: t('nav.search'), icon: Search01Icon },
+		{ href: '/foryou', label: 'For You', icon: SparklesIcon },
 		{ href: '/library', label: t('nav.library'), icon: LibraryIcon },
-		{ href: '/personal', label: 'Personal', icon: HeadphonesIcon }
+		{ href: '/search', label: t('nav.search'), icon: Search01Icon }
 	]);
 	const current = $derived(activeTab(page.url.pathname));
 
@@ -46,11 +46,11 @@
 				onclick={(e) => tap(e, tab.href)}
 				aria-current={on ? 'page' : undefined}
 				class="flex flex-col items-center justify-center gap-[3px] pt-1 transition-colors duration-200 {on
-					? 'text-primary'
-					: 'text-muted-foreground active:text-foreground'}"
+					? 'text-foreground'
+					: 'text-foreground/45 active:text-foreground/70'}"
 			>
-				<HugeiconsIcon icon={tab.icon} strokeWidth={on ? 2 : 1.6} class="size-[25px]" />
-				<span class="text-[11.5px] leading-none font-medium tracking-[0.01em]">{tab.label}</span>
+				<HugeiconsIcon icon={tab.icon} strokeWidth={on ? 2.1 : 1.8} class="size-[24px]" />
+				<span class="text-[10.5px] leading-none font-medium">{tab.label}</span>
 			</a>
 		{/each}
 	</div>

@@ -100,24 +100,8 @@
 					class="shrink-0 rounded-full object-cover shadow-md"
 				/>
 			{/if}
-			<!-- The iPhone puts the account beside the greeting, on one line (LiMusic's phone header):
-			     it opens the drawer, as the shell's header avatar does once this has scrolled away. -->
-			{#if platform.isPhone}
-				<button
-					type="button"
-					onclick={() => (phone.drawer = true)}
-					aria-label="Menu"
-					class="-mr-1.5 size-[38px] shrink-0 overflow-hidden rounded-full bg-muted ring-1 ring-foreground/10 transition-opacity active:opacity-60"
-				>
-					{#if auth.account?.signedIn && auth.account.thumbnail}
-						<img src={thumb(auth.account.thumbnail, 96)} alt="" class="h-full w-full object-cover" style="max-width:none" />
-					{:else}
-						<span class="flex h-full w-full items-center justify-center bg-primary/15 text-primary"><LogoMark class="size-[70%]" /></span>
-					{/if}
-				</button>
-			{/if}
-			<h1 class="truncate font-heading {platform.isPhone ? 'text-[clamp(24px,6.6vw,28px)] leading-tight' : 'text-4xl'} font-bold tracking-tight drop-shadow-sm">
-				{daypart}{auth.account?.name ? `, ${auth.account.name.split(' ')[0]}` : ''}
+			<h1 class="truncate font-heading {platform.isPhone ? 'text-[32px] leading-tight tracking-[-0.03em]' : 'text-4xl tracking-tight drop-shadow-sm'} font-bold">
+{t('nav.home')}
 			</h1>
 		</div>
 		<div class="flex shrink-0 items-center gap-2">
@@ -131,6 +115,21 @@
 			>
 				<HugeiconsIcon icon={HistoryIcon} class="h-5 w-5" />
 			</button>
+			<!-- The iPhone keeps the account at the top right, as iOS apps do; it opens the menu. -->
+			{#if platform.isPhone}
+				<button
+					type="button"
+					onclick={() => (phone.drawer = true)}
+					aria-label="Menu"
+					class="size-[38px] shrink-0 overflow-hidden rounded-full bg-muted ring-1 ring-foreground/10 transition-opacity active:opacity-60"
+				>
+					{#if auth.account?.signedIn && auth.account.thumbnail}
+						<img src={thumb(auth.account.thumbnail, 96)} alt="" class="h-full w-full object-cover" style="max-width:none" />
+					{:else}
+						<span class="flex h-full w-full items-center justify-center bg-primary/15 text-primary"><LogoMark class="size-[70%]" /></span>
+					{/if}
+				</button>
+			{/if}
 			<!-- The phone has a Search tab a thumb away; a second field here would only crowd the title. -->
 			<form class="relative w-full max-w-xs {platform.isPhone ? 'hidden' : ''}" onsubmit={(e) => { e.preventDefault(); goSearch(); }}>
 				<HugeiconsIcon

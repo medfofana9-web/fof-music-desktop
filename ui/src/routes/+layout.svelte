@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pageArrive } from '$lib/motion';
 	import './layout.css';
 	import favicon from '$lib/assets/favicon.svg';
 	import { ModeWatcher, mode } from 'mode-watcher';
@@ -124,6 +125,7 @@
 	});
 	afterNavigate((nav) => {
 		if (!scroller || !nav.to) return;
+		if (nav.from?.url?.pathname !== nav.to?.url?.pathname) pageArrive(scroller);
 		// Kit invokes snapshot.restore after afterNavigate on its own, so back/forward needs
 		// nothing here. Direct navigation (a link, the sidebar, a fresh history entry) starts at
 		// the top instead.
@@ -242,6 +244,7 @@
 					y.startYtOffline();
 				}
 			);
+		if (platform.isPhone) void import('$lib/uiOta').then((m) => m.startUiOta());
 		checkForUpdatesQuiet();
 		// Repeat while the app stays open: ✕ hides to tray by default, so this component can stay
 		// mounted for days and a mount-only check would never see a release published in between.
@@ -504,7 +507,7 @@
 			>
 				<span>{availableMessage(updateState.available)}</span>
 				{#if updateState.canInstall}
-					<Button size="sm" onclick={installUpdate} disabled={updateState.installing}>
+					<Button size="sm" onclick={() => installUpdate()} disabled={updateState.installing}>
 						{updateState.installing ? t('common.loading') : t('settings.about.install_update')}
 					</Button>
 				{:else}

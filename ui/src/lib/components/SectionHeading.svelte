@@ -34,25 +34,20 @@
 </script>
 
 <div class="mb-4 flex items-center gap-2.5">
-	{#if icon}
-		<!-- Keyed: HugeiconsIcon freezes `icon` at mount, and a shelf can settle on a different kind
-		     once its items arrive. -->
-		{#key icon}
-			<HugeiconsIcon {icon} {strokeWidth} class="h-5 w-5 shrink-0 text-primary/70" />
-		{/key}
-	{/if}
+	<!-- `icon` is still accepted but no longer drawn: the quiet style lets the title alone carry the
+	     section, as Apple Music's shelves do. -->
 	{#if onMore}
 		<button class="min-w-0 cursor-pointer text-left" onclick={onMore} title="{more} {title}">
-			<h2 class="truncate font-heading text-xl font-bold tracking-tight hover:underline">{title}</h2>
+			<h2 class="truncate font-heading text-[21px] font-bold tracking-[-0.025em]">{title}</h2>
 		</button>
 	{:else}
-		<h2 class="min-w-0 truncate font-heading text-xl font-bold tracking-tight">{title}</h2>
+		<h2 class="min-w-0 truncate font-heading text-[21px] font-bold tracking-[-0.025em]">{title}</h2>
 	{/if}
 	<div class="min-w-6 flex-1"></div>
 	{@render children?.()}
 	{#if onMore}
 		<button
-			class="flex shrink-0 cursor-pointer items-center gap-0.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+			class="flex shrink-0 cursor-pointer items-center gap-0.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground"
 			onclick={onMore}
 		>
 			{more}

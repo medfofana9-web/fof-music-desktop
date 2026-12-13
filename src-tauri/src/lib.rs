@@ -59,6 +59,8 @@ mod stats;
 mod taskbar;
 #[cfg_attr(target_os = "ios", path = "ios/tray.rs")]
 mod tray;
+#[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+mod ui_ota;
 mod videoproxy;
 mod watchtime;
 mod webhealth;
@@ -1863,6 +1865,9 @@ pub fn run() {
             fof_native::fof_network_kind,
             fof_native::fof_eq_get,
             fof_native::fof_eq_set,
+            ui_ota::fof_ui_ok,
+            ui_ota::fof_ui_pending,
+            ui_ota::fof_ui_apply,
             commands::open_external,
             commands::quit_app,
             commands::diagnostics,
@@ -1908,7 +1913,18 @@ pub fn run() {
                 }
             }
         })
-        .build(tauri::generate_context!())
+        .build({
+            #[allow(unused_mut)]
+            let mut ctx = tauri::generate_context!();
+            // iPhone: serve a newer downloaded UI when one fits this native core (ui_ota.rs).
+            #[cfg(target_os = "ios")]
+            {
+                let embedded = ctx.set_assets(Box::new(ui_ota::Empty));
+                ctx.set_assets(Box::new(ui_ota::OtaAssets::new(embedded)));
+                ui_ota::start_checks();
+            }
+            ctx
+        })
         .expect("error while building tauri application")
         .run(|handle, event| {
             // macOS: Clicking the Dock icon when close-to-tray hid the window brings it back.

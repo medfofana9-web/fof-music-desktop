@@ -147,8 +147,8 @@
 		{/if}
 
 		<section class="mt-9">
-			<h2 class="mb-1 flex items-center gap-2 font-heading text-[22px] font-bold tracking-tight">
-				<HugeiconsIcon icon={SparklesIcon} class="size-5 text-primary" /> Make a playlist
+			<h2 class="mb-1 font-heading text-[22px] font-bold tracking-[-0.025em]">
+				Make a playlist
 			</h2>
 			<p class="mb-4 text-[14px] text-muted-foreground">Pick a mood, some artists, or both.</p>
 

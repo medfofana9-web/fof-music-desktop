@@ -24,7 +24,8 @@
 		HotspotOfflineIcon,
 		UserGroup02Icon,
 		Link04Icon,
-		Settings02Icon
+		Settings02Icon,
+		MoreHorizontalIcon
 	} from '@hugeicons/core-free-icons';
 	import LimusicLoader from './LimusicLoader.svelte';
 	import LastFmIcon from './LastFmIcon.svelte';
@@ -62,6 +63,8 @@
 	const connecting = $derived(lastfm.connecting);
 	let menuOpen = $state(false);
 	let anchor = $state(NO_ANCHOR);
+	let moreOpen = $state(false);
+	let moreAnchor = $state(NO_ANCHOR);
 
 	// Discord Rich Presence — a plain on/off toggle of the `discord_rpc` setting (the backend
 	// connects/clears the presence the moment it flips). Optimistic; reverted on failure. The flag
@@ -197,17 +200,6 @@
 		<AccountMenu />
 		<div class="mx-1.5 h-4 w-px bg-border"></div>
 
-		<!-- Paste a YouTube Music link and go to it: the only way into a playlist that is shared by
-		     link and never appears in search or the library (#63). -->
-		<button
-			class="flex h-full w-8 items-center justify-center text-muted-foreground transition-colors hover:bg-accent/10 hover:text-foreground"
-			onclick={() => (ui.linkOpen = true)}
-			title={t('dialogs.link.title')}
-			aria-label={t('dialogs.link.title')}
-		>
-			<HugeiconsIcon icon={Link04Icon} class="h-4 w-4" />
-		</button>
-
 		<!-- Opens the same modal as the home hero's button (one dialog, mounted in +layout). -->
 		<button
 			class="flex h-full w-8 items-center justify-center text-muted-foreground transition-colors hover:bg-accent/10 hover:text-foreground {lt.role !==
@@ -233,59 +225,15 @@
 			</span>
 		</button>
 
+		<!-- The rarely used ones (open a link, Discord, Last.fm, theater) live behind one quiet button,
+		     so the titlebar holds only what you reach for. -->
 		<button
-			class="flex h-full w-8 items-center justify-center text-muted-foreground transition-colors hover:bg-accent/10 hover:text-foreground {discordOn
-				? 'text-foreground'
-				: ''}"
-			onclick={toggleDiscord}
-			title={discordOn ? t('integrations.discord_tooltip_on') : t('integrations.discord_tooltip_off')}
-			aria-label={t('settings.general.discord_rpc')}
+			class="flex h-full w-8 items-center justify-center text-muted-foreground transition-colors hover:bg-accent/10 hover:text-foreground"
+			onclick={(e) => ((moreAnchor = anchorMenu(e, { align: 'right' })), (moreOpen = true))}
+			title="More"
+			aria-label="More"
 		>
-			<span class="relative">
-				<DiscordIcon class="h-4 w-4" />
-				<!-- Presence status dot, Discord-style: green = live, red = off. -->
-				<span
-					class="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full ring-[1.5px] ring-background {discordOn
-						? 'bg-emerald-500'
-						: 'bg-red-500'}"
-				></span>
-			</span>
-		</button>
-
-		<button
-			class="flex h-full w-8 items-center justify-center text-muted-foreground transition-colors hover:bg-accent/10 hover:text-foreground {connected
-				? 'text-foreground'
-				: ''}"
-			onclick={onScrobblerClick}
-			title={scrobblerTitle}
-			aria-label={scrobblerTitle}
-		>
-			<span class="relative">
-				<LastFmIcon class="h-4 w-4 {connecting ? 'animate-pulse opacity-60' : ''}" />
-				{#if connecting}
-					<LimusicLoader class="absolute -bottom-1.5 -right-2 size-4" />
-				{:else if connected}
-					<!-- bg-background ring so the badge reads over the icon's stroke. -->
-					<HugeiconsIcon
-						icon={CheckmarkCircle01Icon}
-						strokeWidth={2.5}
-						class="absolute -bottom-1.5 -right-2 h-3.5 w-3.5 rounded-full bg-background text-primary"
-					/>
-				{/if}
-			</span>
-		</button>
-
-		<!-- Theater mode: fullscreen, cover and lyrics, nothing else. Next to the mini player because
-		     the pair are the same idea in opposite directions (shrink the app / become the screen),
-		     and disabled with nothing playing, since there'd be nothing to show. -->
-		<button
-			class="flex h-full w-8 items-center justify-center text-muted-foreground transition-colors hover:bg-accent/10 hover:text-foreground disabled:pointer-events-none disabled:opacity-25"
-			onclick={() => (ui.theaterOpen = true)}
-			disabled={!playback.now}
-			title={t('player.theater_mode')}
-			aria-label={t('player.theater_mode')}
-		>
-			<HugeiconsIcon icon={CameraVideoIcon} class="h-4 w-4" />
+			<HugeiconsIcon icon={MoreHorizontalIcon} class="h-4 w-4" />
 		</button>
 
 		<!-- Mini player: hides the app to the tray and hands over to the floating widget (mini.rs).
@@ -379,6 +327,34 @@
 			onclick={disconnect}
 		>
 			<HugeiconsIcon icon={HotspotOfflineIcon} class="h-4 w-4" /> {t('integrations.disconnect')}
+		</button>
+	</div>
+{/if}
+
+{#if moreOpen}
+	{@const item = 'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-sm hover:bg-accent/10 disabled:pointer-events-none disabled:opacity-40'}
+	<button class="fixed inset-0 z-40 cursor-default" onclick={() => (moreOpen = false)} aria-label={t('common.close')}></button>
+	<div
+		class="fixed z-50 min-w-56 animate-in rounded-xl border bg-popover p-1 text-popover-foreground shadow-xl duration-150 fade-in-0 zoom-in-95"
+		style={moreAnchor.style}
+		{@attach fitMenu(moreAnchor)}
+	>
+		<button class={item} onclick={() => ((moreOpen = false), (ui.linkOpen = true))}>
+			<HugeiconsIcon icon={Link04Icon} class="h-4 w-4 text-muted-foreground" />{t('dialogs.link.title')}
+		</button>
+		<button class={item} disabled={!playback.now} onclick={() => ((moreOpen = false), (ui.theaterOpen = true))}>
+			<HugeiconsIcon icon={CameraVideoIcon} class="h-4 w-4 text-muted-foreground" />{t('player.theater_mode')}
+		</button>
+		<div class="mx-1 my-1 h-px bg-border"></div>
+		<button class={item} onclick={() => ((moreOpen = false), toggleDiscord())}>
+			<DiscordIcon class="h-4 w-4 text-muted-foreground" />
+			<span class="flex-1">Discord</span>
+			<span class="text-xs text-muted-foreground">{discordOn ? 'On' : 'Off'}</span>
+		</button>
+		<button class={item} onclick={(e) => ((moreOpen = false), onScrobblerClick(e))}>
+			<LastFmIcon class="h-4 w-4 text-muted-foreground {connecting ? 'animate-pulse' : ''}" />
+			<span class="flex-1">Last.fm</span>
+			<span class="text-xs text-muted-foreground">{connecting ? 'Connecting' : connected ? 'On' : 'Off'}</span>
 		</button>
 	</div>
 {/if}

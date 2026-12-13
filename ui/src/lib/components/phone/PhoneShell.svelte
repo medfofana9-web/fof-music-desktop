@@ -19,6 +19,7 @@
 	import Drawer from './Drawer.svelte';
 	import PhoneNowPlaying from './PhoneNowPlaying.svelte';
 	import { goBack, isRootPath, phone } from './phone.svelte';
+	import { pageArrive } from '$lib/motion';
 
 	let {
 		children,
@@ -52,7 +53,8 @@
 			borrowed = scroller?.querySelector('h1')?.textContent?.trim() ?? '';
 		}
 	}
-	afterNavigate(() => {
+	afterNavigate((nav) => {
+		if (scroller && nav.from?.url?.pathname !== nav.to?.url?.pathname) pageArrive(scroller);
 		scrolled = false;
 		borrowed = '';
 		phone.drawer = false;
@@ -127,12 +129,12 @@
 						type="button"
 						onclick={() => (phone.drawer = true)}
 						aria-label="Menu"
-						class="flex size-11 items-center justify-center rounded-full transition-opacity duration-200 active:opacity-60 {homeTop
+						class="absolute right-3 flex size-11 items-center justify-center rounded-full transition-opacity duration-200 active:opacity-60 {homeTop
 							? 'pointer-events-none opacity-0'
 							: ''}"
 						tabindex={homeTop ? -1 : undefined}
 					>
-						<span class="size-[30px] overflow-hidden rounded-full bg-muted ring-1 ring-foreground/10">
+						<span class="size-[32px] overflow-hidden rounded-full bg-muted ring-1 ring-foreground/10">
 							{#if avatar}
 								<img src={thumb(avatar, 96)} alt="" class="h-full w-full object-cover" />
 							{:else}

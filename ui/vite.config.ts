@@ -19,7 +19,7 @@ export default defineConfig({
 				]
 			}
 		: undefined,
-	optimizeDeps: mock ? { exclude: ['@tauri-apps/api'] } : undefined,
+	optimizeDeps: mock ? { exclude: ['@tauri-apps/api', '@tauri-apps/plugin-updater', '@tauri-apps/plugin-process'] } : undefined,
 	server: {
 		port: 5183,
 		strictPort: true

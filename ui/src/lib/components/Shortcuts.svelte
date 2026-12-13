@@ -161,7 +161,8 @@
 				</span>
 			</button>
 		{:else}
-			<div data-grid class="grid {platform.isPhone ? 'grid-cols-2' : 'grid-cols-[repeat(auto-fill,minmax(15rem,1fr))]'} gap-2">
+			<!-- A lone shortcut takes the full row on the phone instead of sitting half-width beside a hole. -->
+			<div data-grid class="grid {platform.isPhone ? (picks.length === 1 ? 'grid-cols-1' : 'grid-cols-2') : 'grid-cols-[repeat(auto-fill,minmax(15rem,1fr))]'} gap-2">
 				{#each picks as item (item.id)}
 					{@const round = item.kind === 'artist'}
 					{@const onRepeat = item.id === ON_REPEAT_ID}

@@ -48,7 +48,6 @@
 	import { reveal } from '$lib/reveal.svelte';
 	import { t } from '$lib/i18n.svelte';
 	import { openImport } from '$lib/import.svelte';
-	import ExperimentalBadge from '$lib/components/ExperimentalBadge.svelte';
 	import PhoneLibraryTop from '$lib/components/phone/PhoneLibraryTop.svelte';
 
 	// `?tab=local` so anything that sends you back here (an album whose files were deleted) lands
@@ -146,7 +145,6 @@
 			<span>
 				<span class="flex items-center gap-2 text-sm font-medium">
 					{t('import.nudge_title')}
-					<ExperimentalBadge />
 				</span>
 				<span class="block text-xs text-muted-foreground">{t('import.nudge_desc')}</span>
 			</span>
@@ -212,7 +210,6 @@
 				onclick={() => openImport()}
 			>
 				<HugeiconsIcon icon={SpotifyIcon} class="h-4 w-4" /> {t('import.button')}
-				<ExperimentalBadge />
 			</Button>
 			{/if}
 			<!-- Signed out too: a playlist can live on this machine with no account (#251). -->
@@ -236,7 +233,7 @@
 
 	<!-- The tabs always render: Local music needs neither an account nor a connection. -->
 	<Tabs.Root bind:value={tab}>
-		<Tabs.List class="mb-4">
+		<Tabs.List class="lib-seg mb-4">
 			<Tabs.Trigger value="all">
 				<HugeiconsIcon icon={SquareStackIcon} class="h-4 w-4" /> {t('common.all')}
 			</Tabs.Trigger>
@@ -246,16 +243,16 @@
 			<Tabs.Trigger value="playlists">
 				<HugeiconsIcon icon={Playlist02Icon} class="h-4 w-4" /> {t('library.playlists_tab')}
 			</Tabs.Trigger>
-			<Tabs.Trigger value="albums">
+			<Tabs.Trigger value="albums" class="seg-extra">
 				<HugeiconsIcon icon={MusicNoteSquare02Icon} class="h-4 w-4" /> {t('library.albums_tab')}
 			</Tabs.Trigger>
-			<Tabs.Trigger value="artists">
+			<Tabs.Trigger value="artists" class="seg-extra">
 				<HugeiconsIcon icon={UserSharingIcon} class="h-4 w-4" /> {t('library.artists_tab')}
 			</Tabs.Trigger>
-			<Tabs.Trigger value="uploads">
+			<Tabs.Trigger value="uploads" class="seg-extra">
 				<HugeiconsIcon icon={CloudUploadIcon} class="h-4 w-4" /> {t('library.uploads_tab')}
 			</Tabs.Trigger>
-			<Tabs.Trigger value="local">
+			<Tabs.Trigger value="local" class="seg-extra">
 				<HugeiconsIcon icon={DriveIcon} class="h-4 w-4" /> {t('library.local_tab')}
 			</Tabs.Trigger>
 		</Tabs.List>
@@ -350,7 +347,7 @@
 			{/if}
 		{:else}
 			<Tabs.Content value="all">
-				{#if tab === 'all' && platform.isPhone && all.length}
+				{#if tab === 'all' && all.length}
 					<PhoneLibraryTop {playlists} {albums} {artists} onTab={(v) => (tab = v)} />
 				{:else if tab === 'all'}
 					{@render grid(
