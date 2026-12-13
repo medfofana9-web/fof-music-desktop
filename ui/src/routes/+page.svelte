@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { SparklesIcon } from '@hugeicons/core-free-icons';
+	import { SparklesIcon, BookOpen01Icon, Moon02Icon, Mic01Icon, SleepingIcon } from '@hugeicons/core-free-icons';
 	import OfflineView from '$lib/components/OfflineView.svelte';
 	import { isNetworkError } from '$lib/fof/ytOffline.svelte';
 	import { platform } from '$lib/platform.svelte';
@@ -394,19 +394,31 @@
 <div class="relative isolate">
 	<div class="pointer-events-none absolute inset-x-0 top-0 h-[400px]" {@attach watchScroll}></div>
 	<HomeHero />
-	<!-- FOF's taste engine: one quiet row into For You (routes/foryou). -->
-	<a
-		href="/foryou"
-		class="mx-4 mb-3 flex items-center gap-3 rounded-2xl bg-gradient-to-r from-primary/25 via-primary/10 to-transparent px-4 py-3 transition-transform active:scale-[0.99] sm:mx-6 lg:mx-9"
-	>
-		<span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
-			<HugeiconsIcon icon={SparklesIcon} class="size-[18px]" />
-		</span>
-		<span class="min-w-0 flex-1">
-			<span class="block text-[15px] font-semibold">For You</span>
-			<span class="block truncate text-[13px] text-muted-foreground">Mixes and playlists made from what you play</span>
-		</span>
-	</a>
+	{#if platform.isPhone}
+		<!-- FOF's own corner, a tap from Home: For You has its own tab on the phone. -->
+		<div class="mx-4 mb-4 grid grid-cols-4 gap-2.5">
+			{#each [{ href: '/fof/quran', label: 'Quran', icon: BookOpen01Icon }, { href: '/fof/prayers', label: 'Prayer', icon: Moon02Icon }, { href: '/fof/podcasts', label: 'Podcasts', icon: Mic01Icon }, { href: '/fof/sleep', label: 'Sleep', icon: SleepingIcon }] as tile (tile.href)}
+				<a href={tile.href} class="flex flex-col items-center gap-1.5 rounded-[14px] bg-foreground/[0.07] py-3 transition-[transform,opacity] duration-150 active:scale-95 active:opacity-70">
+					<HugeiconsIcon icon={tile.icon} strokeWidth={1.8} class="size-[22px]" />
+					<span class="text-[12px] font-medium">{tile.label}</span>
+				</a>
+			{/each}
+		</div>
+	{:else}
+		<!-- FOF's taste engine: one quiet row into For You (routes/foryou). -->
+		<a
+			href="/foryou"
+			class="mx-4 mb-3 flex items-center gap-3 rounded-2xl bg-foreground/[0.05] px-4 py-3 transition-colors hover:bg-foreground/[0.08] sm:mx-6 lg:mx-9"
+		>
+			<span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-foreground/10">
+				<HugeiconsIcon icon={SparklesIcon} class="size-[18px]" />
+			</span>
+			<span class="min-w-0 flex-1">
+				<span class="block text-[15px] font-semibold">For You</span>
+				<span class="block truncate text-[13px] text-muted-foreground">Mixes and playlists made from what you play</span>
+			</span>
+		</a>
+	{/if}
 	<!-- The feed's control row: Edit Home, then the mood chips. Sticky, so both
 	     stay reachable while the feed scrolls under them instead of leaving with the header.
 	     Always rendered, even with the chips switched off in Edit home: the button that switches them

@@ -25,7 +25,10 @@
 		UserStar01Icon,
 		Comment01Icon,
 		GoBackward15SecIcon,
-		GoForward15SecIcon
+GoForward15SecIcon,
+		VolumeLowIcon,
+		VolumeHighIcon,
+		QuoteDownIcon
 	} from '@hugeicons/core-free-icons';
 	import * as api from '$lib/api';
 	import {
@@ -131,6 +134,16 @@
 		playback.position = v;
 		seekDrag = null;
 		api.seek(v);
+	}
+
+// --- volume: the app's own level, the same one the Mac's player bar sets ----------------------
+	let volDrag = $state<number | null>(null);
+	const shownVolume = $derived(volDrag ?? playback.volume);
+	function onVolume(e: Event) {
+		const v = Number((e.target as HTMLInputElement).value);
+		volDrag = v;
+		playback.volume = v;
+		api.setVolume(v).catch(() => {});
 	}
 
 	// --- artist panel -----------------------------------------------------------------------------
@@ -274,10 +287,10 @@
 		<div class="min-w-0 flex-1">
 			<div class="flex min-w-0 items-center gap-2">
 				<!-- Wraps to two lines rather than scrolling: the whole title is readable at a glance. -->
-				<p class="line-clamp-2 min-w-0 font-heading text-[22px] leading-[1.2] font-bold tracking-tight [overflow-wrap:anywhere]" title={playback.now?.title ?? ''}>{playback.now?.title ?? ''}</p>
+<p class="line-clamp-2 min-w-0 text-[21px] leading-[1.2] font-semibold tracking-[-0.02em] [overflow-wrap:anywhere]" title={playback.now?.title ?? ''}>{playback.now?.title ?? ''}</p>
 				{#if currentSong?.explicit}<ExplicitIcon class="size-4 shrink-0 text-muted-foreground" />{/if}
 			</div>
-			<div class="mt-0.5 flex min-w-0 items-baseline gap-1.5 text-[17px] leading-snug">
+<div class="mt-0.5 flex min-w-0 items-baseline gap-1.5 text-[19px] leading-snug tracking-[-0.01em]">
 				<ArtistLine runs={playback.now?.artistRuns} text={playback.now?.artists ?? ''} class="min-w-0 truncate text-foreground/65" />
 				{#if album && appearance.playerAlbum && !landscape}
 					<span class="shrink-0 text-foreground/35" aria-hidden="true">·</span>
@@ -289,18 +302,33 @@
 				{/if}
 			</div>
 		</div>
-		{#if !local && !landscape}
-			<button
-				type="button"
-				onclick={toggleLike}
-				aria-label={t('common.like')}
-				aria-pressed={playback.rating === 'like'}
-				class="flex size-11 shrink-0 items-center justify-center rounded-full active:bg-foreground/10"
-			>
-				<span class="inline-flex" class:animate-heart-pop={justLiked} onanimationend={() => (justLiked = false)}>
-					<HugeiconsIcon icon={FavouriteIcon} class="size-[26px] {playback.rating === 'like' ? 'fill-current text-primary' : 'text-foreground/80'}" />
-				</span>
-			</button>
+{#if !landscape}
+			<!-- Like and the song's menu in small round glass buttons, as Apple Music has them. -->
+			<div class="flex shrink-0 items-center gap-2.5">
+				{#if !local}
+					<button
+						type="button"
+						onclick={toggleLike}
+						aria-label={t('common.like')}
+						aria-pressed={playback.rating === 'like'}
+						class="np-glass flex size-[34px] items-center justify-center rounded-full transition-transform duration-150 active:scale-90"
+					>
+						<span class="inline-flex" class:animate-heart-pop={justLiked} onanimationend={() => (justLiked = false)}>
+							<HugeiconsIcon icon={FavouriteIcon} strokeWidth={2} class="size-[18px] {playback.rating === 'like' ? 'fill-current' : ''}" />
+						</span>
+					</button>
+				{/if}
+				{#if currentSong}
+					<TrackMenu
+						song={currentSong}
+						linksOnly
+						playlistId={playback.queue.sourceId}
+						queueIndex={playback.queue.currentIndex}
+						onAdd={() => openAddToPlaylist(currentSong!)}
+						triggerClass="np-glass flex size-[34px] items-center justify-center rounded-full active:scale-90 transition-transform [&_svg]:size-[18px]"
+					/>
+				{/if}
+			</div>
 		{/if}
 	</div>
 {/snippet}
@@ -312,7 +340,7 @@
 		<div class="pt-1">
 			<input
 				type="range"
-				class="range block w-full"
+class="range np-range block w-full"
 				style="--pct:{seekPct * 100}%"
 				min="0"
 				max={shownDuration || 0}
@@ -322,18 +350,34 @@
 				onchange={onSeekCommit}
 				aria-label={t('player.seek')}
 			/>
-			<div class="-mt-1 flex justify-between text-[13px] font-medium text-foreground/55 tabular-nums">
+<div class="mt-1.5 flex justify-between text-[12px] font-medium text-foreground/50 tabular-nums">
 				<span>{fmt(shownPosition)}</span>
-				<span>{fmt(shownDuration)}</span>
+				<span>-{fmt(Math.max(0, shownDuration - shownPosition))}</span>
 			</div>
 		</div>
 	{/if}
 {/snippet}
 
+{#snippet glyph(kind: 'play' | 'pause' | 'prev' | 'next', cls: string)}
+	<!-- Solid transport marks, drawn the way iOS draws them: rounded, filled, no outline. -->
+	<svg viewBox="0 0 48 48" class={cls} aria-hidden="true" fill="currentColor">
+		{#if kind === 'play'}
+			<path d="M14 9.6c0-1.9 2-3 3.6-2l23.3 14.4c1.5.9 1.5 3.1 0 4L17.6 40.4c-1.6 1-3.6-.1-3.6-2V9.6z" />
+		{:else if kind === 'pause'}
+			<rect x="11" y="8" width="9" height="32" rx="2.5" /><rect x="28" y="8" width="9" height="32" rx="2.5" />
+		{:else if kind === 'next'}
+			<path d="M4 13.3c0-1.6 1.8-2.6 3.2-1.7L22 21.3c1.2.8 1.2 2.6 0 3.4L7.2 34.4C5.8 35.3 4 34.3 4 32.7V13.3z" /><path d="M24 13.3c0-1.6 1.8-2.6 3.2-1.7L42 21.3c1.2.8 1.2 2.6 0 3.4L27.2 34.4c-1.4.9-3.2-.1-3.2-1.7V13.3z" />
+		{:else}
+			<path d="M44 13.3c0-1.6-1.8-2.6-3.2-1.7L26 21.3c-1.2.8-1.2 2.6 0 3.4l14.8 9.7c1.4.9 3.2-.1 3.2-1.7V13.3z" /><path d="M24 13.3c0-1.6-1.8-2.6-3.2-1.7L6 21.3c-1.2.8-1.2 2.6 0 3.4l14.8 9.7c1.4.9 3.2-.1 3.2-1.7V13.3z" />
+		{/if}
+	</svg>
+{/snippet}
+
 {#snippet transport(big: boolean)}
-	<div class="flex items-center {big ? 'justify-center gap-[clamp(20px,9vw,44px)]' : 'justify-between'}">
+	{@const press = 'flex items-center justify-center rounded-full transition-[transform,opacity] duration-150 active:scale-[0.86] active:opacity-60'}
+	<div class="flex items-center {big ? 'justify-center gap-[clamp(28px,13vw,60px)]' : 'justify-between'}">
 		{#if big}
-			<!-- Portrait: shuffle and repeat live in the action row below, as LiMusic's do. -->
+			<!-- Portrait: shuffle and repeat sit at the top of Up Next, as Apple Music has them. -->
 		{:else if episode}
 			<SpeedPicker class="inline-flex size-11 items-center justify-center rounded-full text-[15px] font-semibold" />
 		{:else}
@@ -344,87 +388,88 @@
 				aria-pressed={shuffleOn}
 				class="flex size-11 items-center justify-center rounded-full active:bg-foreground/10"
 			>
-				<ShuffleMark dynamic={dynamicOn} class="size-[22px] {shuffleOn ? 'text-primary' : 'text-foreground/70'}" />
+				<ShuffleMark dynamic={dynamicOn} class="size-[22px] {shuffleOn ? 'text-foreground' : 'text-foreground/50'}" />
 			</button>
 		{/if}
 		<button
 			type="button"
 			onclick={() => (tick(), episode ? skipBy(-SKIP_SECS) : api.prevTrack())}
 			aria-label={episode ? t('player.skip_back', { seconds: SKIP_SECS }) : t('player.previous')}
-			class="flex size-14 items-center justify-center rounded-full active:scale-90 active:bg-foreground/10 transition-transform"
+			class="{press} size-14"
 		>
-			<HugeiconsIcon icon={episode ? GoBackward15SecIcon : PreviousIcon} class="{big ? 'size-[34px]' : 'size-7'} {episode ? '' : 'fill-current'}" />
+			{#if episode}
+				<HugeiconsIcon icon={GoBackward15SecIcon} strokeWidth={2} class={big ? 'size-[34px]' : 'size-7'} />
+			{:else}
+				{@render glyph('prev', big ? 'size-[40px]' : 'size-8')}
+			{/if}
 		</button>
 		<button
 			type="button"
 			onclick={() => (tick(12), api.togglePause())}
 			aria-label={playback.paused ? t('player.play') : t('player.pause')}
 			data-play-button
-			class="flex {big ? 'size-[74px]' : 'size-14'} items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_10px_30px_-10px_var(--primary)] transition-transform duration-150 active:scale-[0.92]"
+			class="{press} {big ? 'size-[72px]' : 'size-14'}"
 		>
-			<HugeiconsIcon icon={PauseIcon} altIcon={PlayIcon} showAlt={playback.paused} class="{big ? 'size-[34px]' : 'size-7'} fill-current" />
+			{@render glyph(playback.paused ? 'play' : 'pause', big ? 'size-[54px]' : 'size-10')}
 		</button>
 		<button
 			type="button"
 			onclick={() => (tick(), episode ? skipBy(SKIP_SECS) : api.nextTrack())}
 			aria-label={episode ? t('player.skip_forward', { seconds: SKIP_SECS }) : t('player.next')}
-			class="flex size-14 items-center justify-center rounded-full active:scale-90 active:bg-foreground/10 transition-transform"
+			class="{press} size-14"
 		>
-			<HugeiconsIcon icon={episode ? GoForward15SecIcon : NextIcon} class="{big ? 'size-[34px]' : 'size-7'} {episode ? '' : 'fill-current'}" />
+			{#if episode}
+				<HugeiconsIcon icon={GoForward15SecIcon} strokeWidth={2} class={big ? 'size-[34px]' : 'size-7'} />
+			{:else}
+				{@render glyph('next', big ? 'size-[40px]' : 'size-8')}
+			{/if}
 		</button>
 		{#if !big}
-		<button
-			type="button"
-			onclick={() => (tick(), cycleRepeat())}
-			aria-label={t('player.repeat_state', { state: repeat === 'off' ? t('player.repeat_off') : repeat === 'one' ? t('player.repeat_one') : t('player.repeat_all') })}
-			aria-pressed={repeat !== 'off'}
-			class="flex size-11 items-center justify-center rounded-full active:bg-foreground/10"
-		>
-			<HugeiconsIcon icon={RepeatIcon} altIcon={RepeatOne01Icon} showAlt={repeat === 'one'} class="size-[22px] {repeat !== 'off' ? 'text-primary' : 'text-foreground/70'}" />
-		</button>
+			<button
+				type="button"
+				onclick={() => (tick(), cycleRepeat())}
+				aria-label={t('player.repeat_state', { state: repeat === 'off' ? t('player.repeat_off') : repeat === 'one' ? t('player.repeat_one') : t('player.repeat_all') })}
+				aria-pressed={repeat !== 'off'}
+				class="flex size-11 items-center justify-center rounded-full active:bg-foreground/10"
+			>
+				<HugeiconsIcon icon={RepeatIcon} altIcon={RepeatOne01Icon} showAlt={repeat === 'one'} class="size-[22px] {repeat !== 'off' ? 'text-foreground' : 'text-foreground/50'}" />
+			</button>
 		{/if}
 	</div>
 {/snippet}
 
 {#snippet actions()}
-	<!-- Portrait's action row, in LiMusic's order (add, repeat, lyrics, shuffle, queue), with the
-	     artist panel last; plain glyphs that light crimson when on, no chips. -->
-	{@const rowBtn = 'flex size-11 items-center justify-center rounded-full transition-[transform,opacity] duration-150 active:scale-90 active:opacity-60'}
-	<div class="flex items-center justify-between px-4">
-		<button type="button" class={rowBtn} onclick={() => (tick(), addToPlaylist())} aria-label={t('player.save_to_playlist')}>
-			<HugeiconsIcon icon={Add01Icon} strokeWidth={1.7} class="size-[23px] text-foreground/70" />
-		</button>
-		<button
-			type="button"
-			class={rowBtn}
-			onclick={() => (tick(), cycleRepeat())}
-			aria-label={t('player.repeat_state', { state: repeat === 'off' ? t('player.repeat_off') : repeat === 'one' ? t('player.repeat_one') : t('player.repeat_all') })}
-			aria-pressed={repeat !== 'off'}
-		>
-			<HugeiconsIcon icon={RepeatIcon} altIcon={RepeatOne01Icon} showAlt={repeat === 'one'} strokeWidth={1.7} class="size-[22px] {repeat !== 'off' ? 'text-primary' : 'text-foreground/70'}" />
-		</button>
-		<button type="button" class={rowBtn} onclick={() => togglePanel('lyrics')} aria-label={t('player.lyrics')} aria-pressed={panel === 'lyrics'}>
-			<HugeiconsIcon icon={Mic01Icon} strokeWidth={panel === 'lyrics' ? 2 : 1.7} class="size-[22px] {panel === 'lyrics' ? 'text-primary' : 'text-foreground/70'}" />
-		</button>
-		{#if episode}
-			<SpeedPicker class="inline-flex size-11 items-center justify-center rounded-full text-[15px] font-semibold text-foreground/70" />
-		{:else}
-			<button
-				type="button"
-				class={rowBtn}
-				onclick={() => (tick(), api.toggleShuffle())}
-				aria-label={t(dynamicOn ? 'player.dynamic_shuffle' : 'player.shuffle')}
-				aria-pressed={shuffleOn}
-			>
-				<ShuffleMark dynamic={dynamicOn} class="size-[22px] {shuffleOn ? 'text-primary' : 'text-foreground/70'}" />
+	<!-- Portrait's foot, as Apple Music: the volume, then lyrics, Up Next and comments. Quiet glyphs;
+	     the open one turns white on a soft glass disc. -->
+	{@const rowBtn = 'flex size-11 items-center justify-center rounded-full transition-[transform,background-color,color] duration-200 active:scale-90'}
+	{@const items = [
+		{ id: 'lyrics' as const, icon: QuoteDownIcon, label: t('player.lyrics') },
+		{ id: 'queue' as const, icon: Queue01Icon, label: t('player.up_next') },
+		...(currentSong && !episode ? [{ id: 'comments' as const, icon: Comment01Icon, label: 'Comments' }] : [])
+	]}
+	<div class="flex items-center gap-3 px-6 text-foreground/50">
+		<HugeiconsIcon icon={VolumeLowIcon} strokeWidth={2} class="size-[15px] shrink-0" />
+		<input
+			type="range"
+			class="range np-range block min-w-0 flex-1"
+			style="--pct:{shownVolume}%"
+			min="0"
+			max="100"
+			step="1"
+			value={shownVolume}
+			oninput={onVolume}
+			onchange={() => (volDrag = null)}
+			aria-label={t('player.volume')}
+		/>
+		<HugeiconsIcon icon={VolumeHighIcon} strokeWidth={2} class="size-[15px] shrink-0" />
+	</div>
+	<div class="mt-3 flex items-center {items.length > 2 ? 'justify-between px-12' : 'justify-center gap-24'}">
+		{#each items as it (it.id)}
+			{@const on = panel === it.id}
+			<button type="button" class="{rowBtn} {on ? 'np-glass text-foreground' : 'text-foreground/55'}" onclick={() => togglePanel(it.id)} aria-label={it.label} aria-pressed={on}>
+				<HugeiconsIcon icon={it.icon} strokeWidth={2} class="size-[21px]" />
 			</button>
-		{/if}
-		<button type="button" class={rowBtn} onclick={() => togglePanel('queue')} aria-label={t('player.up_next')} aria-pressed={panel === 'queue'}>
-			<HugeiconsIcon icon={Queue01Icon} strokeWidth={panel === 'queue' ? 2 : 1.7} class="size-[22px] {panel === 'queue' ? 'text-primary' : 'text-foreground/70'}" />
-		</button>
-		<button type="button" class={rowBtn} onclick={() => togglePanel('artist')} aria-label="Artist" aria-pressed={panel === 'artist'}>
-			<HugeiconsIcon icon={UserStar01Icon} strokeWidth={panel === 'artist' ? 2 : 1.7} class="size-[22px] {panel === 'artist' ? 'text-primary' : 'text-foreground/70'}" />
-		</button>
+		{/each}
 	</div>
 {/snippet}
 
@@ -455,18 +500,33 @@
 {#snippet panels()}
 	{#if panel === 'lyrics'}
 		<div data-np-scroll class="absolute inset-0 flex flex-col" transition:fly={{ y: 28, duration: flyMs, easing: cubicOut, opacity: 0 }}>
-			{#if !landscape}
-				<!-- LiMusic's lyrics header: the panel's name, then whose words these are. -->
-				<div class="shrink-0 px-6 pt-1 pb-1">
-					<p class="font-heading text-[22px] leading-tight font-bold tracking-tight">{t('player.lyrics')}</p>
-				</div>
-			{/if}
-			<div class="phone-lyrics flex min-h-0 flex-1 flex-col [mask-image:linear-gradient(transparent,#000_7%,#000_88%,transparent)]">
+<div class="phone-lyrics flex min-h-0 flex-1 flex-col [mask-image:linear-gradient(transparent,#000_7%,#000_88%,transparent)]">
 				<LyricsView />
 			</div>
 		</div>
 	{:else if panel === 'queue'}
-		<div data-np-scroll class="phone-queue absolute inset-0 flex flex-col [mask-image:linear-gradient(#000_88%,transparent)]" transition:fly={{ y: 28, duration: flyMs, easing: cubicOut, opacity: 0 }}>
+<div data-np-scroll class="phone-queue absolute inset-0 flex flex-col [mask-image:linear-gradient(#000_88%,transparent)]" transition:fly={{ y: 28, duration: flyMs, easing: cubicOut, opacity: 0 }}>
+			{#if !landscape && !episode}
+				<!-- Shuffle and repeat, where Apple Music keeps them: on top of what plays next. -->
+				<div class="flex shrink-0 gap-2.5 px-5 pb-2">
+					<button
+						type="button"
+						onclick={() => (tick(), api.toggleShuffle())}
+						aria-pressed={shuffleOn}
+						class="flex h-9 flex-1 items-center justify-center gap-2 rounded-[10px] text-[14px] font-semibold transition-colors {shuffleOn ? 'bg-white text-black' : 'np-glass'}"
+					>
+						<ShuffleMark dynamic={dynamicOn} class="size-[17px]" />{t('player.shuffle')}
+					</button>
+					<button
+						type="button"
+						onclick={() => (tick(), cycleRepeat())}
+						aria-pressed={repeat !== 'off'}
+						class="flex h-9 flex-1 items-center justify-center gap-2 rounded-[10px] text-[14px] font-semibold transition-colors {repeat !== 'off' ? 'bg-white text-black' : 'np-glass'}"
+					>
+						<HugeiconsIcon icon={RepeatIcon} altIcon={RepeatOne01Icon} showAlt={repeat === 'one'} strokeWidth={2} class="size-[17px]" />{repeat === 'one' ? t('player.repeat_one') : 'Repeat'}
+					</button>
+				</div>
+			{/if}
 			<QueueList />
 		</div>
 	{:else if panel === 'comments'}
@@ -516,7 +576,7 @@
 	tabindex="-1"
 	aria-modal="true"
 	aria-label={t('player.now_playing')}
-	class="absolute inset-0 z-[45] overflow-hidden bg-background text-foreground"
+class="dark absolute inset-0 z-[45] overflow-hidden bg-black text-white"
 	style="transform:translateY({sheetY}px);transition:{settle ? 'transform .3s cubic-bezier(.2,0,0,1)' : 'none'};border-radius:{sheetY ? '28px 28px 0 0' : '0'}"
 	transition:fly={{ y: '100%', duration: flyMs, easing: cubicOut, opacity: 1 }}
 	onintroend={() => (pageCover.player = true)}
@@ -526,8 +586,18 @@
 	ontouchend={gEnd}
 	ontouchcancel={gEnd}
 >
-	<!-- The room: the same three layers as the Mac's player view. -->
-	{#if appearance.artworkBackground}
+<!-- The cover itself, blurred far past recognition and drifting slowly: the soft moving colour
+	     Apple Music's player sits in. One composited layer; the motion is a transform only. -->
+	{#if srcs[1]}
+		{#key srcs[1]}
+			<div class="pointer-events-none absolute inset-0 overflow-hidden" transition:fade={{ duration: 700 }}>
+				<img src={srcs[1]} alt="" class="np-drift absolute top-1/2 left-1/2 h-[160%] w-[160%] max-w-none object-cover" style="filter:blur(70px) saturate(1.6)" />
+				<div class="absolute inset-0 bg-black/35"></div>
+			</div>
+		{/key}
+	{/if}
+	<!-- The room: the same three layers as the Mac's player view (sideways only now). -->
+	{#if appearance.artworkBackground && landscape}
 		{#if room.wash}
 			{#key room.wash}
 				<div
@@ -545,6 +615,12 @@
 		class="relative flex h-full flex-col"
 		style="padding-top:var(--safe-top);padding-bottom:max(10px, var(--safe-bottom));padding-left:var(--safe-left);padding-right:var(--safe-right)"
 	>
+{#if !landscape}
+			<!-- Portrait: just the grabber, as an iOS sheet. Tap or pull down to put the player away. -->
+			<button type="button" onclick={() => (np.open = false)} aria-label={t('player.minimize_player')} class="flex h-9 shrink-0 items-start justify-center pt-2">
+				<span class="h-[5px] w-9 rounded-full bg-foreground/35"></span>
+			</button>
+		{:else}
 		<!-- Top: away, where it plays from, the song's menu. -->
 		<div class="flex h-12 shrink-0 items-center px-2">
 			<button
@@ -557,7 +633,7 @@
 			</button>
 			<div class="min-w-0 flex-1 text-center leading-tight">
 				{#if playback.queue.sourceName}
-					<p class="text-[11px] font-semibold tracking-[0.08em] text-foreground/50 uppercase">{t('player.playing_from')}</p>
+<p class="text-[11px] font-medium text-foreground/50">{t('player.playing_from')}</p>
 					<p class="truncate text-[14px] font-semibold">{playback.queue.sourceName}</p>
 				{:else}
 					<p class="text-[14px] font-semibold">{t('player.now_playing')}</p>
@@ -583,10 +659,11 @@
 					onAdd={() => openAddToPlaylist(currentSong!)}
 					triggerClass="flex size-11 items-center justify-center rounded-full text-foreground/80 active:bg-foreground/10 [&_svg]:size-[22px]"
 				/>
-			{:else}
+{:else}
 				<span class="size-11"></span>
 			{/if}
 		</div>
+		{/if}
 
 		{#if landscape}
 			<!-- Sideways: the Mac's layout. -->
@@ -615,7 +692,7 @@
 						? 'pointer-events-none scale-95 opacity-0'
 						: ''}"
 				>
-					{@render cover('min(100cqw - 40px, 100cqh - 8px)')}
+{@render cover('min(100cqw - 56px, 100cqh - 8px)')}
 				</div>
 				{@render panels()}
 			</div>
@@ -626,11 +703,11 @@
 						<CoverLyric onopen={() => togglePanel('lyrics')} />
 					</div>
 				{/if}
-				{@render info()}
-				<div class="mt-3">{@render scrubber()}</div>
-				<div class="mt-2">{@render transport(true)}</div>
+{@render info()}
+				<div class="mt-4">{@render scrubber()}</div>
+				<div class="mt-1">{@render transport(true)}</div>
 			</div>
-			<div class="shrink-0 pt-3">{@render actions()}</div>
+			<div class="shrink-0 pt-2 pb-1">{@render actions()}</div>
 		{/if}
 	</div>
 </div>
@@ -646,6 +723,47 @@
 		padding-left: 24px;
 		padding-right: 24px;
 	}
+	:global(.np-glass) {
+		background: rgb(255 255 255 / 0.14);
+		color: #fff;
+	}
+	.np-drift {
+		transform: translate(-50%, -50%);
+		animation: np-drift 38s ease-in-out infinite alternate;
+		will-change: transform;
+	}
+	@keyframes np-drift {
+		0% { transform: translate(-50%, -50%) rotate(0deg) scale(1); }
+		50% { transform: translate(-46%, -53%) rotate(14deg) scale(1.12); }
+		100% { transform: translate(-53%, -47%) rotate(-10deg) scale(1.05); }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.np-drift { animation: none; }
+	}
+	/* Apple's scrubber: a thin bar, no knob, that thickens under the finger. */
+	:global(html[data-phone] input[type='range'].np-range) {
+		height: 24px;
+		background: transparent;
+		-webkit-appearance: none;
+		appearance: none;
+	}
+	:global(html[data-phone] input[type='range'].np-range::-webkit-slider-runnable-track) {
+		height: 5px;
+		border-radius: 999px;
+		background: linear-gradient(to right, rgb(255 255 255 / 0.85) var(--pct), rgb(255 255 255 / 0.22) var(--pct));
+		transition: height 0.2s cubic-bezier(0.2, 0, 0, 1);
+	}
+	:global(html[data-phone] input[type='range'].np-range:active::-webkit-slider-runnable-track) {
+		height: 9px;
+		background: linear-gradient(to right, #fff var(--pct), rgb(255 255 255 / 0.3) var(--pct));
+	}
+	:global(html[data-phone] input[type='range'].np-range::-webkit-slider-thumb) {
+		-webkit-appearance: none;
+		width: 2px;
+		height: 24px;
+		opacity: 0;
+	}
+
 	.phone-queue :global(.text-xs) {
 		font-size: 13px;
 	}

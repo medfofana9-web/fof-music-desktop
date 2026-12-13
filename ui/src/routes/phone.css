@@ -272,6 +272,41 @@ html[data-phone] [data-app-main] [data-slot='tabs-list']:not([data-variant='line
 	color: var(--primary-foreground);
 }
 
+/* Library: the iPhone's segmented control. All, Songs and Playlists; the rest are rows in All. */
+html[data-phone] [data-app-main] [data-slot='tabs-list'].lib-seg {
+	display: flex;
+	width: 100%;
+	max-width: none;
+	margin: 0 0 18px;
+	padding: 2px;
+	gap: 0;
+	overflow: visible;
+	border-radius: 9px;
+	background: color-mix(in oklab, var(--foreground) 12%, transparent);
+}
+html[data-phone] [data-app-main] [data-slot='tabs-list'].lib-seg > [data-slot='tabs-trigger'] {
+	flex: 1;
+	min-height: 30px;
+	padding: 0 8px;
+	border-radius: 7px;
+	font-size: 13px;
+	font-weight: 600;
+	background: transparent;
+	color: var(--foreground);
+	box-shadow: none;
+	transition: background-color 0.25s cubic-bezier(0.2, 0, 0, 1);
+}
+html[data-phone] [data-app-main] [data-slot='tabs-list'].lib-seg > [data-slot='tabs-trigger'] svg {
+	display: none;
+}
+html[data-phone] [data-app-main] [data-slot='tabs-list'].lib-seg > [data-slot='tabs-trigger'][data-state='active'] {
+	background: color-mix(in oklab, var(--foreground) 32%, transparent);
+	color: var(--foreground);
+}
+html[data-phone] [data-app-main] [data-slot='tabs-list'].lib-seg > .seg-extra:not([data-state='active']) {
+	display: none;
+}
+
 /* Page titles at iOS large-title size, in the app's heading face. */
 html[data-phone] [data-app-main] h1.font-heading:is(.text-2xl, .text-3xl, .text-4xl) {
 	font-size: 32px;

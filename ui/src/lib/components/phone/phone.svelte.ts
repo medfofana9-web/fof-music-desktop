@@ -12,7 +12,7 @@ export const phone = $state({
 /** The four tabs. Personal library is the fourth: it is the one place that is only FOF's (the
  *  user's own cloud songs, audiobooks, Quran and prayers) and the music the phone keeps offline,
  *  so it earns a thumb's reach. Stats is a look-back, a drawer row is enough for it. */
-export const TAB_ROOTS = ['/', '/search', '/library', '/personal'] as const;
+export const TAB_ROOTS = ['/', '/foryou', '/library', '/search'] as const;
 
 /** Top-level pages: the header shows the drawer button, and a left-edge swipe opens the drawer.
  *  Everything else is a pushed page: a back button, and the edge swipe goes back. */
@@ -20,7 +20,7 @@ export const TAB_ROOTS = ['/', '/search', '/library', '/personal'] as const;
 const normal = (path: string) => (path === '/index.html' || path === '' ? '/' : path.length > 1 ? path.replace(/\/$/, '') : path);
 
 export const isRootPath = (path: string) =>
-	(TAB_ROOTS as readonly string[]).includes(normal(path)) || normal(path) === '/stats' || normal(path) === '/foryou';
+	(TAB_ROOTS as readonly string[]).includes(normal(path)) || normal(path) === '/stats' || normal(path) === '/personal';
 
 export const isRoot = () => isRootPath(page.url.pathname);
 
