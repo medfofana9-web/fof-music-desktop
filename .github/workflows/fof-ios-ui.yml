@@ -1,0 +1,57 @@
+name: FOF Music iPhone screens
+
+# Publishes the UI the iPhone app downloads by itself (src-tauri/src/ui_ota.rs), so most fixes
+# reach the phone without a new IPA. The app only takes a package whose `native` number matches
+# its own (src-tauri/native-api): bump that file whenever a change needs native code.
+on:
+  push:
+    branches: [ios-release, ios-ui]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fof-ios-ui
+  cancel-in-progress: true
+
+jobs:
+  screens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 10
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+
+      - name: Build the screens
+        run: |
+          set -euo pipefail
+          cd ui
+          pnpm install --frozen-lockfile
+          pnpm build
+          native=$(tr -d '[:space:]' < ../src-tauri/native-api)
+          version=$(date +%s)
+          printf '{"version":%s,"native":%s}\n' "$version" "$native" > build/fof-ui.json
+          (cd build && zip -qr ../../ui.zip .)
+          sha=$(sha256sum ../ui.zip | cut -d' ' -f1)
+          printf '{"version":%s,"native":%s,"sha256":"%s"}\n' "$version" "$native" "$sha" > ../fof-ui.json
+          cat ../fof-ui.json
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release view ios-ui-latest >/dev/null 2>&1 || \
+            gh release create ios-ui-latest --prerelease --latest=false \
+              --title "iPhone screens (downloaded by the app)" \
+              --notes "Downloaded by FOF Music on iPhone by itself. Nothing to install here."
+          gh release upload ios-ui-latest ui.zip --clobber
+          gh release upload ios-ui-latest fof-ui.json --clobber

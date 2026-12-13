@@ -1811,7 +1811,7 @@
 	{#if updateState.available && !updateState.canInstall}
 		<Button size="sm" onclick={openDownloadPage}>{t('settings.about.download_page')}</Button>
 	{:else if updateState.available}
-		<Button size="sm" onclick={installUpdate} disabled={updateState.installing}>
+		<Button size="sm" onclick={() => installUpdate()} disabled={updateState.installing}>
 			{updateState.installing ? t('common.loading') : t('settings.about.install_update')}
 		</Button>
 	{:else}

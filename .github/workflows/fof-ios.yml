@@ -109,6 +109,8 @@ jobs:
           cd ui
           pnpm install --frozen-lockfile
           VITE_FOF_BUILD="$GITHUB_RUN_NUMBER" pnpm build
+          # The app compares this with the screens it can download (src-tauri/src/ui_ota.rs).
+          printf '{"version":%s,"native":%s}\n' "$(date +%s)" "$(tr -d '[:space:]' < ../src-tauri/native-api)" > build/fof-ui.json
 
       # Fast failure: every compile error in one pass, minutes before the full builds.
       - name: Check the Rust code for iOS

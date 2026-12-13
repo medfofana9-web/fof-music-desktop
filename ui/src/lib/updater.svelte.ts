@@ -1,6 +1,7 @@
 // Independent distribution. Never install an upstream build over this fork.
 import { openExternal, getSettings } from './api';
 import { toast, playback } from './player.svelte';
+import { platform } from './platform.svelte';
 export const QUIET_INTERVAL_MS = 6 * 60 * 60 * 1000;
 export const updateState = $state({
 	available: null as { version: string; rollback: boolean } | null,
@@ -11,7 +12,8 @@ export function availableMessage(a: { version: string; rollback: boolean }) {
 }
 const build=Number(import.meta.env.VITE_FOF_BUILD || 0);
 async function checkRelease() {
-	if(!build || updateState.checking) return;
+	// The iPhone updates its screens itself (ui_ota.rs); these releases are Mac builds.
+	if(!build || platform.isPhone || updateState.checking) return;
 	updateState.checking=true;
 	const abort=new AbortController();
 	const timeout=setTimeout(()=>abort.abort(),10000);
@@ -29,7 +31,7 @@ export async function checkForUpdatesQuiet() {
 	try { if(build && (await getSettings()).update_banner!=='false') await checkRelease(); } catch { /* offline */ }
 	// Updates arrive on their own: with nothing playing the new build installs and the app restarts
 	// into it; mid-song it waits, and the banner offers it instead.
-	if (updateState.available && (!playback.now || playback.paused)) await installUpdate();
+	if (updateState.available && (!playback.now || playback.paused)) await installUpdate(true);
 }
 export async function recheckForUpdates() { await checkForUpdatesQuiet(); }
 export async function checkForUpdatesInteractive() {
@@ -44,21 +46,21 @@ export function openDownloadPage() {
 }
 /** Download and install the newest Mac build in place (Tauri updater, signed `latest.json` on the
  *  `fof-mac-latest` release), then restart into it. Falls back to the download page. */
-export async function installUpdate() {
+export async function installUpdate(quiet = false) {
 	if (updateState.installing) return;
 	updateState.installing = true;
 	try {
 		const { check } = await import('@tauri-apps/plugin-updater');
 		const update = await check();
 		if (!update) {
-			openDownloadPage();
+			if (!quiet) openDownloadPage();
 			return;
 		}
 		await update.downloadAndInstall();
 		const { relaunch } = await import('@tauri-apps/plugin-process');
 		await relaunch();
 	} catch {
-		openDownloadPage();
+		if (!quiet) openDownloadPage();
 	} finally {
 		updateState.installing = false;
 	}
