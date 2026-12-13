@@ -101,7 +101,7 @@
 				/>
 			{/if}
 			<h1 class="truncate font-heading {platform.isPhone ? 'text-[32px] leading-tight tracking-[-0.03em]' : 'text-4xl tracking-tight drop-shadow-sm'} font-bold">
-{#if platform.isPhone}{t('nav.home')}{:else}{daypart}{auth.account?.name ? `, ${auth.account.name.split(' ')[0]}` : ''}{/if}
+{t('nav.home')}
 			</h1>
 		</div>
 		<div class="flex shrink-0 items-center gap-2">

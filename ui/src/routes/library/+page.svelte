@@ -347,7 +347,7 @@
 			{/if}
 		{:else}
 			<Tabs.Content value="all">
-				{#if tab === 'all' && platform.isPhone && all.length}
+				{#if tab === 'all' && all.length}
 					<PhoneLibraryTop {playlists} {albums} {artists} onTab={(v) => (tab = v)} />
 				{:else if tab === 'all'}
 					{@render grid(

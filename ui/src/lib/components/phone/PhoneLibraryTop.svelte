@@ -22,6 +22,7 @@
 	import { t } from '$lib/i18n.svelte';
 	import LogoMark from '../LogoMark.svelte';
 	import { tick } from './phone.svelte';
+	import { platform } from '$lib/platform.svelte';
 
 	let {
 		playlists,
@@ -56,12 +57,14 @@
 		{ label: t('library.playlists_tab'), sub: rowLists.length ? String(rowLists.length) : '', icon: Playlist02Icon, go: () => onTab('playlists') },
 		{ label: t('library.artists_tab'), sub: artists.length ? String(artists.length) : '', icon: UserMultiple02Icon, go: () => onTab('artists') },
 		{ label: t('library.albums_tab'), sub: albums.length ? String(albums.length) : '', icon: MusicNoteSquare02Icon, go: () => onTab('albums') },
-		{
+		...(platform.isPhone || downloaded
+			? [{
 			label: 'Downloaded',
 			sub: downloaded ? downloaded.toLocaleString() : yt.prefs.keepLibrary ? 'Downloading' : '',
 			icon: Download04Icon,
 			go: () => goto('/fof/downloads')
-		},
+		}]
+			: []),
 		{ label: 'Quran, prayer and more', sub: '', icon: BookOpen01Icon, go: () => goto('/personal') },
 		{ label: t('library.local_tab'), sub: '', icon: DriveIcon, go: () => onTab('local') }
 	]);
@@ -80,7 +83,8 @@
 </script>
 
 <div class="phone-lib content-in">
-	<div class="lib-rows">
+	<!-- Shared by the Mac and the iPhone: the same rows and the same recently-added grid. -->
+	<div class="lib-rows {platform.isPhone ? '' : 'max-w-2xl'}">
 		{#each rows as row (row.label)}
 			<button type="button" class="lib-row-btn" onclick={() => (tick(), row.go())}>
 				<HugeiconsIcon icon={row.icon} strokeWidth={1.8} class="size-[22px] shrink-0 text-foreground/80" />
@@ -93,10 +97,13 @@
 
 	<div class="lib-head">
 		<h2>Recently added</h2>
-		<button type="button" class="text-[15px] text-foreground/50 active:opacity-50" onclick={() => (tick(), openNewPlaylist())}>{t('nav.new_playlist')}</button>
+		{#if platform.isPhone}
+			<!-- The Mac has New Playlist at the top of the page already. -->
+			<button type="button" class="text-[15px] text-foreground/50 active:opacity-50" onclick={() => (tick(), openNewPlaylist())}>{t('nav.new_playlist')}</button>
+		{/if}
 	</div>
 	{#if recent.length}
-		<div class="grid grid-cols-2 gap-x-4 gap-y-5">
+		<div class="grid {platform.isPhone ? 'grid-cols-2 gap-x-4' : 'grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-x-5'} gap-y-5">
 			{#each recent as item (item.kind + item.id)}
 				<button type="button" class="lib-tile" onclick={() => openItem(item)}>
 					<span class="lib-tile-cover {item.kind === 'artist' ? 'rounded-full' : ''}">
@@ -128,6 +135,17 @@
 		border-bottom: 0.5px solid color-mix(in oklab, var(--foreground) 14%, transparent);
 		-webkit-tap-highlight-color: transparent;
 		transition: background-color 0.2s ease;
+	}
+	:global(html:not([data-phone])) .lib-row-btn {
+		min-height: 44px;
+		padding: 0 10px;
+		border-radius: 0;
+	}
+	:global(html:not([data-phone])) .lib-row-btn:hover {
+		background: color-mix(in oklab, var(--foreground) 6%, transparent);
+	}
+	:global(html:not([data-phone])) .lib-row-label {
+		font-size: 15px;
 	}
 	.lib-row-btn:active {
 		background: color-mix(in oklab, var(--foreground) 8%, transparent);
