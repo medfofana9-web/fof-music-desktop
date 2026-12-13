@@ -1001,6 +1001,24 @@ pub fn run() {
 
     let mut builder = tauri::Builder::default();
 
+    // iOS: use Tauri's existing WKNavigationDelegate rather than waiting for JS to fail.
+    // The Swift watchdog owns the recovery budget and the last verified local URL.
+    #[cfg(target_os = "ios")]
+    {
+        builder = builder.on_web_content_process_terminate(|webview| {
+            if webview.label() == "main" {
+                unsafe extern "C" {
+                    fn fof_chrome_web_process_terminated();
+                }
+                // SAFETY: linked by the iOS Xcode target; Swift dispatches onto the main queue.
+                unsafe { fof_chrome_web_process_terminated() };
+            } else {
+                // Preserve Tauri's default recovery behavior for auxiliary webviews.
+                let _ = webview.reload();
+            }
+        });
+    }
+
     // Must be the first plugin registered (its documented requirement). A second launch —
     // e.g. clicking the app icon while we're hidden in the tray — re-shows this instance
     // instead of spawning a second one (which would fight over SQLite and mpv).
@@ -1187,6 +1205,16 @@ pub fn run() {
                 #[cfg(windows)]
                 if w.hwnd().is_err() {
                     webview2_failed();
+                }
+                #[cfg(target_os = "ios")]
+                if let Err(error) = w.with_webview(|native| {
+                    unsafe extern "C" {
+                        fn fof_chrome_register_main(webview: *mut std::ffi::c_void);
+                    }
+                    // SAFETY: Tauri supplies a live WKWebView on its UI thread. Swift stores it weakly.
+                    unsafe { fof_chrome_register_main(native.inner()) };
+                }) {
+                    tracing::warn!(%error, "iOS main webview registration failed");
                 }
                 keep_on_screen(&w);
             }

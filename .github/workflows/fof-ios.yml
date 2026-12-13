@@ -14,7 +14,7 @@ name: FOF Music for iPhone
 on:
   workflow_dispatch:
   push:
-    branches: [ios, master]
+    branches: [ios, master, 'fix/phone-resume-*']
     paths:
       - "src-tauri/**"
       - "crates/**"
@@ -115,7 +115,7 @@ jobs:
       # Fast failure: every compile error in one pass, minutes before the full builds.
       - name: Check the Rust code for iOS
         # Pushes build the IPA only (about half the time); run the workflow by hand for the simulator pass.
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/fix/phone-resume-')
         run: |
           set -o pipefail
           cargo check --target aarch64-apple-ios -p fof-music-desktop --lib \
@@ -127,7 +127,7 @@ jobs:
       # the Tauri CLI adds it to every build it runs itself.
       - name: Build the Rust library for the simulator
         # Pushes build the IPA only (about half the time); run the workflow by hand for the simulator pass.
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/fix/phone-resume-')
         run: |
           set -o pipefail
           cargo rustc -p fof-music-desktop --lib --crate-type staticlib --profile ios-sim \
@@ -195,7 +195,7 @@ jobs:
 
       - name: Build the app for the simulator
         # Pushes build the IPA only (about half the time); run the workflow by hand for the simulator pass.
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/fix/phone-resume-')
         run: |
           set -euo pipefail
           cd "$XC_DIR"
@@ -214,7 +214,7 @@ jobs:
 
       - name: Run it in the simulator
         # Pushes build the IPA only (about half the time); run the workflow by hand for the simulator pass.
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/fix/phone-resume-')
         timeout-minutes: 20
         run: |
           set -uo pipefail
@@ -245,6 +245,14 @@ jobs:
           xcrun simctl io "$UDID" screenshot "$OUT/screenshots/03-song-link.png"
           sleep 15
           xcrun simctl io "$UDID" screenshot "$OUT/screenshots/04-song-link-60s.png"
+          # Resume the same running process after another app has been in front. No terminate flag.
+          xcrun simctl launch "$UDID" com.apple.Preferences || exit 1
+          sleep 12
+          xcrun simctl launch "$UDID" "$BUNDLE_ID" || exit 1
+          sleep 4
+          xcrun simctl io "$UDID" screenshot "$OUT/screenshots/05-resume.png" || exit 1
+          sleep 8
+          xcrun simctl io "$UDID" screenshot "$OUT/screenshots/06-resume-12s.png" || exit 1
           xcrun simctl spawn "$UDID" log show --last 6m --style compact \
             --predicate 'process == "FOF Music" OR processImagePath CONTAINS "FOF Music"' \
             > "$OUT/logs/sim-system.log" 2>&1 || true

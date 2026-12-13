@@ -47,6 +47,15 @@ function mark() {
 
 if (browser) {
 	mark();
+	// Only native iOS: release expensive compositing layers before WebKit suspends the page.
+	// The desktop layout and playback state are untouched.
+	if (ios) {
+		const markVisibility = () =>
+			document.documentElement.toggleAttribute('data-fof-ios-hidden', document.hidden);
+		markVisibility();
+		document.addEventListener('visibilitychange', markVisibility);
+		window.addEventListener('pageshow', markVisibility);
+	}
 	const update = () => {
 		const phone = phoneNow();
 		const landscape = landscapeNow();

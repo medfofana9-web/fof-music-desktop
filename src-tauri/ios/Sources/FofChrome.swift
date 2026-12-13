@@ -51,81 +51,227 @@ private func applyChromeSoon(_ triesLeft: Int) {
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { applyChromeSoon(triesLeft - 1) }
 }
 
-// MARK: blank-screen watchdog
-//
-// iOS can end a WKWebView's web content process (memory pressure, a long stay in the background).
-// The audio keeps playing (it is native), but the page goes black and nothing reloads it. Each time
-// the app comes forward, and every 2.5 s while it is in front, ask the page for a heartbeat; no answer
-// (or the content-process-terminated error) reloads it. The page rebuilds its state from Rust.
-
+// MARK: iPhone WebKit recovery
+// All state belongs to the main queue. The Rust hook uses Tauri's existing WKNavigationDelegate;
+// never replace that delegate (it owns navigation, IPC and custom-protocol handling).
+private weak var mainWeb: WKWebView?
+private var lastGoodURL: URL?
 private var checking = false
+private var generation = 0
 private var lastReload = Date.distantPast
 private var misses = 0
-private var readyAt = Date.distantFuture   // set in fof_app_ready; no verdicts while the first load paints
-private var comingBack = false             // the first look after returning from the background
+private var readyAt = Date.distantFuture
+private var wasBackgrounded = false
+private var comingBack = false
+private var terminationPending = false
+private var installed = false
 
-private func pageAlive(_ web: WKWebView, _ done: @escaping (_ alive: Bool, _ killed: Bool) -> Void) {
-    var answered = false
-    // The phone shell, not just <body>: body always holds SvelteKit's wrapper div, so a page that
-    // came back empty (or never drew) used to count as alive and stayed black.
-    web.evaluateJavaScript("document.querySelector('[data-phone-shell]') ? 1 : 0") { result, error in
-        answered = true
-        if let e = error as? WKError, e.code == .webContentProcessTerminated { done(false, true); return }
-        // Our one-liner cannot throw, so any other error means the page is not there to answer.
-        if let e = error as? WKError, e.code == .javaScriptExceptionOccurred { done(true, false); return }
-        if error != nil { done(false, true); return }
-        done((result as? Int ?? 0) == 1, false)
+private func rememberURL(_ web: WKWebView) {
+    if let url = web.url, url.scheme == "tauri", url.host == "localhost" {
+        lastGoodURL = url
     }
-    DispatchQueue.main.asyncAfter(deadline: .now() + 4) { if !answered { done(false, false) } }
+}
+
+private func mainPage() -> WKWebView? {
+    if let web = mainWeb { return web }
+    // The explicit registration normally wins. Never select a hidden cipher/auth webview.
+    for scene in UIApplication.shared.connectedScenes {
+        guard let ws = scene as? UIWindowScene else { continue }
+        for window in ws.windows where window.isKeyWindow {
+            if let web = webViews(in: window).first(where: {
+                !$0.isHidden && $0.bounds.width > 100 && $0.bounds.height > 100
+                    && $0.url?.scheme == "tauri" && $0.url?.host == "localhost"
+            }) {
+                mainWeb = web
+                return web
+            }
+        }
+    }
+    return nil
+}
+
+@_cdecl("fof_chrome_register_main")
+public func fof_chrome_register_main(_ pointer: UnsafeMutableRawPointer?) {
+    guard let pointer else { return }
+    // Tauri's with_webview closure runs on the UI thread. The weak reference does not own WebKit.
+    let web = Unmanaged<WKWebView>.fromOpaque(pointer).takeUnretainedValue()
+    mainWeb = web
+    rememberURL(web)
+}
+
+@_cdecl("fof_chrome_web_process_terminated")
+public func fof_chrome_web_process_terminated() {
+    DispatchQueue.main.async {
+        NSLog("[FofChrome] native WebContent termination callback")
+        terminationPending = true
+        if let web = mainPage() { recover(web, reason: "process-terminated") }
+    }
+}
+
+private func recover(_ web: WKWebView, reason: String) {
+    guard UIApplication.shared.applicationState == .active,
+          Date().timeIntervalSince(lastReload) > 10 else { return }
+    lastReload = Date()
+    misses = 0
+    terminationPending = false
+    comingBack = false
+    generation += 1
+    checking = false
+    rememberURL(web)
+    // reload()/reloadFromOrigin() cannot restore a URL WebKit has discarded. Explicit navigation
+    // also reinitializes Tauri's embedded frontend; only ever navigate to our own local origin.
+    guard let url = lastGoodURL ?? URL(string: "tauri://localhost/") else { return }
+    NSLog("[FofChrome] recovering: %@", reason)
+    web.load(URLRequest(url: url))
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1) { _ = applyChrome() }
+}
+
+private func pageAlive(_ web: WKWebView, timeout: TimeInterval,
+                       _ done: @escaping (_ alive: Bool, _ killed: Bool) -> Void) {
+    var answered = false
+    func finish(_ alive: Bool, _ killed: Bool) {
+        guard !answered else { return }
+        answered = true
+        done(alive, killed)
+    }
+    web.evaluateJavaScript("document.querySelector('[data-phone-shell]') ? 1 : 0") { result, error in
+        if let e = error as? WKError, e.code == .webContentProcessTerminated {
+            finish(false, true); return
+        }
+        if error != nil { finish(false, false); return }
+        finish((result as? Int ?? 0) == 1, false)
+    }
+    DispatchQueue.main.asyncAfter(deadline: .now() + timeout) { finish(false, false) }
 }
 
 private func checkPages() {
     guard !checking, UIApplication.shared.applicationState == .active,
-          Date().timeIntervalSince(readyAt) > 10 else { return }
-    checking = true
-    var all: [WKWebView] = []
-    for scene in UIApplication.shared.connectedScenes {
-        guard let ws = scene as? UIWindowScene else { continue }
-        for window in ws.windows { all.append(contentsOf: webViews(in: window)) }
+          let web = mainPage() else { return }
+    if terminationPending {
+        recover(web, reason: "pending-process-termination")
+        return
     }
-    guard let web = all.first else { checking = false; return }
-    var settled = false
-    pageAlive(web) { alive, killed in
-        guard !settled else { return }
-        settled = true
+    guard comingBack || Date().timeIntervalSince(readyAt) > 10,
+          Date().timeIntervalSince(lastReload) > 10 else { return }
+    checking = true
+    let epoch = generation
+    let back = comingBack
+    pageAlive(web, timeout: back ? 1.5 : 4) { alive, killed in
+        guard epoch == generation else { return }
         checking = false
-        // A busy page can miss one heartbeat; two in a row is a dead page. A terminated web process
-        // is dead at once: reload now instead of leaving the screen black for another round.
-        // Coming back from the background to an empty page is the black screen itself (iOS ended the
-        // page while the music played on): no second look, reload now.
-        let back = comingBack
-        comingBack = false
-        misses = alive ? 0 : misses + (killed || back ? 2 : 1)
-        if misses >= 2 && Date().timeIntervalSince(lastReload) > 10 {
-            misses = 0
-            lastReload = Date()
-            NSLog("[FofChrome] page did not answer, reloading")
-            if web.url != nil { web.reload() } else { web.reloadFromOrigin() }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { _ = applyChrome() }
+        guard UIApplication.shared.applicationState == .active else { return }
+        if killed {
+            terminationPending = true
+            recover(web, reason: "heartbeat-process-terminated")
+            return
         }
+        if alive {
+            rememberURL(web)
+            misses = 0
+            comingBack = false
+            if back {
+                NSLog("[FofChrome] foreground: DOM alive; checking rendered surface")
+                // Let WebKit submit its first foreground frame before sampling the actual surface.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                    lookAtScreen(web, epoch: epoch, triesLeft: 1)
+                }
+            }
+        } else {
+            misses += back ? 2 : 1
+            if misses >= 2 {
+                recover(web, reason: back ? "foreground-DOM-missing-or-timeout" : "heartbeat-missed")
+            }
+        }
+    }
+}
+
+// The DOM may be alive while the remote WebKit compositor is not presenting frames.
+// Only sample on foreground, not every 2.5s: snapshots themselves consume graphics resources.
+private func screenIsFlat(_ web: WKWebView) -> Bool {
+    let w = 24, h = 52
+    var px = [UInt8](repeating: 0, count: w * h * 4)
+    let drawn: Bool = px.withUnsafeMutableBytes { buf in
+        guard let ctx = CGContext(
+            data: buf.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return false }
+        UIGraphicsPushContext(ctx)
+        ctx.translateBy(x: 0, y: CGFloat(h))
+        ctx.scaleBy(x: 1, y: -1)
+        let ok = web.drawHierarchy(in: CGRect(x: 0, y: 0, width: w, height: h), afterScreenUpdates: false)
+        UIGraphicsPopContext()
+        return ok
+    }
+    guard drawn else { return false } // no picture to judge by: leave it to the heartbeat
+    var lo = 255, hi = 0
+    for i in stride(from: 0, to: px.count, by: 4) {
+        let v = Int(max(px[i], px[i + 1], px[i + 2]))
+        lo = min(lo, v)
+        hi = max(hi, v)
+    }
+    return hi < 40 && hi - lo < 14
+}
+
+private func nudge(_ web: WKWebView) {
+    web.setNeedsLayout()
+    web.setNeedsDisplay()
+    web.scrollView.setNeedsLayout()
+    web.layoutIfNeeded()
+    web.evaluateJavaScript(
+        "(()=>{const r=document.documentElement;const old=r.style.transform;r.style.transform='translateZ(0)';void r.offsetHeight;requestAnimationFrame(()=>{r.style.transform=old;window.dispatchEvent(new Event('resize'))});return 1})()"
+    ) { _, _ in }
+}
+
+private func lookAtScreen(_ web: WKWebView, epoch: Int, triesLeft: Int) {
+    guard epoch == generation, UIApplication.shared.applicationState == .active,
+          web.window != nil, !web.isLoading, screenIsFlat(web) else { return }
+    if triesLeft > 0 {
+        NSLog("[FofChrome] DOM alive but surface flat; requesting repaint")
+        nudge(web)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+            lookAtScreen(web, epoch: epoch, triesLeft: triesLeft - 1)
+        }
+    } else {
+        recover(web, reason: "foreground-surface-flat-after-repaint")
     }
 }
 
 @_cdecl("fof_app_ready")
 public func fof_app_ready() {
     DispatchQueue.main.async {
-        _ = FofAudio.instance // audio session and lock screen commands ready before the first song
+        guard !installed else { return }
+        installed = true
+        _ = FofAudio.instance
         applyChromeSoon(20)
         readyAt = Date()
+        NotificationCenter.default.addObserver(
+            forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
+        ) { _ in
+            wasBackgrounded = true
+            generation += 1
+            checking = false
+            if let web = mainPage() { rememberURL(web) }
+            NSLog("[FofChrome] background")
+        }
+        NotificationCenter.default.addObserver(
+            forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main
+        ) { _ in
+            NSLog("[FofChrome] native memory warning")
+        }
         NotificationCenter.default.addObserver(
             forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main
         ) { _ in
             _ = applyChrome()
+            guard wasBackgrounded || terminationPending else { return }
+            wasBackgrounded = false
+            generation += 1
+            checking = false
             comingBack = true
+            NSLog("[FofChrome] foreground")
             checkPages()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { checkPages() } // the second look
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { checkPages() }
         }
-        // Give the first load time to paint, then keep an eye on it while the app is in front.
         DispatchQueue.main.asyncAfter(deadline: .now() + 12) {
             Timer.scheduledTimer(withTimeInterval: 2.5, repeats: true) { _ in checkPages() }
         }
