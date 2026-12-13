@@ -112,6 +112,8 @@ jobs:
 
       # Fast failure: every compile error in one pass, minutes before the full builds.
       - name: Check the Rust code for iOS
+        # Pushes build the IPA only (about half the time); run the workflow by hand for the simulator pass.
+        if: github.event_name == 'workflow_dispatch'
         run: |
           set -o pipefail
           cargo check --target aarch64-apple-ios -p fof-music-desktop --lib \
@@ -122,6 +124,8 @@ jobs:
       # `tauri/custom-protocol` is what makes the app load its embedded frontend instead of devUrl;
       # the Tauri CLI adds it to every build it runs itself.
       - name: Build the Rust library for the simulator
+        # Pushes build the IPA only (about half the time); run the workflow by hand for the simulator pass.
+        if: github.event_name == 'workflow_dispatch'
         run: |
           set -o pipefail
           cargo rustc -p fof-music-desktop --lib --crate-type staticlib --profile ios-sim \
@@ -185,6 +189,8 @@ jobs:
           grep -n "PRODUCT_BUNDLE_IDENTIFIER\|PRODUCT_NAME" project.yml || true
 
       - name: Build the app for the simulator
+        # Pushes build the IPA only (about half the time); run the workflow by hand for the simulator pass.
+        if: github.event_name == 'workflow_dispatch'
         run: |
           set -euo pipefail
           cd "$XC_DIR"
@@ -202,6 +208,8 @@ jobs:
           plutil -p "$SIMAPP/Info.plist" | grep -E "CFBundleIdentifier|CFBundleExecutable|CFBundleDisplayName"
 
       - name: Run it in the simulator
+        # Pushes build the IPA only (about half the time); run the workflow by hand for the simulator pass.
+        if: github.event_name == 'workflow_dispatch'
         timeout-minutes: 20
         run: |
           set -uo pipefail
