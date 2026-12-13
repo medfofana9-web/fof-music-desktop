@@ -48,6 +48,7 @@
 		auth,
 		clearSearches,
 		forgetSearch,
+		isLiked,
 		noteSearch,
 		openAddToPlaylist,
 		personal,
@@ -75,6 +76,8 @@
 	let searching = $state(false);
 	let error = $state<string | null>(null);
 	let cat = $state<Cat>(lastCat);
+	// "Liked only" (Dec 13 2026): narrows the song results to what is already in Liked Music.
+	let likedOnly = $state(false);
 
 	// The query of the most recent runSearch call, so an older in-flight one can't clobber it.
 	let latest = '';
@@ -392,6 +395,7 @@
 {#snippet rows(list: SongItem[], sel: TrackSelection)}
 	<TrackSelectionBar selection={sel} />
 	{#each list as song, i (JSON.stringify([song.video_id, i]))}
+		{#if !likedOnly || isLiked(song)}
 		<TrackRow
 			{song}
 			selection={sel}
@@ -401,9 +405,13 @@
 			onplay={() => playSong(song)}
 			onAdd={() => openAddToPlaylist(song)}
 		/>
+		{/if}
 	{:else}
 		<p class="text-sm text-muted-foreground">{t('common.nothing_found')}</p>
 	{/each}
+	{#if likedOnly && list.length && !list.some(isLiked)}
+		<p class="px-2 py-3 text-sm text-muted-foreground">None of these songs are in your Liked Music yet.</p>
+	{/if}
 {/snippet}
 
 {#snippet cover(params: string)}
@@ -511,6 +519,7 @@
 					{/each}
 				</div>
 				{#if cat === 'songs'}
+					<button class={chipClass(likedOnly)} aria-pressed={likedOnly} onclick={() => (likedOnly = !likedOnly)}>Liked only</button>
 					<TrackSelectButton {selection} />
 				{:else if cat === 'videos'}
 					<TrackSelectButton selection={videoSelection} />
