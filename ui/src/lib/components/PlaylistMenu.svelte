@@ -19,8 +19,11 @@
 		DashboardSquare02Icon,
 		PlayListAddIcon,
 		Share08Icon,
-		UserBlock01Icon
+		UserBlock01Icon,
+		Download04Icon
 	} from '@hugeicons/core-free-icons';
+	import { platform } from '$lib/platform.svelte';
+	import { collectionOf, downloadList } from '$lib/fof/ytOffline.svelte';
 	import * as api from '$lib/api';
 	import type { BrowseItem } from '$lib/api';
 	import { addItemToPlaylist, enqueueItem, playItem } from '$lib/browse';
@@ -83,6 +86,19 @@
 	// An artist isn't a track list — there's nothing unambiguous to queue. Songs, albums and
 	// playlists (local ones included) all are.
 	const canQueue = $derived(item.kind === 'song' || item.kind === 'album' || item.kind === 'playlist');
+
+	// iPhone only: keep this playlist or album downloaded (fof/ytOffline.svelte.ts). The tracks are
+	// read first, so the menu closes and a toast says it started.
+	const canDownload = $derived(
+		platform.isPhone && onYouTube && (item.kind === 'album' || item.kind === 'playlist') && !collectionOf(item.id)
+	);
+	function download(e: MouseEvent) {
+		e.stopPropagation();
+		menuOpen = false;
+		downloadList({ id: item.id, kind: item.kind as 'album' | 'playlist', title: item.title, subtitle: item.subtitle, thumbnail: item.thumbnail })
+			.then(() => toast.success('Downloading “' + item.title + '”.'))
+			.catch(() => toast.error('Couldn’t read the songs. Check your connection.'));
+	}
 
 	// The tracks have to be fetched before anything can be queued, so the menu stays open and the
 	// row shows it's working. Guards a second click from queueing the album twice.
@@ -241,6 +257,14 @@
 					<HugeiconsIcon icon={ShuffleIcon} class="h-4 w-4" />
 				</button>
 			</div>
+		{/if}
+		{#if canDownload}
+			<button
+				class="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/10"
+				onclick={download}
+			>
+				<HugeiconsIcon icon={Download04Icon} class="h-4 w-4" /> Download
+			</button>
 		{/if}
 		{#if showPin}
 			<button

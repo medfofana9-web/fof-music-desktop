@@ -90,8 +90,22 @@ exists for the life of the process, so two tracks can never play at once.
 ## Provider notes
 
 YouTube Music streaming uses the same unofficial InnerTube clients as the Mac app. It is not an official
-integration and can break when Google changes its clients. Streaming tracks are never downloaded for offline
-use. Offline downloads apply to FOF personal cloud songs and files imported from the Files app.
+integration and can break when Google changes its clients.
+
+## Offline
+
+- FOF personal cloud songs and files imported from the Files app: `fof_offline.rs`, as before.
+- YouTube Music ("Keep library downloaded", the rules of LiMusic for Android's `LibraryDownloader`):
+  `src-tauri/src/yt_offline.rs` (files, index, queue) and `ui/src/lib/fof/ytOffline.svelte.ts` (library
+  pass, hooks). Files are `<app data>/Offline/yt/<videoId>.m4a` + `.jpg`, written via `.part` and only
+  renamed into place once every byte arrived and the head sniffs as audio; `index.json` beside them holds
+  metadata, collections (Liked songs `LM`, playlists by bare id, albums by their `OLAK…` playlist id),
+  the queue and the settings. Streams come from the orchestrator (MP4/AAC on iOS, no itag 139) and are
+  fetched as 2 MiB bounded `Range` chunks (googlevideo throttles open-ended reads), two songs at a time,
+  3 tries per chunk, then backoff 30 s → 30 min, five attempts before a song shows as failed. A `.part`
+  resumes only when the new stream has the same itag and length. Wi-Fi only (default) holds every YouTube
+  download until Wi-Fi; a storage cap stops new ones. `AppState::resolve` plays a kept file before any
+  network, so these songs play in airplane mode. The Mac never calls these commands.
 
 ## Build
 

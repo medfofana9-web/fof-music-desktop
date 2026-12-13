@@ -148,6 +148,31 @@ const OFFLINE = {
 };
 OFFLINE.bytes = OFFLINE.items.filter((i) => !i.legacy).reduce((a, i) => a + i.bytes, 0);
 OFFLINE.legacyBytes = OFFLINE.items.filter((i) => i.legacy).reduce((a, i) => a + i.bytes, 0);
+// "Keep library downloaded" (yt_offline.rs): most of the library on the phone, a few failures, an
+// album still coming down.
+const YT = (() => {
+	const tracks = songs.slice(0, 1040).map((s, i) => ({
+		videoId: s.video_id, title: s.title, artists: s.artists, album: s.album ?? '', duration: s.duration ?? '', thumbnail: s.thumbnail ?? '',
+		status: i < 1009 ? 'done' : i < 1012 ? 'failed' : 'queued', bytes: i < 1009 ? 3.6e6 + ((i * 7919) % 2.4e6) : 0, art: '',
+		error: i >= 1009 && i < 1012 ? 'Not available to download' : '', manual: false
+	}));
+	return {
+		prefs: { keepLibrary: true, wifiOnly: true, capBytes: 0 },
+		tracks,
+		collections: [
+			{ id: 'LM', kind: 'liked', title: 'Liked songs', subtitle: '', thumbnail: '', auto: true, done: 894, total: 895, failed: 1 },
+			{ id: 'PLmock0', kind: 'playlist', title: PLAYLISTS[0]?.[0] ?? 'Late Night Drive', subtitle: '', thumbnail: cover(91), auto: true, done: 120, total: 120, failed: 0 },
+			{ id: 'OLAKmock1', kind: 'album', title: ALBUMS[0][0], subtitle: ARTISTS[0], thumbnail: covers[0], auto: true, done: 9, total: 12, failed: 0 },
+			{ id: 'PLmock2', kind: 'playlist', title: 'Sunday Morning', subtitle: '', thumbnail: cover(77), auto: false, done: 48, total: 48, failed: 0 },
+			{ id: 'OLAKmock3', kind: 'album', title: ALBUMS[1][0], subtitle: ARTISTS[1], thumbnail: covers[1], auto: true, done: 14, total: 14, failed: 0 },
+			{ id: 'PLmock4', kind: 'playlist', title: 'Gym', subtitle: '', thumbnail: cover(55), auto: true, done: 2, total: 37, failed: 2 }
+		],
+		bytes: tracks.reduce((a, t) => a + t.bytes, 0),
+		active: [songs[1012].video_id, songs[1013].video_id],
+		waiting: ''
+	};
+})();
+
 const NIGHTS = [0, 1, 2].map((d) => {
 	const start = new Date();
 	start.setDate(start.getDate() - d - 1);
@@ -183,6 +208,11 @@ export async function mockInvoke(cmd: string, args: Record<string, Any>): Promis
 		}
 		case 'fof_offline_list':
 			return OFFLINE;
+		case 'yt_offline_state':
+			return YT;
+		case 'yt_offline_set_prefs':
+			Object.assign(YT.prefs, args.prefs);
+			return YT.prefs;
 		case 'fof_sleep_nights':
 			return NIGHTS;
 		case 'fof_fetch_feed':
