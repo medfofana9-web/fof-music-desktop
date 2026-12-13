@@ -1501,6 +1501,20 @@ impl AppState {
                 ResolveError::LocalMissing(path.to_owned())
             });
         }
+        // A YouTube song kept on this device ("Keep library downloaded", yt_offline.rs) plays from
+        // its file before any network: airplane mode, a dead connection, an expired URL. The file
+        // only exists once it was fully received and sniffed as audio. Never on the Mac, which has
+        // no such folder.
+        if let Some(path) = crate::yt_offline::local_copy(video_id) {
+            if let Ok(data) = crate::local::playback_data(video_id, &path.to_string_lossy()) {
+                return Ok(PlaybackData {
+                    is_video: Some(false),
+                    is_episode: Some(false),
+                    stream_client: "yt-offline".into(),
+                    ..data
+                });
+            }
+        }
         // Callers asking for the same id at once take turns, and every turn after the first finds
         // the first one's URL in the cache just below instead of asking YouTube again.
         let turn = resolve_turn(&self.resolving, video_id);

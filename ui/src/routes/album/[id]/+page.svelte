@@ -33,6 +33,7 @@
     import ShuffleMenu from "$lib/components/ShuffleMenu.svelte";
     import ExplicitIcon from "$lib/components/ExplicitIcon.svelte";
     import * as api from "$lib/api";
+    import DownloadListButton from "$lib/components/phone/DownloadListButton.svelte";
     import type { AlbumPage, BrowseItem } from "$lib/api";
     import {
         addPick,
@@ -341,6 +342,9 @@
                 </div>
             {/if}
 
+            {#if platform.isPhone && !isLocal}
+                <div class="relative order-last -mt-2"><DownloadListButton caption {id} kind="album" title={album.title ?? ''} /></div>
+            {/if}
             <!-- Controls -->
             <div class="relative flex items-center gap-3 {platform.isPhone ? 'phone-actions' : ''}">
                 <button
@@ -385,6 +389,9 @@
                         />
                         {inLibrary ? t("library.in_library") : t("library.save_to_library")}
                     </button>
+                {/if}
+                {#if platform.isPhone && !isLocal && album.items.length}
+                    <DownloadListButton {id} kind="album" title={album.title ?? ''} subtitle={album.artist ?? ''} thumbnail={album.thumbnail ?? ''} />
                 {/if}
                 {#if !platform.isPhone}<TrackSelectButton
                     {selection}

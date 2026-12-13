@@ -234,11 +234,12 @@
 		// recitation on into the next surah, and keep downloads going (src/lib/fof/). The Mac
 		// opens these features in the web app's window, as before.
 		if (platform.isPhone)
-			void Promise.all([import('$lib/fof/spoken.svelte'), import('$lib/fof/quran-state.svelte'), import('$lib/fof/offline.svelte')]).then(
-				([s, q, o]) => {
+			void Promise.all([import('$lib/fof/spoken.svelte'), import('$lib/fof/quran-state.svelte'), import('$lib/fof/offline.svelte'), import('$lib/fof/ytOffline.svelte')]).then(
+				([s, q, o, y]) => {
 					s.startTracker();
 					q.startQuranFollow();
 					o.startOffline();
+					y.startYtOffline();
 				}
 			);
 		checkForUpdatesQuiet();

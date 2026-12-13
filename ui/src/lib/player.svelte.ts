@@ -1362,6 +1362,7 @@ export async function setRating(song: SongItem, next: Rating): Promise<void> {
 	}
 	// Keep the index in step: it outlives this override on a reload, and the crawl that would
 	// otherwise correct it runs at most every six hours.
+	if (next === 'like') api.libraryHooks.added?.(api.LIKED_MUSIC_ID, song);
 	if (next === 'like') noteSavedIn(api.LIKED_MUSIC_ID, [song.video_id]);
 	else noteUnsavedFrom(api.LIKED_MUSIC_ID, song.video_id);
 	// Library ▸ Songs *is* the liked-videos browse, and its tab paints from the cache without
@@ -1795,7 +1796,10 @@ async function addToOne(
 		for (const song of songs) {
 			if (epoch !== auth.epoch) break;
 			try {
-				if (await api.addToPlaylist(target.id, song.video_id, allowDuplicates)) added.push(song);
+				if (await api.addToPlaylist(target.id, song.video_id, allowDuplicates)) {
+					added.push(song);
+					api.libraryHooks.added?.(target.id, song);
+				}
 				confirmed.push(song);
 			} catch (e) {
 				refused = e === api.PLAYLIST_NOT_EDITABLE;

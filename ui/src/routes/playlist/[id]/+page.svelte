@@ -50,6 +50,7 @@
 	import ShuffleMenu from '$lib/components/ShuffleMenu.svelte';
 	import * as api from '$lib/api';
 	import { ON_REPEAT_ID } from '$lib/api';
+	import DownloadListButton from '$lib/components/phone/DownloadListButton.svelte';
 	import type { BrowseItem, PlaylistPage, SongItem } from '$lib/api';
 	import { dragScroll, PLAYLIST_ROW_MIME } from '$lib/dnd';
 	import { canDropAt, reorder, successorId } from '$lib/reorder';
@@ -1367,6 +1368,9 @@
 							>
 								<HugeiconsIcon icon={MoreVerticalIcon} class="h-5 w-5" />
 							</Button>
+							{#if platform.isPhone && !isOnRepeat && !api.isLocalId(id) && pl.items.length}
+								<DownloadListButton {id} kind="playlist" title={pl.title ?? ''} subtitle={pl.subtitle ?? ''} thumbnail={pl.thumbnail ?? ''} />
+							{/if}
 							{#if !platform.isPhone}
 							<TrackSelectButton
 								{selection}
@@ -1377,6 +1381,9 @@
 						<!-- Pushed to the far end of the header, away from the play controls. At the narrowest window a
 						     long sort label (another language, "Newest first") would clip it, so the row wraps and
 						     this keeps to the right on its own line. -->
+						{#if platform.isPhone && !isOnRepeat && !api.isLocalId(id)}
+							<div class="w-full"><DownloadListButton caption {id} kind="playlist" title={pl.title ?? ''} /></div>
+						{/if}
 						<div class="ml-auto flex items-center">
 							<Button
 								variant="ghost"

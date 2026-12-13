@@ -78,6 +78,21 @@ pub async fn fof_notify_clear(prefix: String) -> Result<(), String> {
     }
 }
 
+
+/// The network right now, for Rust callers (the YouTube download queue): 1 Wi-Fi, 2 cellular,
+/// 3 none, 0 unknown. Blocking: NWPathMonitor's first answer can take a moment. Off the phone
+/// there is no monitor, and 0 is returned.
+pub(crate) fn network_kind_code() -> i32 {
+    #[cfg(target_os = "ios")]
+    {
+        unsafe { ios::fof_network_kind() }
+    }
+    #[cfg(not(target_os = "ios"))]
+    {
+        0
+    }
+}
+
 #[tauri::command]
 pub async fn fof_network_kind() -> Result<String, String> {
     #[cfg(target_os = "ios")]
