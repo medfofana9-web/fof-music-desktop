@@ -55,12 +55,14 @@ private func applyChromeSoon(_ triesLeft: Int) {
 //
 // iOS can end a WKWebView's web content process (memory pressure, a long stay in the background).
 // The audio keeps playing (it is native), but the page goes black and nothing reloads it. Each time
-// the app comes forward, and every 4 s while it is in front, ask the page for a heartbeat; no answer
+// the app comes forward, and every 2.5 s while it is in front, ask the page for a heartbeat; no answer
 // (or the content-process-terminated error) reloads it. The page rebuilds its state from Rust.
 
 private var checking = false
 private var lastReload = Date.distantPast
 private var misses = 0
+private var readyAt = Date.distantFuture   // set in fof_app_ready; no verdicts while the first load paints
+private var comingBack = false             // the first look after returning from the background
 
 private func pageAlive(_ web: WKWebView, _ done: @escaping (_ alive: Bool, _ killed: Bool) -> Void) {
     var answered = false
@@ -69,14 +71,17 @@ private func pageAlive(_ web: WKWebView, _ done: @escaping (_ alive: Bool, _ kil
     web.evaluateJavaScript("document.querySelector('[data-phone-shell]') ? 1 : 0") { result, error in
         answered = true
         if let e = error as? WKError, e.code == .webContentProcessTerminated { done(false, true); return }
-        if error != nil { done(true, false); return } // a script error is not a dead page
+        // Our one-liner cannot throw, so any other error means the page is not there to answer.
+        if let e = error as? WKError, e.code == .javaScriptExceptionOccurred { done(true, false); return }
+        if error != nil { done(false, true); return }
         done((result as? Int ?? 0) == 1, false)
     }
     DispatchQueue.main.asyncAfter(deadline: .now() + 4) { if !answered { done(false, false) } }
 }
 
 private func checkPages() {
-    guard !checking, UIApplication.shared.applicationState == .active else { return }
+    guard !checking, UIApplication.shared.applicationState == .active,
+          Date().timeIntervalSince(readyAt) > 10 else { return }
     checking = true
     var all: [WKWebView] = []
     for scene in UIApplication.shared.connectedScenes {
@@ -91,8 +96,12 @@ private func checkPages() {
         checking = false
         // A busy page can miss one heartbeat; two in a row is a dead page. A terminated web process
         // is dead at once: reload now instead of leaving the screen black for another round.
-        misses = alive ? 0 : misses + (killed ? 2 : 1)
-        if misses >= 2 && Date().timeIntervalSince(lastReload) > 8 {
+        // Coming back from the background to an empty page is the black screen itself (iOS ended the
+        // page while the music played on): no second look, reload now.
+        let back = comingBack
+        comingBack = false
+        misses = alive ? 0 : misses + (killed || back ? 2 : 1)
+        if misses >= 2 && Date().timeIntervalSince(lastReload) > 10 {
             misses = 0
             lastReload = Date()
             NSLog("[FofChrome] page did not answer, reloading")
@@ -107,12 +116,14 @@ public func fof_app_ready() {
     DispatchQueue.main.async {
         _ = FofAudio.instance // audio session and lock screen commands ready before the first song
         applyChromeSoon(20)
+        readyAt = Date()
         NotificationCenter.default.addObserver(
             forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main
         ) { _ in
             _ = applyChrome()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { checkPages() }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2.3) { checkPages() } // the second look
+            comingBack = true
+            checkPages()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { checkPages() } // the second look
         }
         // Give the first load time to paint, then keep an eye on it while the app is in front.
         DispatchQueue.main.asyncAfter(deadline: .now() + 12) {
