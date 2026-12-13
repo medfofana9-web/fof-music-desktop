@@ -22,6 +22,11 @@ private func webViews(in view: UIView) -> [WKWebView] {
 
 private func applyChrome() -> Bool {
     var touched = false
+    // Dec 13 2026 (the black screen): only the app's own page may be made full screen. The hidden
+    // helper pages (the 1x1 cipher page, built the first time a YouTube song plays) used to be
+    // stretched to fill the window too, every time the app came back to the foreground; with their
+    // dark background they covered the whole app while the music kept playing underneath.
+    let main = mainPage()
     for scene in UIApplication.shared.connectedScenes {
         guard let ws = scene as? UIWindowScene else { continue }
         for window in ws.windows {
@@ -29,6 +34,16 @@ private func applyChrome() -> Bool {
             window.backgroundColor = ink
             window.rootViewController?.view.backgroundColor = ink
             for web in webViews(in: window) {
+                if let main, web !== main {
+                    // A helper page (the sign-in page keeps the size it was opened with). If the hidden
+                    // cipher page was already stretched, put it back to a dot so it can't cover the app.
+                    if web.url?.scheme == "limusicharness", web.bounds.width > 1 || web.bounds.height > 1 {
+                        web.autoresizingMask = []
+                        web.frame = CGRect(x: 0, y: 0, width: 1, height: 1)
+                    }
+                    continue
+                }
+                if main == nil, isHelperPage(web) { continue }
                 web.isOpaque = false
                 web.backgroundColor = ink
                 web.scrollView.backgroundColor = ink
@@ -43,6 +58,12 @@ private func applyChrome() -> Bool {
         }
     }
     return touched
+}
+
+// The app's page lives at tauri://localhost; helper pages (cipher harness, sign-in) do not.
+private func isHelperPage(_ web: WKWebView) -> Bool {
+    guard let url = web.url else { return false } // not loaded yet: the app's page at startup
+    return !(url.scheme == "tauri" && url.host == "localhost")
 }
 
 private func applyChromeSoon(_ triesLeft: Int) {
