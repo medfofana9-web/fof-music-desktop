@@ -2006,6 +2006,8 @@ fn spawn_event_pump(
                     state.on_position(p).await;
                 }
                 PlayerEvent::Duration(d) => {
+                    #[cfg(target_os = "ios")]
+                    let d = state.trusted_duration(d).await;
                     if !state.showing_remote() {
                         let _ = app.emit("duration", serde_json::json!({ "duration": d }));
                     }

@@ -4493,7 +4493,18 @@ impl AppState {
     }
 
     /// Latest mpv-reported track duration (secs), feeding the history-ping threshold + OS scrubber.
+    /// On iPhone, AVPlayer can time an HE-AAC stream at twice its real length. When the queue row
+    /// states its own length and the player's is off by more than a third, the row wins, so the
+    /// scrubber, time left and lock screen agree with the song.
+    #[cfg(target_os = "ios")]
+    pub async fn trusted_duration(&self, secs: f64) -> f64 {
+        let row = self.current_item().await.map(|i| row_secs(&i)).unwrap_or(0.0);
+        sane_duration(secs, row)
+    }
+
     pub async fn on_duration(&self, secs: f64) {
+        #[cfg(target_os = "ios")]
+        let secs = self.trusted_duration(secs).await;
         if secs.is_finite() && secs > 0.0 {
             self.queue.lock().await.duration = secs;
             let speed = self.player.speed();
@@ -7229,6 +7240,23 @@ pub(crate) fn parse_duration_ms(s: Option<&str>) -> i64 {
         _ => 0,
     };
     secs * 1000
+}
+
+/// The player's length unless the row's own length says it is plainly wrong (see `trusted_duration`).
+#[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+fn sane_duration(player: f64, row: f64) -> f64 {
+    if row > 1.0 && player.is_finite() && player > 0.0 && ((player - row).abs() / row) > 0.34 {
+        row
+    } else {
+        player
+    }
+}
+
+#[test]
+fn sane_duration_prefers_the_row_when_the_player_doubles() {
+    assert_eq!(sane_duration(728.0, 364.0), 364.0);
+    assert_eq!(sane_duration(365.2, 364.0), 365.2);
+    assert_eq!(sane_duration(200.0, 0.0), 200.0);
 }
 
 /// A queue row's own length in seconds (0 when it states none).
