@@ -37,7 +37,7 @@ jobs:
     # acquired by Runner of type hosted"). A repository variable FOF_IOS_RUNNER=macos-15 moves it
     # back; every step works on either architecture (the simulator slice follows the runner's).
     runs-on: ${{ vars.FOF_IOS_RUNNER || 'macos-15-intel' }}
-    timeout-minutes: 150
+    timeout-minutes: 330
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
