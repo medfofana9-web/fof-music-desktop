@@ -24,6 +24,7 @@
 		ComputerPhoneSyncIcon,
 		Search01Icon,
 		ArrowRight01Icon,
+		ArrowLeft01Icon,
 		Download04Icon,
 		Upload04Icon
 	} from '@hugeicons/core-free-icons';
@@ -73,9 +74,11 @@
 	import { listDrafts } from '$lib/lyricsedit';
 	import EnhancedLyricsSettings from '$lib/components/EnhancedLyricsSettings.svelte';
 	import LanguagePicker from '$lib/components/LanguagePicker.svelte';
+	import PhoneEqualizer from '$lib/components/phone/PhoneEqualizer.svelte';
+	import { platform } from '$lib/platform.svelte';
 
 	type TabId = SettingsTab;
-	const TABS = $derived<{ id: TabId; label: string; hint: string; icon: typeof Settings02Icon }[]>([
+	const ALL_TABS = $derived<{ id: TabId; label: string; hint: string; icon: typeof Settings02Icon }[]>([
 		{ id: 'general', label: t('settings.tabs.general'), hint: t('settings.tabs.general_hint'), icon: Settings02Icon },
 		{ id: 'themes', label: t('settings.tabs.themes'), hint: t('settings.tabs.themes_hint'), icon: PaintBoardIcon },
 		{ id: 'playback', label: t('settings.tabs.playback'), hint: t('settings.tabs.playback_hint'), icon: PlayCircleIcon },
@@ -90,6 +93,10 @@
 		{ id: 'data', label: t('settings.tabs.data'), hint: t('settings.tabs.data_hint'), icon: Database02Icon },
 		{ id: 'about', label: t('settings.tabs.about'), hint: t('settings.tabs.about_hint'), icon: InformationCircleIcon }
 	]);
+	// The iPhone has no global hotkeys or Discord presence, and lyric contributions stay a Mac job.
+	const PHONE_HIDDEN: string[] = ['hotkeys', 'discord', 'contributing'];
+	const TABS = $derived(ALL_TABS.filter((tb) => !platform.isPhone || !PHONE_HIDDEN.includes(tb.id)));
+
 
 	// Shared shapes for the settings rows. Kept as strings so the markup below stays readable and
 	// every group looks identical without a wrapper component per row.
@@ -99,6 +106,11 @@
 	const CARD = 'divide-y divide-border/60 overflow-hidden rounded-xl border bg-card';
 
 	let tab = $state<TabId>('general');
+	// iPhone: settings is a grouped list that pushes into one section at a time, and back.
+	let phoneOpen = $state(false);
+	$effect(() => {
+		if (!ui.settingsOpen) phoneOpen = false;
+	});
 	const currentTab = $derived(TABS.find((tb) => tb.id === tab) ?? TABS[0]);
 	const shortcutsHint = $derived(t('settings.general.shortcuts_hint').split('{key}'));
 	const currentLocaleLabel = $derived(
@@ -843,14 +855,20 @@
 				query = '';
 			}
 		}}
+		data-phone-full={platform.isPhone ? '' : undefined}
 		class="gap-0 overflow-hidden p-0 {tab === 'discord' || tab === 'scrobbling' || tab === 'themes' ? 'sm:max-w-5xl' : tab === 'hotkeys' ? 'sm:max-w-4xl' : 'sm:max-w-3xl'}"
 	>
 		<Dialog.Description class="sr-only">{t('settings.title')}</Dialog.Description>
 
-		<div class="flex min-w-0 h-[min(38rem,80vh)]">
+		<div class="flex min-w-0 {platform.isPhone ? 'phone-settings h-full flex-col' : 'h-[min(38rem,80vh)]'}">
 			<!-- Tab rail -->
-			<nav data-settings-nav class="flex w-52 shrink-0 flex-col border-r bg-muted/40 p-3">
-				<Dialog.Title class="px-3 pt-1 pb-4 font-heading text-base font-semibold">
+			<nav
+				data-settings-nav
+				class="flex shrink-0 flex-col {platform.isPhone
+					? `w-full overflow-y-auto px-4 pt-[calc(var(--safe-top)+12px)] pb-[calc(var(--safe-bottom)+16px)] ${phoneOpen ? 'hidden' : query ? 'pb-0' : 'min-h-0 flex-1'}`
+					: 'w-52 border-r bg-muted/40 p-3'}"
+			>
+				<Dialog.Title class="font-heading font-semibold {platform.isPhone ? 'px-1 pt-2 pb-4 text-[32px] font-bold' : 'px-3 pt-1 pb-4 text-base'}">
 					{t('settings.title')}
 				</Dialog.Title>
 				<div class="relative mb-2.5">
@@ -873,13 +891,14 @@
 						</span>
 					{/if}
 				</div>
-				<div class="flex flex-col gap-0.5">
+				<div data-settings-tabs class="flex flex-col gap-0.5 {platform.isPhone && query ? 'hidden' : ''}">
 					{#each TABS as tb (tb.id)}
 						{@const active = !searching && tab === tb.id}
 						<button
 							onclick={() => {
 								tab = tb.id;
 								query = '';
+								if (platform.isPhone) phoneOpen = true;
 							}}
 							aria-current={active}
 							class="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors {active
@@ -906,12 +925,25 @@
 
 			<!-- Content pane. min-w-0: a flex child's min-width is auto, so without it one wide row
 			     (a long font name, a long path) widens the pane and pushes every tab off the modal. -->
-			<div bind:this={pane} class="flex min-w-0 flex-1 flex-col">
+			<div
+				bind:this={pane}
+				class="flex min-w-0 flex-1 flex-col {platform.isPhone && !phoneOpen && !query ? 'hidden' : ''}"
+			>
 				<!-- h-14 also keeps the dialog's close button clear of the first row. -->
 				<header
 					data-settings-header
-					class="flex h-14 shrink-0 flex-col justify-center border-b px-6 pr-14"
+					class="flex h-14 shrink-0 flex-col justify-center border-b px-6 pr-14 {platform.isPhone ? 'relative box-content pt-[var(--safe-top)] pl-14 text-center' : ''}"
 				>
+					{#if platform.isPhone}
+						<button
+							type="button"
+							class="absolute bottom-1.5 left-1 flex size-11 items-center justify-center rounded-full text-primary active:bg-primary/10"
+							aria-label={t('common.back')}
+							onclick={() => ((phoneOpen = false), (query = ''))}
+						>
+							<HugeiconsIcon icon={ArrowLeft01Icon} size={26} strokeWidth={2.2} />
+						</button>
+					{/if}
 					<h2 class="text-sm font-semibold">{searching ? t('common.search') : currentTab.label}</h2>
 					<p class="truncate text-xs text-muted-foreground">
 						{searching ? t('settings.search.hint') : currentTab.hint}
@@ -1066,6 +1098,12 @@
 							</div>
 						</section>
 					{:else if tab === 'playback'}
+						{#if platform.isPhone}
+							<section class={GROUP}>
+								<h3 class={LABEL}>Equalizer</h3>
+								<div data-settings-card class={CARD}><PhoneEqualizer /></div>
+							</section>
+						{/if}
 						<section class={GROUP}>
 							<h3 class={LABEL}>{t('settings.sections.audio')}</h3>
 							<div data-settings-card class={CARD}>

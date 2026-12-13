@@ -1,5 +1,6 @@
 //! Limusic Tauri app. Wires transport + player + db + orchestrator behind the command boundary.
 
+#[cfg_attr(target_os = "ios", path = "ios/appicon.rs")]
 mod appicon;
 mod audioproxy;
 mod auto_backup;
@@ -13,6 +14,10 @@ mod devicelink;
 mod diagnostics;
 mod discord;
 mod fof;
+mod fof_native;
+mod fof_offline;
+mod yt_offline;
+#[cfg_attr(target_os = "ios", path = "ios/hotkeys.rs")]
 mod hotkeys;
 mod http;
 mod import;
@@ -31,13 +36,16 @@ mod listentogether;
 mod local;
 mod lyrics;
 mod matugen;
+#[cfg_attr(target_os = "ios", path = "ios/media.rs")]
 mod media;
+#[cfg_attr(target_os = "ios", path = "ios/mini.rs")]
 mod mini;
 #[cfg(target_os = "linux")]
 mod nativevideo;
 #[cfg(windows)]
 #[path = "nativevideo_windows.rs"]
 mod nativevideo;
+#[cfg_attr(target_os = "ios", path = "ios/notify.rs")]
 mod notify;
 mod orchestrator;
 mod potoken;
@@ -49,12 +57,33 @@ mod state;
 mod stats;
 #[cfg(target_os = "windows")]
 mod taskbar;
+#[cfg_attr(target_os = "ios", path = "ios/tray.rs")]
 mod tray;
 mod videoproxy;
 mod watchtime;
 mod webhealth;
 mod webview;
+#[cfg_attr(target_os = "ios", path = "ios/windowtitle.rs")]
 mod windowtitle;
+
+// iPhone (docs/IOS.md). The audio backend is the `player-ios` crate under the `player` name, the
+// desktop-only plugins are no-op modules under their crates' names, and the few desktop-only window
+// calls come from a trait. None of this exists in a desktop build.
+#[cfg(target_os = "ios")]
+extern crate player_ios as player;
+#[cfg(target_os = "ios")]
+#[path = "ios/plugins.rs"]
+mod ios_plugins;
+#[cfg(target_os = "ios")]
+use ios_plugins::{
+    tauri_plugin_autostart, tauri_plugin_global_shortcut, tauri_plugin_single_instance,
+    tauri_plugin_window_state,
+};
+#[cfg(target_os = "ios")]
+#[path = "ios/window_ext.rs"]
+mod ios_window_ext;
+#[cfg(target_os = "ios")]
+use ios_window_ext::MobileWindowExt as _;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -499,7 +528,6 @@ fn keep_on_screen(w: &tauri::WebviewWindow) {
     }
 }
 
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
 /// Logs to stdout **and** to `<app data>/fof-music.log`, truncated each launch (the previous run is
 /// kept as `fof-music.log.1`).
 ///
@@ -797,6 +825,7 @@ fn autostart_entry_lost(name: &str) -> bool {
 /// Tauri entry point. Applies the platform boot fixes (open-fd limit, NVIDIA/WebKit env), restores
 /// the persisted session, wires every command and plugin, and runs the event loop. context/01
 /// §startup.
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let _ = STARTED.set(std::time::Instant::now());
     // Must happen before any webview exists: the limit is inherited by the web processes WebKit
@@ -1068,6 +1097,8 @@ pub fn run() {
             let data_dir = app.path().app_data_dir().unwrap_or_else(|_| std::env::temp_dir());
             std::fs::create_dir_all(&data_dir).ok();
             init_logging(&data_dir);
+            fof_offline::init(app.handle());
+            yt_offline::init(app.handle());
             // Last.fm's API key and secret, read once here: the environment, then
             // `<config dir>/lastfm.keys`, then whatever this build baked in. A distro package
             // cannot ship a secret, so the same binary has to find one on the machine (see
@@ -1811,6 +1842,26 @@ pub fn run() {
             commands::check_beta_update,
             fof::open_fof_library,
             fof::fof_session,
+            fof_offline::fof_offline_list,
+            fof_offline::fof_offline_download,
+            fof_offline::fof_offline_remove,
+            fof_offline::fof_import_files,
+            fof_offline::fof_sleep_nights,
+            fof_offline::fof_fetch_feed,
+            yt_offline::yt_offline_state,
+            yt_offline::yt_offline_download,
+            yt_offline::yt_offline_keep,
+            yt_offline::yt_offline_added,
+            yt_offline::yt_offline_drop,
+            yt_offline::yt_offline_prune,
+            yt_offline::yt_offline_remove,
+            yt_offline::yt_offline_retry,
+            yt_offline::yt_offline_set_prefs,
+            fof_native::fof_notify_schedule,
+            fof_native::fof_notify_clear,
+            fof_native::fof_network_kind,
+            fof_native::fof_eq_get,
+            fof_native::fof_eq_set,
             commands::open_external,
             commands::quit_app,
             commands::diagnostics,
@@ -1968,6 +2019,8 @@ fn spawn_event_pump(
                     state.on_position(p).await;
                 }
                 PlayerEvent::Duration(d) => {
+                    #[cfg(target_os = "ios")]
+                    let d = state.trusted_duration(d).await;
                     if !state.showing_remote() {
                         let _ = app.emit("duration", serde_json::json!({ "duration": d }));
                     }

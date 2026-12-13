@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { platform } from '$lib/platform.svelte';
+	import PhonePersonal from '$lib/components/phone/PhonePersonal.svelte';
 	import { library as lib, data, login,logout,refresh,pairPhone,disconnect,extras,phone,syncPhone,stopPhone } from '$lib/fof.svelte';
 	import { choose } from '$lib/fof-library';
 	import { playPlaylist,playNext,addToQueue } from '$lib/api';
@@ -16,11 +18,21 @@
 		if(matches.length)void playPlaylist(matches,i,undefined,'Personal library',shuffle).catch(()=>toast.error('Playback could not start.'));
 	}
 </script>
+{#if platform.isPhone}
+<!-- iPhone: the same library in the main app's design (PhonePersonal). -->
+<PhonePersonal />
+{:else}
 <div class="mx-auto max-w-6xl space-y-5 p-6 lg:p-9">
 	<div class="flex flex-wrap items-center justify-between gap-3">
 		<div><p class="text-xs font-bold tracking-widest text-primary">FOF MUSIC</p><h1 class="font-heading text-3xl font-bold">Personal library</h1></div>
-		<button class="pill" onclick={extras}>Quran · Hadith · Prayer · Sleep ↗</button>
 	</div>
+	<!-- FOF's own sections, in the app (they used to open the old web app in a separate window). -->
+	<div class="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+		{#each [['Quran','/fof/quran','150 35% 30%'],['Hadith','/fof/hadith','185 40% 30%'],['Lectures','/fof/lectures','35 50% 30%'],['Prayer times','/fof/prayers','45 55% 32%'],['Podcasts','/fof/podcasts','300 35% 32%'],['Audiobooks','/fof/books','10 45% 32%'],['Sleep','/fof/sleep','225 40% 30%']] as [label, href, hue] (href)}
+			<a {href} class="flex h-20 items-end rounded-xl p-3 text-sm font-semibold transition-transform hover:scale-[1.02]" style="background:linear-gradient(150deg,hsl({hue} / .55),hsl({hue} / .2))">{label}</a>
+		{/each}
+	</div>
+	<button class="text-xs text-muted-foreground underline-offset-2 hover:underline" onclick={extras}>Open the classic FOF window ↗</button>
 	{#if lib.error}<p role="alert" class="text-sm text-primary">{lib.error}</p>{/if}
 	{#if !lib.owner}
 		<form class="mx-auto mt-12 max-w-sm space-y-4 rounded-2xl border bg-card p-6" onsubmit={async e=>{e.preventDefault();await login(email,password);password='';}}>
@@ -78,6 +90,7 @@
 		{#if matches.length>limit}<button class="pill" onclick={()=>limit+=80}>Show more</button>{/if}
 	{/if}
 </div>
+{/if}
 <style>
 	.pill{border:1px solid var(--border);border-radius:999px;padding:7px 13px;font-size:13px;white-space:nowrap;cursor:pointer}
 	.pill:hover{border-color:var(--primary)}.main{background:var(--primary);color:var(--primary-foreground)}

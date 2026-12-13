@@ -248,7 +248,7 @@ export const isMixId = (id: string | undefined | null): boolean =>
 /** Anything with no YouTube item behind it: nothing to share, no radio, no account to save it to. */
 export const isLocalId = (id: string | undefined | null): boolean =>
 	!!id &&
-	(id.startsWith('FOF:') || id.startsWith(LOCAL_SONG_PREFIX) ||
+	(id.startsWith('FOF:') || id.startsWith('FOFURL:') || id.startsWith(LOCAL_SONG_PREFIX) ||
 		id.startsWith(LOCAL_ALBUM_PREFIX) ||
 		id.startsWith(LOCAL_ARTIST_PREFIX) ||
 		id.startsWith(LOCAL_PLAYLIST_PREFIX));
@@ -818,7 +818,9 @@ const relabelOnRepeat = (item: BrowseItem): BrowseItem =>
 				// The count is Rust's leading number ("20 songs"); left alone if it ever isn't.
 				subtitle: Number.isNaN(parseInt(item.subtitle ?? '', 10))
 					? item.subtitle
-					: t('library.songs_count', { count: parseInt(item.subtitle!, 10) })
+					: parseInt(item.subtitle!, 10) === 1
+						? t('library.songs_count_one')
+						: t('library.songs_count', { count: parseInt(item.subtitle!, 10) })
 			};
 
 /** Same reason as On Repeat: Rust's "12 songs" on a playlist kept on this machine. */
@@ -1055,6 +1057,13 @@ export const unblockArtist = (key: string) => invoke<BlockedArtist[]>('unblock_a
 /** Like, dislike, or clear the rating. YouTube's three states are mutually exclusive, so a dislike
  *  un-likes in the same call. */
 export const rate = (videoId: string, rating: Rating) => invoke<void>('rate', { videoId, rating });
+/** Library additions, for the iPhone's "Keep library downloaded" (fof/ytOffline.svelte.ts), which
+ *  is the only thing that sets these: a song liked or added to a playlist, an album or playlist
+ *  saved. Unset on the Mac, where nothing happens. */
+export const libraryHooks: {
+	added?: (listId: string, song: SongItem) => void;
+	saved?: (playlistId: string) => void;
+} = {};
 /** What `addToPlaylist` rejects with when the playlist belongs to someone else. */
 export const PLAYLIST_NOT_EDITABLE = 'not_editable';
 /** `false` = the playlist already had this track, so YouTube added nothing. */
@@ -1113,7 +1122,9 @@ export const subscribe = (channelId: string, subscribed: boolean) =>
 export const setSongSaved = (token: string) => invoke<void>('set_song_saved', { token });
 /** Save an album to the library (or remove it). `playlistId` is `AlbumPage.playlistId`. */
 export const setAlbumSaved = (playlistId: string, saved: boolean) =>
-	invoke<void>('set_album_saved', { playlistId, saved });
+	invoke<void>('set_album_saved', { playlistId, saved }).then(() => {
+		if (saved) libraryHooks.saved?.(playlistId);
+	});
 
 // --- Spotify import (spotify.rs, import.rs, #375) ----------------------------------------------
 // Rejections are short codes (`private`, `busy`, ...) worded by `importError` in import.svelte.ts.

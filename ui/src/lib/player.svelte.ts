@@ -25,6 +25,7 @@ import { friendlyNetError, isUnreachable } from './neterr';
 import { whenBackOnline } from './reconnect';
 import { holdCounter } from './hold';
 import { parseScrobbleConfig } from './scrobble';
+import { platform } from './platform.svelte';
 
 export const playback = $state({
 	now: null as NowPlaying | null,
@@ -383,7 +384,9 @@ export function forgetVideoUrl(videoId: string) {
 
 /** No-op when the user has turned the auto-open off (#64): playback starts, the view stays put. */
 export const openPlayer = () => {
-	if (appearance.openPlayerOnPlay) np.open = true;
+	// Not on the iPhone: there the mini player is the answer to "it's playing", and covering the
+	// list you just picked from would cost the next pick a swipe.
+	if (appearance.openPlayerOnPlay && !platform.isPhone) np.open = true;
 };
 
 /** Play one track (a search row, a song card, a shelf), and show it. */
@@ -1359,6 +1362,7 @@ export async function setRating(song: SongItem, next: Rating): Promise<void> {
 	}
 	// Keep the index in step: it outlives this override on a reload, and the crawl that would
 	// otherwise correct it runs at most every six hours.
+	if (next === 'like') api.libraryHooks.added?.(api.LIKED_MUSIC_ID, song);
 	if (next === 'like') noteSavedIn(api.LIKED_MUSIC_ID, [song.video_id]);
 	else noteUnsavedFrom(api.LIKED_MUSIC_ID, song.video_id);
 	// Library ▸ Songs *is* the liked-videos browse, and its tab paints from the cache without
@@ -1715,12 +1719,21 @@ export type ToastAction = { label: string; run: () => void };
 // true and the toast would never clear. It also means a repeated message can't cut its own retry short.
 let seq = 0;
 
+/** On the phone, engine errors read as plain sentences: no stream ids, no Rust error text. */
+function phoneWording(msg: string): string {
+	if (!platform.isPhone) return msg;
+	if (/resolve a playable stream|no playable|PlaybackError|stream for /i.test(msg))
+		return "This can't be played right now. Try again in a moment.";
+	// Any id-shaped run (FOFURL base64, video ids glued to text) is noise to a listener.
+	return msg.replace(/\b(?:FOFURL|FOF|LOCAL):[^\s]+/g, '').replace(/\s{2,}/g, ' ').trim();
+}
+
 function show(msg: string, kind: Toast['kind'], action?: ToastAction) {
 	const id = ++seq;
 	// The one chokepoint every `toast.error(String(e))` and every `playback-error` event goes
 	// through, so a dead connection is worded once here instead of at forty call sites. Anything
 	// that isn't a network failure (including every `t()` string passing through) is untouched.
-	ui.toast = { msg: friendlyNetError(msg, t('errors.unreachable')), kind, action };
+	ui.toast = { msg: phoneWording(friendlyNetError(msg, t('errors.unreachable'))), kind, action };
 	// One with a button stays long enough to reach it.
 	setTimeout(
 		() => {
@@ -1783,7 +1796,10 @@ async function addToOne(
 		for (const song of songs) {
 			if (epoch !== auth.epoch) break;
 			try {
-				if (await api.addToPlaylist(target.id, song.video_id, allowDuplicates)) added.push(song);
+				if (await api.addToPlaylist(target.id, song.video_id, allowDuplicates)) {
+					added.push(song);
+					api.libraryHooks.added?.(target.id, song);
+				}
 				confirmed.push(song);
 			} catch (e) {
 				refused = e === api.PLAYLIST_NOT_EDITABLE;
@@ -2214,6 +2230,19 @@ export function initApp(mini = false): () => void {
 		}),
 		api.onLocalChanged(forgetLocal), // a local file turned out to be gone — drop it everywhere
 		api.onAuthChanged((a) => {
+			// On the phone a background session refresh re-announces the same account; rebuilding
+			// the page then would throw away a search or scroll position for nothing.
+			const prev = auth.account;
+			if (
+				platform.isPhone &&
+				prev &&
+				prev.signedIn === a.signedIn &&
+				(prev.channelId ?? prev.handle ?? prev.email) === (a.channelId ?? a.handle ?? a.email) &&
+				!!prev.selectionRequired === !!a.selectionRequired
+			) {
+				auth.account = a;
+				return;
+			}
 			auth.account = a;
 			resetLibraryForAccount();
 			// Signing out doesn't empty the library: On Repeat and anything saved on this machine

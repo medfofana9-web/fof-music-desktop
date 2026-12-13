@@ -5,11 +5,13 @@
 	import { fade, fly } from 'svelte/transition';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
-	import { ArrowTurnBackwardIcon, InfinityIcon } from '@hugeicons/core-free-icons';
+	import { ArrowTurnBackwardIcon, DragDropVerticalIcon, InfinityIcon } from '@hugeicons/core-free-icons';
+	import { platform } from '$lib/platform.svelte';
 	import TrackRow from '$lib/components/TrackRow.svelte';
 	import NowPlayingPill from '$lib/components/NowPlayingPill.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Switch } from '$lib/components/ui/switch';
+	import Toggle from '$lib/components/phone/fof/Toggle.svelte';
 	import * as api from '$lib/api';
 	import {
 		followPlaying,
@@ -63,6 +65,35 @@
 		if (to !== null) api.moveInQueue(dragFrom!, to);
 		dragFrom = null;
 		dropAt = null;
+	}
+
+	// iPhone: no HTML drag and drop on touch, so each movable row gets a grip that drives the same
+	// dragFrom/dropAt/onDrop as the desktop drag. The list scrolls itself near its edges.
+	let touchScroll = 0;
+	function gripDown(e: PointerEvent, i: number) {
+		e.preventDefault();
+		e.stopPropagation();
+		(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+		dragFrom = i;
+		dropAt = i;
+	}
+	function gripMove(e: PointerEvent) {
+		if (dragFrom === null || !el) return;
+		const box = el.getBoundingClientRect();
+		const edge = 56;
+		touchScroll = e.clientY < box.top + edge ? -8 : e.clientY > box.bottom - edge ? 8 : 0;
+		if (touchScroll) el.scrollTop += touchScroll;
+		const hit = document
+			.elementFromPoint(box.left + box.width / 2, e.clientY)
+			?.closest<HTMLElement>('[data-row]');
+		if (!hit) return;
+		const i = Number(hit.dataset.i);
+		const r = hit.getBoundingClientRect();
+		dropAt = e.clientY < r.top + r.height / 2 ? i : i + 1;
+	}
+	function gripUp() {
+		touchScroll = 0;
+		if (dragFrom !== null) onDrop();
 	}
 
 	// One list in play order, autoplay's continuation under its own divider (`queue.ts`).
@@ -296,7 +327,22 @@
 					removeLabel={t('player.remove_from_queue')}
 					playlistId={playback.queue.sourceId}
 					queueIndex={i}
+					trailing={platform.isPhone && canDrag(i) ? grip : undefined}
 				/>
+				{#snippet grip()}
+					<!-- svelte-ignore a11y_no_static_element_interactions -- the row's menu has Play next / remove -->
+					<span
+						class="-mr-1 flex size-11 shrink-0 touch-none items-center justify-center text-muted-foreground/70"
+						aria-hidden="true"
+						onpointerdown={(e) => gripDown(e, i)}
+						onpointermove={gripMove}
+						onpointerup={gripUp}
+						onpointercancel={gripUp}
+						onclick={(e) => e.stopPropagation()}
+					>
+						<HugeiconsIcon icon={DragDropVerticalIcon} class="size-5" />
+					</span>
+				{/snippet}
 			</div>
 		{/each}
 	</div>
@@ -313,7 +359,26 @@
 
 <!-- The list on its own, so the side panel, the now-playing view's Queue tab and theater mode
      render the same one instead of drifting apart. -->
-{#if view.rows.length}
+{#if view.rows.length && platform.isPhone}
+	<!-- The iPhone's header (LiMusic's): the list's name, what is left of it, and Autoplay as an iOS
+	     switch beside it. Where it plays from is already in the player's top bar. -->
+	<div class="flex shrink-0 items-center gap-3 px-5 pt-2 pb-2">
+		<div class="min-w-0 flex-1">
+			<p class="font-heading text-[22px] leading-tight font-bold tracking-tight">{t('player.queue')}</p>
+			{#if leftLabel}
+				<p class="mt-0.5 truncate text-[13.5px] text-foreground/55 tabular-nums">{leftLabel}</p>
+			{/if}
+		</div>
+		{#if canEdit}
+			<span class="shrink-0 text-[15px] font-medium text-foreground/70">{t('player.autoplay')}</span>
+			<Toggle
+				label={t('player.autoplay')}
+				checked={playback.queue.autoplay ?? prefs.autoplay}
+				onchange={(v) => setAutoplay(v)}
+			/>
+		{/if}
+	</div>
+{:else if view.rows.length}
 	<div class="flex shrink-0 items-center gap-3 px-4 pt-3 pb-2">
 		<div class="min-w-0 flex-1">
 			{#if playback.queue.sourceName}

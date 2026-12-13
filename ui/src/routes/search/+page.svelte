@@ -8,6 +8,7 @@
 </script>
 
 <script lang="ts">
+	import { platform } from '$lib/platform.svelte';
 	import { untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { afterNavigate, goto } from '$app/navigation';
@@ -194,6 +195,19 @@
 		}
 	});
 
+	// The URL is the source of truth: if this page was rebuilt with a query in its address but no
+	// results on screen (a remount mid-search), run the search again instead of showing the browse page.
+	$effect(() => {
+		const q = page.url.searchParams.get('q') ?? '';
+		if (!q || res || searching || error) return;
+		untrack(() => {
+			if (latest === q && searched === q) return;
+			query = q;
+			latest = '';
+			runSearch();
+		});
+	});
+
 	// --- Albums / Artists / Playlists tabs: a filtered search of their own, fetched on open ----------
 	let cards = $state<BrowseItem[]>([]);
 	let cardsLoading = $state(false);
@@ -358,7 +372,13 @@
 	function stickWatch(node: HTMLElement) {
 		const io = new IntersectionObserver(
 			([e]) => (stuck = !e.isIntersecting && e.boundingClientRect.top < (e.rootBounds?.top ?? 0)),
-			{ root: node.closest('main') }
+			// On the iPhone <main> is padded under a floating header: pinned starts at its padding edge.
+			{
+				root: node.closest('main'),
+				rootMargin: platform.isPhone
+					? `-${parseFloat(getComputedStyle(node.closest('main')!).paddingTop) || 0}px 0px 0px 0px`
+					: undefined
+			}
 		);
 		io.observe(node);
 		return () => io.disconnect();
@@ -414,7 +434,7 @@
 		<div class="absolute inset-0 bg-gradient-to-b from-transparent to-background"></div>
 	</div>
 
-	<h1 class="px-6 pt-10 font-heading text-4xl font-bold tracking-tight">{t('common.search')}</h1>
+	<h1 class="px-6 font-heading font-bold tracking-tight {platform.isPhone ? 'pt-2 text-[32px] leading-tight' : 'pt-10 text-4xl'}">{t('common.search')}</h1>
 
 	<div class="h-px" {@attach stickWatch}></div>
 	<div
@@ -587,7 +607,7 @@
 				<p class="text-sm text-muted-foreground">{t('common.nothing_found')}</p>
 			{/if}
 		{:else}
-			<div class="content-in flex flex-col gap-10">
+			<div class="content-in flex flex-col {platform.isPhone ? 'gap-7' : 'gap-10'}">
 				{#if personal.searches.length}
 					<section>
 						<SectionHeading title={t('search.recent')} icon={Clock01Icon}>
@@ -598,10 +618,10 @@
 								{t('search.clear_recent')}
 							</button>
 						</SectionHeading>
-						<div class="flex flex-wrap gap-2">
+						<div class={platform.isPhone ? 'rail phone-chip-row flex gap-2 overflow-x-auto' : 'flex flex-wrap gap-2'}>
 							{#each personal.searches as { q } (q)}
 								<div
-									class="flex items-center rounded-full bg-foreground/5 text-sm transition-colors hover:bg-foreground/10"
+									class="flex items-center rounded-full bg-foreground/5 text-sm transition-colors hover:bg-foreground/10 {platform.isPhone ? 'shrink-0' : ''}"
 								>
 									<button
 										class="flex cursor-pointer items-center gap-2 py-1.5 pl-3.5 pr-1.5 font-medium text-foreground/80 hover:text-foreground"

@@ -1486,7 +1486,11 @@ impl AppState {
         duration_secs: i64,
     ) -> Result<PlaybackData, ResolveError> {
         // A local file is its own "stream": no network, no cache, no extraction (local.rs).
-        if video_id.starts_with("FOF:") { return crate::fof::resolve(video_id).await; }
+        // FOF cloud songs and FOFURL: spoken word (Quran, lectures, podcasts, rain). "FOFURL:" does
+        // not start with "FOF:", so it has to be named here too or it falls through to YouTube.
+        if video_id.starts_with("FOF:") || crate::fof::is_spoken(video_id) {
+            return crate::fof::resolve(video_id).await;
+        }
         if let Some(path) = crate::local::song_path(video_id) {
             return crate::local::playback_data(video_id, path).map_err(|_| {
                 // Gone since the last scan. Forget it here rather than at the next scan, and say
@@ -1496,6 +1500,20 @@ impl AppState {
                 let _ = self.app.emit("local-changed", serde_json::json!({ "removed": removed }));
                 ResolveError::LocalMissing(path.to_owned())
             });
+        }
+        // A YouTube song kept on this device ("Keep library downloaded", yt_offline.rs) plays from
+        // its file before any network: airplane mode, a dead connection, an expired URL. The file
+        // only exists once it was fully received and sniffed as audio. Never on the Mac, which has
+        // no such folder.
+        if let Some(path) = crate::yt_offline::local_copy(video_id) {
+            if let Ok(data) = crate::local::playback_data(video_id, &path.to_string_lossy()) {
+                return Ok(PlaybackData {
+                    is_video: Some(false),
+                    is_episode: Some(false),
+                    stream_client: "yt-offline".into(),
+                    ..data
+                });
+            }
         }
         // Callers asking for the same id at once take turns, and every turn after the first finds
         // the first one's URL in the cache just below instead of asking YouTube again.
@@ -4489,7 +4507,18 @@ impl AppState {
     }
 
     /// Latest mpv-reported track duration (secs), feeding the history-ping threshold + OS scrubber.
+    /// On iPhone, AVPlayer can time an HE-AAC stream at twice its real length. When the queue row
+    /// states its own length and the player's is off by more than a third, the row wins, so the
+    /// scrubber, time left and lock screen agree with the song.
+    #[cfg(target_os = "ios")]
+    pub async fn trusted_duration(&self, secs: f64) -> f64 {
+        let row = self.current_item().await.map(|i| row_secs(&i)).unwrap_or(0.0);
+        sane_duration(secs, row)
+    }
+
     pub async fn on_duration(&self, secs: f64) {
+        #[cfg(target_os = "ios")]
+        let secs = self.trusted_duration(secs).await;
         if secs.is_finite() && secs > 0.0 {
             self.queue.lock().await.duration = secs;
             let speed = self.player.speed();
@@ -4574,6 +4603,15 @@ impl AppState {
             // Nothing to continue from when the queue ends on a local file: its path is not a
             // videoId, and a queue of local music is exactly the case that has to work offline.
             if q.radio_seed.is_none() && crate::local::is_local_song(&last.video_id) {
+                return 0;
+            }
+            // Spoken word (Quran, hadith, lectures, podcasts) is never followed by music: not when
+            // the queue was started as spoken word, and not when it is playing or ends on it.
+            let spoken = |i: Option<&SongItem>| i.is_some_and(|i| crate::fof::is_spoken(&i.video_id));
+            if q.source_id.as_deref().is_some_and(crate::fof::is_spoken_source)
+                || spoken(Some(last))
+                || spoken(q.items.get(q.current))
+            {
                 return 0;
             }
             let seed = q.radio_seed.clone().unwrap_or_else(|| format!("RDAMVM{}", last.video_id));
@@ -6767,7 +6805,7 @@ fn guest_insert_index(items: &[SongItem], current: usize) -> usize {
 /// time instead. A playlist on this machine has no YouTube radio, so it gets no seed either, while
 /// keeping its `source_id` (that is what the player's "Remove from this playlist" writes to).
 fn radio_seed_for(source_id: Option<String>) -> Option<String> {
-    source_id.filter(|id| !is_local_playlist(id)).map(|id| {
+    source_id.filter(|id| !is_local_playlist(id) && !crate::fof::is_spoken_source(id)).map(|id| {
         let id = id.strip_prefix("VL").unwrap_or(&id);
         // A mix id already *is* a radio playlist; wrapping it in another `RDAMPL` asks for a
         // playlist YouTube has never heard of. This is the seed that continues a mix past the page
@@ -7180,7 +7218,7 @@ fn is_mix(source_id: Option<&str>) -> bool {
 /// on this machine, nor a mix (YouTube generated its rows), nor an album, whose page already
 /// pairs its rows (`InnerTube::album`).
 fn playlist_context(source_id: Option<&str>) -> Option<String> {
-    let id = source_id.filter(|id| !is_local_playlist(id))?;
+    let id = source_id.filter(|id| !is_local_playlist(id) && !crate::fof::is_spoken_source(id))?;
     let id = id.strip_prefix("VL").unwrap_or(id);
     (!id.starts_with("RD") && !id.starts_with("OLAK5uy_")).then(|| id.to_owned())
 }
@@ -7216,6 +7254,23 @@ pub(crate) fn parse_duration_ms(s: Option<&str>) -> i64 {
         _ => 0,
     };
     secs * 1000
+}
+
+/// The player's length unless the row's own length says it is plainly wrong (see `trusted_duration`).
+#[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+fn sane_duration(player: f64, row: f64) -> f64 {
+    if row > 1.0 && player.is_finite() && player > 0.0 && ((player - row).abs() / row) > 0.34 {
+        row
+    } else {
+        player
+    }
+}
+
+#[test]
+fn sane_duration_prefers_the_row_when_the_player_doubles() {
+    assert_eq!(sane_duration(728.0, 364.0), 364.0);
+    assert_eq!(sane_duration(365.2, 364.0), 365.2);
+    assert_eq!(sane_duration(200.0, 0.0), 200.0);
 }
 
 /// A queue row's own length in seconds (0 when it states none).
@@ -7496,7 +7551,7 @@ pub fn native_video() -> bool {
 /// realtime; the proxy re-issues it as bounded ranges, which are served at full speed, so both the
 /// first play and every seek start sooner. audioproxy.rs has the numbers and the kill-switch.
 pub(crate) fn mpv_stream_url(data: &PlaybackData) -> String {
-    if data.video_id.starts_with("FOF:") { return data.stream_url.clone(); }
+    if data.video_id.starts_with("FOF:") || crate::fof::is_spoken(&data.video_id) { return data.stream_url.clone(); }
     // A user proxy reaches mpv as `http-proxy` (#241), and ffmpeg would send the loopback request
     // through it, and it cannot reach our 127.0.0.1, so audio would go silent. Hand mpv the
     // googlevideo URL instead and let the user's proxy carry it: no chunked proxy, but working
@@ -9091,6 +9146,10 @@ mod tests {
         assert_eq!(radio_seed_for(None), None);
         // A playlist on this machine has no YouTube radio: autoplay seeds off the last track.
         assert_eq!(radio_seed_for(Some(format!("{LOCAL_PLAYLIST_PREFIX}7"))), None);
+        // Spoken word (Quran, lectures, podcasts) has no radio and no YouTube playlist behind it.
+        assert_eq!(radio_seed_for(Some("FOFSPOKEN:quran".into())), None);
+        assert_eq!(playlist_context(Some("FOFSPOKEN:quran")), None);
+        assert!(crate::local::is_local_song("FOFURL:aHR0cHM6Ly9leGFtcGxlLmNvbS9hLm1wMw"));
     }
 
     #[test]

@@ -124,6 +124,13 @@ fn pick_audio(streams: &[AudioStream], prefer_high: bool) -> Option<&AudioStream
     let original: Vec<&AudioStream> =
         streams.iter().filter(|s| s.track.as_ref().is_none_or(|t| t.is_default)).collect();
     let streams = if original.is_empty() { streams.iter().collect() } else { original };
+    // AVPlayer has no WebM/Opus demuxer (see `find_format`).
+    #[cfg(target_os = "ios")]
+    let streams: Vec<&AudioStream> = {
+        let mp4: Vec<&AudioStream> = streams.into_iter().filter(|s| !s.mime.contains("webm")).collect();
+        // Itag 139 is HE-AAC, which AVPlayer times at twice its length (see `find_format`).
+        if mp4.iter().any(|s| s.itag != 139) { mp4.into_iter().filter(|s| s.itag != 139).collect() } else { mp4 }
+    };
     if prefer_high {
         streams.into_iter().max_by(|a, b| {
             codec_score(&a.mime).cmp(&codec_score(&b.mime)).then(a.bitrate.cmp(&b.bitrate))

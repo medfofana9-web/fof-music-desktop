@@ -1,0 +1,21 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "identifier": "com.fof.music.ios",
+  "app": {
+    "windows": [
+      {
+        "create": false,
+        "label": "main",
+        "title": "FOF Music",
+        "visible": true,
+        "transparent": false,
+        "dragDropEnabled": false
+      }
+    ]
+  },
+  "bundle": {
+    "iOS": {
+      "minimumSystemVersion": "16.0"
+    }
+  }
+}

@@ -1,0 +1,323 @@
+// iPhone only: YouTube Music songs kept on the device, LiMusic for Android's "Keep library downloaded"
+// (LibraryDownloader.kt). Rust (src-tauri/src/yt_offline.rs) owns the files, the index and the
+// download queue, and `resolve` plays a kept song from its file before any network. This side owns
+// what only the UI can read: the account's library lists.
+//
+// The rules, as Android has them:
+//   - The library is Liked songs, every playlist in the library (not Episodes for later, not On
+//     Repeat) and every saved album. With the switch on, each becomes a kept collection.
+//   - A pass reads the lists at most once a day (or right away when the switch is turned on), one
+//     request a second, 50 pages at most per list. Albums never change, so a kept album is not read
+//     again. A pass cut short (no connection, a refusal) tries again at the next launch.
+//   - New additions download too: a like, a song added to a kept playlist, an album saved.
+//   - Removing a collection removes the songs nothing else holds.
+import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
+import * as api from '$lib/api';
+import type { SongItem } from '$lib/api';
+import { auth } from '$lib/player.svelte';
+
+export type YtStatus = 'queued' | 'done' | 'failed';
+export type YtTrack = {
+	videoId: string;
+	title: string;
+	artists: string;
+	album: string;
+	duration: string;
+	thumbnail: string;
+	status: YtStatus;
+	bytes: number;
+	art: string;
+	error: string;
+	manual: boolean;
+};
+export type YtCollection = {
+	id: string;
+	kind: 'liked' | 'playlist' | 'album';
+	title: string;
+	subtitle: string;
+	thumbnail: string;
+	auto: boolean;
+	done: number;
+	total: number;
+	failed: number;
+};
+export type YtPrefs = { keepLibrary: boolean; wifiOnly: boolean; capBytes: number };
+type YtState = { prefs: YtPrefs; tracks: YtTrack[]; collections: YtCollection[]; bytes: number; active: string[]; waiting: '' | 'wifi' | 'offline' | 'storage' };
+type Meta = { videoId: string; title: string; artists: string; album: string; duration: string; thumbnail: string };
+
+export const yt = $state({
+	ready: false,
+	prefs: { keepLibrary: false, wifiOnly: true, capBytes: 0 } as YtPrefs,
+	tracks: [] as YtTrack[],
+	collections: [] as YtCollection[],
+	bytes: 0,
+	active: [] as string[],
+	waiting: '' as YtState['waiting'],
+	/** videoId → true for every song that plays without a connection. */
+	done: {} as Record<string, true>,
+	progress: {} as Record<string, { done: number; total: number }>,
+	/** A library pass is reading the lists. */
+	syncing: false,
+	/** Collection ids being read for their own Download button. */
+	fetching: {} as Record<string, true>
+});
+
+export const isDownloaded = (videoId: string | undefined | null) => !!videoId && !!yt.done[videoId];
+/** The kept collection behind a playlist or album page (an album's page id is its MPRE browseId). */
+export const collectionOf = (id: string | undefined | null) => {
+	if (!id) return undefined;
+	const key = listKey(albumIds()[id] ?? id);
+	return yt.collections.find((c) => c.id === key);
+};
+
+/** One key per list: `VL` dropped (Rust's `set_album_saved` takes the bare id too). */
+export const listKey = (id: string) => (id.startsWith('VL') ? id.slice(2) : id);
+const isVideoId = (id: string) => /^[A-Za-z0-9_-]{11}$/.test(id);
+const meta = (s: SongItem): Meta => ({
+	videoId: s.video_id,
+	title: s.title ?? '',
+	artists: s.artists ?? '',
+	album: s.album ?? '',
+	duration: s.duration ?? '',
+	thumbnail: s.thumbnail ?? ''
+});
+const songs = (items: SongItem[]) => items.filter((s) => isVideoId(s.video_id)).map(meta);
+
+export async function refreshYt() {
+	try {
+		const s = await invoke<YtState>('yt_offline_state');
+		yt.prefs = s.prefs;
+		yt.tracks = s.tracks;
+		yt.collections = s.collections;
+		yt.bytes = s.bytes;
+		yt.active = s.active;
+		yt.waiting = s.waiting;
+		const done: Record<string, true> = {};
+		for (const t of s.tracks) if (t.status === 'done') done[t.videoId] = true;
+		yt.done = done;
+	} catch {
+		/* not on this platform */
+	} finally {
+		yt.ready = true;
+	}
+}
+
+let timer: ReturnType<typeof setTimeout> | null = null;
+function soon() {
+	if (timer) return;
+	timer = setTimeout(() => {
+		timer = null;
+		void refreshYt();
+	}, 400);
+}
+
+export async function setYtPrefs(p: Partial<YtPrefs>) {
+	Object.assign(yt.prefs, p);
+	yt.prefs = await invoke<YtPrefs>('yt_offline_set_prefs', { prefs: p }).catch(() => yt.prefs);
+	if (p.keepLibrary) void syncLibrary(true);
+	soon();
+}
+
+/** A song's own Download. */
+export async function downloadSongs(items: SongItem[]) {
+	const tracks = songs(items);
+	if (!tracks.length) return 0;
+	const n = await invoke<number>('yt_offline_download', { tracks });
+	soon();
+	return n;
+}
+
+export async function removeSongs(ids: string[]) {
+	await invoke('yt_offline_remove', { ids });
+	for (const id of ids) delete yt.done[id];
+	soon();
+}
+
+export async function retryFailed(ids: string[] = []) {
+	await invoke('yt_offline_retry', { ids });
+	soon();
+}
+
+const gap = () => new Promise((r) => setTimeout(r, 1000));
+
+/** Every song of a playlist, 50 pages at most, a second between pages. `null` when a page failed:
+ *  a short list would release songs the playlist still has. */
+async function readPlaylist(id: string): Promise<{ page: api.PlaylistPage; items: SongItem[] } | null> {
+	try {
+		const page = await api.getPlaylist(id);
+		const items = [...page.items];
+		let token = page.continuation;
+		for (let n = 0; token && n < 50; n++) {
+			await gap();
+			const more = await api.getPlaylistMore(token);
+			items.push(...more.items);
+			token = more.continuation;
+		}
+		return { page, items };
+	} catch {
+		return null;
+	}
+}
+
+type Head = { id: string; kind: YtCollection['kind']; title: string; subtitle?: string; thumbnail?: string; auto: boolean };
+async function keep(h: Head, items: SongItem[]) {
+	const collection = { id: listKey(h.id), kind: h.kind, title: h.title, subtitle: h.subtitle ?? '', thumbnail: h.thumbnail ?? '', tracks: [], auto: h.auto, added: 0 };
+	await invoke('yt_offline_keep', { collection, tracks: songs(items) });
+}
+
+/** A playlist's or album's own Download button (or its long-press "Download"). */
+export async function downloadList(item: { id: string; kind: 'playlist' | 'album'; title: string; subtitle?: string; thumbnail?: string }) {
+	yt.fetching[item.id] = true;
+	try {
+		if (item.kind === 'album') {
+			const a = await api.getAlbum(item.id);
+			noteAlbum(item.id, a.playlistId);
+			await keep({ id: a.playlistId ?? item.id, kind: 'album', title: a.title ?? item.title, subtitle: a.artist ?? item.subtitle, thumbnail: a.thumbnail ?? item.thumbnail, auto: false }, a.items);
+		} else {
+			const r = await readPlaylist(item.id);
+			if (!r) throw new Error('read');
+			const liked = listKey(item.id) === 'LM';
+			await keep({ id: item.id, kind: liked ? 'liked' : 'playlist', title: r.page.title ?? item.title, subtitle: r.page.subtitle ?? item.subtitle, thumbnail: r.page.thumbnail ?? item.thumbnail, auto: false }, r.items);
+		}
+	} finally {
+		delete yt.fetching[item.id];
+		soon();
+	}
+}
+
+export async function removeList(id: string) {
+	await invoke('yt_offline_drop', { id: listKey(id) });
+	soon();
+}
+
+/** Where a kept collection's tile opens. */
+export function hrefOf(c: YtCollection) {
+	if (c.kind === 'album') {
+		const browse = Object.entries(albumIds()).find(([, pid]) => pid === c.id)?.[0];
+		if (browse) return `/album/${encodeURIComponent(browse)}`;
+	}
+	return `/playlist/${encodeURIComponent(c.id.includes(':') ? c.id : 'VL' + c.id)}`;
+}
+
+const LAST = 'fof.yt.librarySyncedAt';
+// Album browseId (MPRE…) → its audio playlist (OLAK…), which is the album's key here: a save sends
+// the playlist id, the library lists the browseId, and only the album page knows both.
+const ALBUMS = 'fof.yt.albumIds';
+const albumIds = (): Record<string, string> => {
+	try {
+		return JSON.parse(localStorage.getItem(ALBUMS) || '{}');
+	} catch {
+		return {};
+	}
+};
+function noteAlbum(browseId: string, playlistId: string | undefined) {
+	if (!playlistId) return;
+	const m = albumIds();
+	m[browseId] = playlistId;
+	localStorage.setItem(ALBUMS, JSON.stringify(m));
+}
+const DAY = 24 * 3600 * 1000;
+
+/** The library pass. `force`: the switch was just turned on, so no waiting for tomorrow. */
+export async function syncLibrary(force = false) {
+	if (!yt.prefs.keepLibrary || yt.syncing || !auth.account?.signedIn) return;
+	const last = Number(localStorage.getItem(LAST) || 0);
+	if (!force && Date.now() - last < DAY) return;
+	yt.syncing = true;
+	let complete = true;
+	const seen: string[] = [];
+	try {
+		const liked = await readPlaylist(api.LIKED_MUSIC_ID);
+		if (liked) {
+			await keep({ id: 'LM', kind: 'liked', title: 'Liked songs', thumbnail: liked.items[0]?.thumbnail, auto: true }, liked.items);
+			seen.push('LM');
+		} else complete = false;
+		await gap();
+		const lists = await api.getLibrary().catch(() => null);
+		if (!lists) complete = false;
+		for (const p of lists ?? []) {
+			const key = listKey(p.id);
+			if (p.kind !== 'playlist' || key === 'LM' || key === 'SE' || p.id === api.ON_REPEAT_ID || seen.includes(key)) continue;
+			if (!yt.prefs.keepLibrary) return;
+			await gap();
+			const r = await readPlaylist(p.id);
+			if (!r) {
+				complete = false;
+				continue;
+			}
+			await keep({ id: p.id, kind: 'playlist', title: p.title, subtitle: p.subtitle, thumbnail: p.thumbnail, auto: true }, r.items);
+			seen.push(key);
+		}
+		const albums = await api.getLibraryAlbums().catch(() => null);
+		if (!albums) complete = false;
+		for (const a of albums ?? []) {
+			if (!yt.prefs.keepLibrary) return;
+			// An album's songs never change: one already kept is not read again.
+			const pid = albumIds()[a.id];
+			const kept = yt.collections.find((c) => c.id === (pid ?? a.id));
+			if (kept && kept.total) {
+				seen.push(kept.id);
+				continue;
+			}
+			await gap();
+			try {
+				const page = await api.getAlbum(a.id);
+				noteAlbum(a.id, page.playlistId);
+				const id = page.playlistId ?? a.id;
+				await keep({ id, kind: 'album', title: page.title ?? a.title, subtitle: page.artist ?? a.subtitle, thumbnail: page.thumbnail ?? a.thumbnail, auto: true }, page.items);
+				seen.push(listKey(id));
+			} catch {
+				complete = false;
+			}
+		}
+		// Only a pass that read everything may decide what left the library.
+		if (complete) {
+			await invoke('yt_offline_prune', { keep: seen });
+			localStorage.setItem(LAST, String(Date.now()));
+		}
+	} finally {
+		yt.syncing = false;
+		soon();
+	}
+}
+
+let started = false;
+/** Once, on the phone. */
+export function startYtOffline() {
+	if (started) return;
+	started = true;
+	void refreshYt().then(() => syncLibrary());
+	void listen('yt-offline-changed', soon).catch(() => {});
+	void listen<{ videoId: string; done: number; total: number }>('yt-offline-progress', (e) => {
+		const { videoId, done, total } = e.payload;
+		if (done >= total) delete yt.progress[videoId];
+		else yt.progress[videoId] = { done, total };
+	}).catch(() => {});
+	// New additions download too, into the collection that holds them.
+	api.libraryHooks.added = (listId, song) => {
+		if (!isVideoId(song.video_id)) return;
+		const key = listKey(listId);
+		if (key === 'LM' && yt.prefs.keepLibrary && !collectionOf('LM')) {
+			void keep({ id: 'LM', kind: 'liked', title: 'Liked songs', auto: true }, [song]).then(soon);
+			return;
+		}
+		void invoke('yt_offline_added', { id: key, tracks: songs([song]) }).then(soon).catch(() => {});
+	};
+	api.libraryHooks.saved = (playlistId) => {
+		if (!yt.prefs.keepLibrary) return;
+		// Saved from an album page or a card: read it as a playlist, which is what an album's
+		// audio playlist (OLAK…) is to YouTube Music.
+		setTimeout(() => {
+			void readPlaylist(playlistId).then((r) => {
+				if (!r) return;
+				const album = playlistId.startsWith('OLAK');
+				return keep({ id: playlistId, kind: album ? 'album' : 'playlist', title: r.page.title ?? '', subtitle: r.page.subtitle, thumbnail: r.page.thumbnail, auto: true }, r.items).then(soon);
+			});
+		}, 500);
+	};
+	// The once-a-day pass, for an app that stays open for days.
+	setInterval(() => void syncLibrary(), 3600 * 1000);
+}
+
+export const fmtGB = (n: number) => (n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : n >= 1e6 ? Math.round(n / 1e6) + ' MB' : n > 0 ? Math.max(1, Math.round(n / 1e3)) + ' KB' : '0 MB');

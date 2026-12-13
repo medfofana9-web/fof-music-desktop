@@ -1,0 +1,81 @@
+name: Publish FOF Music for iPhone
+
+# Turns a finished "FOF Music for iPhone" run into a GitHub Release with the IPA,
+# and keeps that run's simulator screenshots on the ios-shots branch.
+on:
+  push:
+    branches: [ios-release]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Run id of a successful "FOF Music for iPhone" run
+        required: false
+      tag:
+        description: Release tag, e.g. ios-v1.6.0-1
+        required: false
+      prerelease:
+        description: Mark as pre-release
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  actions: read
+
+env:
+  TAG: ${{ inputs.tag || format('ios-v1.6.0-b{0}', github.run_number) }}
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pick the build
+        id: pick
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          id="${{ inputs.run_id }}"
+          if [ -z "$id" ]; then
+            id=$(gh run list -R "$GITHUB_REPOSITORY" -w fof-ios.yml -b ios -s success -L 1 --json databaseId -q '.[0].databaseId')
+          fi
+          test -n "$id"; echo "run=$id" >> "$GITHUB_OUTPUT"; echo "Using run $id"
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ steps.pick.outputs.run }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: dl
+
+      - name: Collect files
+        run: |
+          set -euo pipefail
+          find dl -type f | sort
+          mkdir -p out shots
+          ipa=$(find dl -name '*.ipa' | head -n1)
+          test -n "$ipa"
+          cp "$ipa" out/FOFMusic.ipa
+          find dl/fof-ios-simulator-screenshots -type f \( -name '*.png' -o -name '*.jpg' -o -name '*.txt' -o -name '*.log' \) -exec cp {} shots/ \; 2>/dev/null || true
+          ls -la out shots
+          shasum -a 256 out/FOFMusic.ipa | tee out/FOFMusic.ipa.sha256
+
+      - name: Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          flags=""
+          if [ "${{ inputs.prerelease }}" != "false" ]; then flags="--prerelease"; fi
+          gh release create "${{ env.TAG }}" out/FOFMusic.ipa out/FOFMusic.ipa.sha256 \
+            -R "$GITHUB_REPOSITORY" --target "$(gh api repos/$GITHUB_REPOSITORY/actions/runs/${{ steps.pick.outputs.run }} -q .head_sha)" \
+            --title "FOF Music for iPhone ${{ env.TAG }}" $flags \
+            --notes "Unsigned IPA for iLoader (Import IPA). Bundle id com.fof.music.ios, installs over the current FOF Music. Built by run ${{ steps.pick.outputs.run }}."
+
+      - name: Keep the screenshots on ios-shots
+        run: |
+          set -euo pipefail
+          git init -q s && cd s
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p "${{ env.TAG }}" && cp ../shots/* "${{ env.TAG }}/" 2>/dev/null || true
+          git add -A && git commit -qm "Simulator screenshots for ${{ env.TAG }}" --allow-empty
+          git push -q "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/$GITHUB_REPOSITORY" HEAD:refs/heads/ios-shots-${{ env.TAG }}

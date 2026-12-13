@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { platform } from '$lib/platform.svelte';
 	import { onMount, untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import { goto } from '$app/navigation';
@@ -93,7 +94,13 @@
 	function stickWatch(node: HTMLElement) {
 		const io = new IntersectionObserver(
 			([e]) => (stuck = !e.isIntersecting && e.boundingClientRect.top < (e.rootBounds?.top ?? 0)),
-			{ root: node.closest('main') }
+			// On the iPhone <main> is padded under a floating header: pinned starts at its padding edge.
+			{
+				root: node.closest('main'),
+				rootMargin: platform.isPhone
+					? `-${parseFloat(getComputedStyle(node.closest('main')!).paddingTop) || 0}px 0px 0px 0px`
+					: undefined
+			}
 		);
 		io.observe(node);
 		return () => io.disconnect();
@@ -460,7 +467,7 @@
 		     instead of above them, and a drag in Edit home can put any of them anywhere.
 		     Space is the only thing between sections, no rules (#319), so it has to be generous:
 		     any closer than gap-12 and a heading reads as the caption of the row above it. -->
-		<div class="content-in flex flex-col gap-12">
+		<div class="content-in flex flex-col {platform.isPhone ? 'gap-8' : 'gap-12'}">
 			{#each visible as block (block.id)}
 				{#if block.shelf}
 					<Shelf

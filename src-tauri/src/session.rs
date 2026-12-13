@@ -14,6 +14,9 @@ use tauri::webview::cookie::Cookie;
 use tauri::webview::PageLoadEvent;
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 
+#[cfg(target_os = "ios")]
+use crate::ios_window_ext::MobileBuilderExt as _;
+
 use crate::state::{AppState, SignInOutcome};
 
 const LOGIN_LABEL: &str = "login";

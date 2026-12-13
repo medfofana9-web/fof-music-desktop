@@ -68,6 +68,8 @@
 	import { initZoom } from '$lib/zoom.svelte';
 	import { initShortcuts } from '$lib/shortcuts';
 	import { initErrorLog } from '$lib/errlog';
+	import { platform } from '$lib/platform.svelte';
+	import PhoneShell from '$lib/components/phone/PhoneShell.svelte';
 	import {
 		updateState,
 		availableMessage,
@@ -228,6 +230,18 @@
 		// First: it reveals the window (see initWin).
 		const teardownWin = initWin();
 		if (localStorage.getItem('fof-desktop-session')) void import('$lib/fof.svelte');
+		// iPhone only: FOF's own features keep your place in spoken word, run a verse-by-verse
+		// recitation on into the next surah, and keep downloads going (src/lib/fof/). The Mac
+		// opens these features in the web app's window, as before.
+		if (platform.isPhone)
+			void Promise.all([import('$lib/fof/spoken.svelte'), import('$lib/fof/quran-state.svelte'), import('$lib/fof/offline.svelte'), import('$lib/fof/ytOffline.svelte')]).then(
+				([s, q, o, y]) => {
+					s.startTracker();
+					q.startQuranFollow();
+					o.startOffline();
+					y.startYtOffline();
+				}
+			);
 		checkForUpdatesQuiet();
 		// Repeat while the app stays open: ✕ hides to tray by default, so this component can stay
 		// mounted for days and a mount-only check would never see a release published in between.
@@ -304,13 +318,18 @@
 />
 
 <svelte:head><link rel="icon" href={favicon} /></svelte:head>
-<ModeWatcher />
+<ModeWatcher defaultMode={platform.isPhone ? 'dark' : 'system'} />
 
 <!-- The mini player is the whole window when it is the window: no titlebar, no sidebar, no routes,
      and no toasts (a banner would cover most of a 560x180 widget). -->
 {#if isMini}
 	<MiniPlayer />
 {:else}
+	{#if platform.isPhone}
+	<!-- iPhone (docs/IOS.md): the same routes in the phone's own frame. Everything after the shell
+	     (dialogs, toasts, theater) is shared with the desktop. -->
+	<PhoneShell bind:scroller {children} />
+	{:else}
 	<!-- The window itself is transparent; this root paints the background and, when not maximized,
 	     rounds the corners (the compositor can't round an undecorated window for us on Linux).
 	     Theater mode counts as maximized here: it is fullscreen, and rounding it clips the corners
@@ -403,6 +422,7 @@
 			</div>
 		{/if}
 	</div>
+	{/if}
 
 	<!-- Theater mode covers everything, titlebar included, and puts the window in fullscreen for as
 	     long as it is mounted. Nothing playing means nothing to show, and that guard is also what
@@ -514,6 +534,7 @@
 			class="pointer-events-none fixed inset-x-0 bottom-40 z-[100] flex justify-center px-4"
 		>
 			<div
+				data-toast
 				class="pointer-events-auto flex items-center gap-2 rounded-lg border bg-card px-4 py-2 text-sm shadow-lg"
 			>
 				<!-- Three branches instead of a ternary on `icon`: HugeiconsIcon freezes `icon` at mount, so a

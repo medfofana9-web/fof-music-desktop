@@ -5,6 +5,7 @@
 </script>
 
 <script lang="ts">
+	import { platform } from '$lib/platform.svelte';
 	import { onMount, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
@@ -46,6 +47,7 @@
 	import { t } from '$lib/i18n.svelte';
 	import { openImport } from '$lib/import.svelte';
 	import ExperimentalBadge from '$lib/components/ExperimentalBadge.svelte';
+	import PhoneLibraryTop from '$lib/components/phone/PhoneLibraryTop.svelte';
 
 	// `?tab=local` so anything that sends you back here (an album whose files were deleted) lands
 	// on the tab you came from instead of a sign-in prompt.
@@ -153,7 +155,7 @@
 
 <div class="p-6">
 	<div class="mb-6 flex items-center justify-between">
-		<h1 class="font-heading text-2xl font-bold">{t('library.title')}</h1>
+		<h1 class="font-heading font-bold {platform.isPhone ? 'text-[32px] leading-tight' : 'text-2xl'}">{t('library.title')}</h1>
 		<div class="flex items-center gap-2">
 			<!-- Only with something to push: saves made before signing in, which live on this
 			     machine until this button puts them on the account. -->
@@ -198,6 +200,8 @@
 					</Tooltip.Root>
 				</Tooltip.Provider>
 			{/if}
+			<!-- The Spotify import reads a file from disk: a Mac job, not the phone's. -->
+			{#if !platform.isPhone}
 			<Button
 				variant="outline"
 				size="sm"
@@ -208,10 +212,22 @@
 				<HugeiconsIcon icon={SpotifyIcon} class="h-4 w-4" /> {t('import.button')}
 				<ExperimentalBadge />
 			</Button>
+			{/if}
 			<!-- Signed out too: a playlist can live on this machine with no account (#251). -->
+			{#if platform.isPhone}
+				<button
+					type="button"
+					class="-mr-2 flex size-11 items-center justify-center rounded-full text-primary active:bg-primary/10"
+					aria-label={t('nav.new_playlist')}
+					onclick={() => openNewPlaylist()}
+				>
+					<HugeiconsIcon icon={Add01Icon} strokeWidth={2} class="size-6" />
+				</button>
+			{:else}
 			<Button variant="outline" size="sm" class="gap-2" onclick={() => openNewPlaylist()}>
 				<HugeiconsIcon icon={Add01Icon} class="h-4 w-4" /> {t('nav.new_playlist')}
 			</Button>
+			{/if}
 		</div>
 	</div>
 
@@ -328,7 +344,9 @@
 			<ErrorState message={error} onRetry={load} />
 		{:else}
 			<Tabs.Content value="all">
-				{#if tab === 'all'}
+				{#if tab === 'all' && platform.isPhone && all.length}
+					<PhoneLibraryTop {playlists} {albums} {artists} onTab={(v) => (tab = v)} />
+				{:else if tab === 'all'}
 					{@render grid(
 						all,
 						signedOut ? t('library.empty_signed_out') : t('library.empty'),

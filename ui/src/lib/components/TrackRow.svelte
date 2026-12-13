@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { platform } from '$lib/platform.svelte';
 	import type { Snippet } from 'svelte';
 	import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/svelte';
 	import {
@@ -25,6 +26,7 @@
 	import TrackMenu from './TrackMenu.svelte';
 	import ArtistLine from './ArtistLine.svelte';
 	import ExplicitIcon from './ExplicitIcon.svelte';
+	import { isDownloaded } from '$lib/fof/ytOffline.svelte';
 	import { currentLocale, t } from '$lib/i18n.svelte';
 	import { keyOf } from '$lib/shortcuts';
 	import type { TrackSelection } from '$lib/selection.svelte';
@@ -361,6 +363,14 @@
 				{#if columns && song.explicit}
 					<ExplicitIcon class="mr-0.5 h-3.5 w-3.5 shrink-0" />
 				{/if}
+				<!-- iPhone: kept on the device ("Keep library downloaded"), so it plays with no connection.
+				     The Mac never keeps YouTube songs, so this never shows there. -->
+				{#if platform.isPhone && isDownloaded(song.video_id)}
+					<span class="mr-0.5 flex size-3.5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground" title="Downloaded">
+						<svg viewBox="0 0 12 12" class="size-2.5" aria-hidden="true"><path d="M6 2.2v5.2M3.6 5.2 6 7.6l2.4-2.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+						<span class="sr-only">Downloaded</span>
+					</span>
+				{/if}
 				<!-- In front of the artist, where the explicit mark goes: it says where the track came
 				     from, and the title keeps its whole width to truncate in. -->
 				{#if suggestedMark}
@@ -383,8 +393,9 @@
 	<!-- Album rows only. Wide rows are mostly empty between the title and the duration, so it takes a
 	     centred column of its own there; narrow ones sit it next to the duration at its natural width
 	     rather than dropping it, since it never needs more than "1,234 plays" worth of room. -->
+	<!-- On the phone too, as LiMusic's artist page has it ("78K plays"), but at its natural width. -->
 	{#if song.play_count && showPlayCount && !compact && !columns}
-		<div class="flex shrink-0 items-center justify-center text-xs text-muted-foreground lg:flex-1">
+		<div class="flex shrink-0 items-center justify-center text-xs text-muted-foreground {platform.isPhone ? 'phone-plays' : 'lg:flex-1'}">
 			<span class="truncate">{t('library.play_count', { count: song.play_count })}</span>
 		</div>
 	{/if}
@@ -487,6 +498,7 @@
 			     `focus-within`: a hidden element can't take focus, so the row (which is focusable) is
 			     what has to reveal it before Tab can reach it. -->
 			<div
+				data-rating
 				class="flex items-center gap-0.5 {rated === 'indifferent'
 					? 'invisible group-focus-within:visible group-hover:visible'
 					: ''}"
@@ -504,7 +516,7 @@
 			     5ch holds up to 59:59; an hour-long track still widens its own row. The slot stays
 			     empty for a row whose stored length didn't survive (a listen recorded without one,
 			     #911), or the row ends a few pixels over from its neighbours. -->
-			<span class="min-w-[5ch] shrink-0 text-right text-xs tabular-nums text-muted-foreground">{duration ?? ''}</span>
+			<span class="min-w-[5ch] shrink-0 text-right text-xs tabular-nums text-muted-foreground" data-row-duration>{duration ?? ''}</span>
 		{/if}
 		{#if compact}
 			<!-- Persistent, not hover-only: a filled heart is state the row has to keep showing. -->

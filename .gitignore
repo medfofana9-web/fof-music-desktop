@@ -31,3 +31,5 @@ rustypipe_reports/
 /plans
 scripts/bench.sh
 scripts/triage.py
+align-shots/
+dl-shots/
