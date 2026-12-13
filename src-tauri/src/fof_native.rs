@@ -31,6 +31,8 @@ mod ios {
         pub fn fof_notify_schedule(json: *const c_char, ctx: *mut c_void, done: Done);
         pub fn fof_notify_clear(prefix: *const c_char);
         pub fn fof_network_kind() -> i32;
+        pub fn fof_eq_set(json: *const c_char);
+        pub fn fof_eq_get(out: *mut c_char, cap: i32);
     }
 
     pub extern "C" fn finished(ctx: *mut c_void, scheduled: i32, denied: bool) {
@@ -111,4 +113,34 @@ pub async fn fof_network_kind() -> Result<String, String> {
     }
     #[cfg(not(target_os = "ios"))]
     Err("fof_network_kind isn't registered on this platform".into())
+}
+
+/// The phone's five-band equalizer (FofEQ.swift): 60 Hz, 250 Hz, 1 kHz, 4 kHz, 12 kHz, in dB.
+#[tauri::command]
+pub async fn fof_eq_get() -> Result<Vec<f64>, String> {
+    #[cfg(target_os = "ios")]
+    {
+        let mut buf = [0 as std::ffi::c_char; 128];
+        unsafe { ios::fof_eq_get(buf.as_mut_ptr(), buf.len() as i32) };
+        let text = unsafe { std::ffi::CStr::from_ptr(buf.as_ptr()) }.to_string_lossy().into_owned();
+        serde_json::from_str(&text).map_err(|e| e.to_string())
+    }
+    #[cfg(not(target_os = "ios"))]
+    Err("fof_eq_get isn't registered on this platform".into())
+}
+
+#[tauri::command]
+pub async fn fof_eq_set(gains: Vec<f64>) -> Result<(), String> {
+    if gains.len() != 5 || gains.iter().any(|g| !g.is_finite()) {
+        return Err("five finite band gains expected".into());
+    }
+    #[cfg(target_os = "ios")]
+    {
+        let json = serde_json::to_string(&gains).map_err(|e| e.to_string())?;
+        let c = ios::cstring(&json);
+        unsafe { ios::fof_eq_set(c.as_ptr()) };
+        Ok(())
+    }
+    #[cfg(not(target_os = "ios"))]
+    Err("fof_eq_set isn't registered on this platform".into())
 }

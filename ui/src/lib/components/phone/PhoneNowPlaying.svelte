@@ -23,6 +23,7 @@
 		Mic01Icon,
 		Queue01Icon,
 		UserStar01Icon,
+		Comment01Icon,
 		GoBackward15SecIcon,
 		GoForward15SecIcon
 	} from '@hugeicons/core-free-icons';
@@ -49,6 +50,7 @@
 	import LyricsView from '../LyricsView.svelte';
 	import CoverLyric from '../CoverLyric.svelte';
 	import QueueList from '../QueueList.svelte';
+	import CommentsView from '../CommentsView.svelte';
 	import ShuffleMark from '../ShuffleMark.svelte';
 	import SpeedPicker from '../SpeedPicker.svelte';
 	import TrackMenu from '../TrackMenu.svelte';
@@ -467,6 +469,10 @@
 		<div data-np-scroll class="phone-queue absolute inset-0 flex flex-col [mask-image:linear-gradient(#000_88%,transparent)]" transition:fly={{ y: 28, duration: flyMs, easing: cubicOut, opacity: 0 }}>
 			<QueueList />
 		</div>
+	{:else if panel === 'comments'}
+		<div data-np-scroll class="phone-comments absolute inset-0 flex flex-col overflow-y-auto px-2 pb-6" transition:fly={{ y: 28, duration: flyMs, easing: cubicOut, opacity: 0 }}>
+			<CommentsView />
+		</div>
 	{:else if panel === 'artist'}
 		<div data-np-scroll class="absolute inset-0 overflow-y-auto px-6 pt-2 pb-6" transition:fly={{ y: 28, duration: flyMs, easing: cubicOut, opacity: 0 }}>
 			<div class="flex items-center gap-4">
@@ -557,6 +563,17 @@
 					<p class="text-[14px] font-semibold">{t('player.now_playing')}</p>
 				{/if}
 			</div>
+			{#if currentSong && !episode && !landscape}
+				<button
+					type="button"
+					onclick={() => togglePanel('comments')}
+					aria-label="Comments"
+					aria-pressed={panel === 'comments'}
+					class="flex size-11 items-center justify-center rounded-full active:bg-foreground/10 {panel === 'comments' ? 'text-primary' : 'text-foreground/80'}"
+				>
+					<HugeiconsIcon icon={Comment01Icon} strokeWidth={panel === 'comments' ? 2 : 1.8} class="size-[22px]" />
+				</button>
+			{/if}
 			{#if currentSong}
 				<TrackMenu
 					song={currentSong}

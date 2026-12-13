@@ -6,7 +6,7 @@ export const phone = $state({
 	/** The slide-out drawer with the Mac sidebar's contents. */
 	drawer: false,
 	/** What covers the artwork in Now Playing, or null for the artwork itself. */
-	panel: null as null | 'lyrics' | 'queue' | 'artist'
+	panel: null as null | 'lyrics' | 'queue' | 'artist' | 'comments'
 });
 
 /** The four tabs. Personal library is the fourth: it is the one place that is only FOF's (the

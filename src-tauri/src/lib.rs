@@ -1860,6 +1860,8 @@ pub fn run() {
             fof_native::fof_notify_schedule,
             fof_native::fof_notify_clear,
             fof_native::fof_network_kind,
+            fof_native::fof_eq_get,
+            fof_native::fof_eq_set,
             commands::open_external,
             commands::quit_app,
             commands::diagnostics,

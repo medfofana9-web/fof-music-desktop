@@ -195,6 +195,7 @@ final class FofAudio: NSObject {
         let item = AVPlayerItem(asset: AVURLAsset(url: url, options: options))
         item.audioTimePitchAlgorithm = .timeDomain
         item.preferredForwardBufferDuration = 30
+        FofEQ.attach(to: item) // five-band equalizer (FofEQ.swift); a flat curve passes audio untouched
         let id = ObjectIdentifier(item)
         gains[id] = Float(pow(10, gainDb / 20))
         itemObservers[id] = item.observe(\.status, options: [.new]) { [weak self] it, _ in

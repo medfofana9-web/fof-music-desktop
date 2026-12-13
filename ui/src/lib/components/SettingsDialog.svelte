@@ -74,6 +74,7 @@
 	import { listDrafts } from '$lib/lyricsedit';
 	import EnhancedLyricsSettings from '$lib/components/EnhancedLyricsSettings.svelte';
 	import LanguagePicker from '$lib/components/LanguagePicker.svelte';
+	import PhoneEqualizer from '$lib/components/phone/PhoneEqualizer.svelte';
 	import { platform } from '$lib/platform.svelte';
 
 	type TabId = SettingsTab;
@@ -1097,6 +1098,12 @@
 							</div>
 						</section>
 					{:else if tab === 'playback'}
+						{#if platform.isPhone}
+							<section class={GROUP}>
+								<h3 class={LABEL}>Equalizer</h3>
+								<div data-settings-card class={CARD}><PhoneEqualizer /></div>
+							</section>
+						{/if}
 						<section class={GROUP}>
 							<h3 class={LABEL}>{t('settings.sections.audio')}</h3>
 							<div data-settings-card class={CARD}>
