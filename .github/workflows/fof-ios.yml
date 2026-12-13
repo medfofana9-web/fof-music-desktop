@@ -178,6 +178,9 @@ jobs:
           $PB -c "Add :NSAppTransportSecurity:NSAllowsArbitraryLoadsForMedia bool true" "$PLIST"
           $PB -c "Add :UIStatusBarStyle string UIStatusBarStyleLightContent" "$PLIST" 2>/dev/null || true
           $PB -c "Add :ITSAppUsesNonExemptEncryption bool false" "$PLIST" 2>/dev/null || true
+          # Dark like the Mac app, whatever the phone's own appearance setting is.
+          $PB -c "Delete :UIUserInterfaceStyle" "$PLIST" 2>/dev/null || true
+          $PB -c "Add :UIUserInterfaceStyle string Dark" "$PLIST"
           plutil -p "$PLIST" | tee "$GITHUB_WORKSPACE/out/logs/Info.plist.txt"
           grep -n "PRODUCT_BUNDLE_IDENTIFIER\|PRODUCT_NAME" project.yml || true
 

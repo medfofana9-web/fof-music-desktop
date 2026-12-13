@@ -114,6 +114,7 @@ pub fn decode_to_wav(
 
 #[cfg(target_os = "ios")]
 extern "C" {
+    fn fof_app_ready();
     fn fof_audio_load(
         url: *const c_char,
         headers_json: *const c_char,
@@ -277,6 +278,8 @@ impl Player {
         }
         let (tx, rx) = unbounded_channel();
         *TX.lock().unwrap() = Some(tx);
+        // Swift: dark full-screen window around the web view, audio session ready (FofChrome.swift).
+        unsafe { fof_app_ready() };
         Ok(Player {
             events: Some(rx),
             params: Mutex::new(Params { speed: 1.0, semitones: 0, reverb: Reverb::default() }),

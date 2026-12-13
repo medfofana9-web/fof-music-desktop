@@ -16,14 +16,18 @@ export const TAB_ROOTS = ['/', '/search', '/library', '/personal'] as const;
 
 /** Top-level pages: the header shows the drawer button, and a left-edge swipe opens the drawer.
  *  Everything else is a pushed page: a back button, and the edge swipe goes back. */
+/** The webview can open the app at /index.html (or with a trailing slash); that is Home. */
+const normal = (path: string) => (path === '/index.html' || path === '' ? '/' : path.length > 1 ? path.replace(/\/$/, '') : path);
+
 export const isRootPath = (path: string) =>
-	(TAB_ROOTS as readonly string[]).includes(path) || path === '/stats';
+	(TAB_ROOTS as readonly string[]).includes(normal(path)) || normal(path) === '/stats';
 
 export const isRoot = () => isRootPath(page.url.pathname);
 
 /** The tab a path belongs to, for the tab bar's highlight. Pushed pages keep the tab they came from. */
 let lastTab = '/'; // plain, not $state: written while the tab bar derives from it
 export function activeTab(path: string): string {
+	path = normal(path);
 	const hit = (TAB_ROOTS as readonly string[]).find((r) =>
 		r === '/' ? path === '/' : path === r || path.startsWith(r + '/')
 	);
