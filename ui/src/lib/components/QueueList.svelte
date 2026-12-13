@@ -318,7 +318,6 @@
 					song={item}
 					index={i}
 					active={i === playback.queue.currentIndex}
-					hideRating
 					onplay={() => play(i)}
 					onAdd={() => openAddToPlaylist(item)}
 					onRemove={canReorder && i !== playback.queue.currentIndex

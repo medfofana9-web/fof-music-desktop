@@ -301,7 +301,8 @@ export function startYtOffline() {
 	api.libraryHooks.added = (listId, song) => {
 		if (!isVideoId(song.video_id)) return;
 		const key = listKey(listId);
-		if (key === 'LM' && yt.prefs.keepLibrary && !collectionOf('LM')) {
+		if (key === 'LM' && !collectionOf('LM')) {
+			// A like always downloads, whether or not the whole library is kept offline.
 			void keep({ id: 'LM', kind: 'liked', title: 'Liked songs', auto: true }, [song]).then(soon);
 			return;
 		}

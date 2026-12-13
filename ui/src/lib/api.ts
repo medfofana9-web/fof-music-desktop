@@ -2007,3 +2007,15 @@ export const setAutoBackup = (schedule: AutomaticBackupSchedule) =>
 	invoke<void>('set_auto_backup', { schedule });
 export const syncAutoBackupWebPrefs = (web: Record<string, string>, restored: boolean) =>
 	invoke<void>('sync_auto_backup_web_prefs', { web, restored });
+
+// --- Listen (src-tauri/src/listen.rs): name the song playing around you ------------------------
+export interface ListenMatch {
+	title: string;
+	artist: string;
+	album?: string;
+	cover?: string;
+	isrc?: string;
+	link?: string;
+}
+export const listenIdentify = () => invoke<ListenMatch | null>('listen_identify');
+export const listenCancel = () => invoke<void>('listen_cancel');

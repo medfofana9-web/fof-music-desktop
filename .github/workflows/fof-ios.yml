@@ -187,6 +187,9 @@ jobs:
           # Dark like the Mac app, whatever the phone's own appearance setting is.
           $PB -c "Delete :UIUserInterfaceStyle" "$PLIST" 2>/dev/null || true
           $PB -c "Add :UIUserInterfaceStyle string Dark" "$PLIST"
+          # Listen (FofListen.swift) asks for the microphone with this sentence.
+          $PB -c "Delete :NSMicrophoneUsageDescription" "$PLIST" 2>/dev/null || true
+          $PB -c "Add :NSMicrophoneUsageDescription string FOF Music listens for a few seconds to name the song playing around you." "$PLIST"
           plutil -p "$PLIST" | tee "$GITHUB_WORKSPACE/out/logs/Info.plist.txt"
           grep -n "PRODUCT_BUNDLE_IDENTIFIER\|PRODUCT_NAME" project.yml || true
 

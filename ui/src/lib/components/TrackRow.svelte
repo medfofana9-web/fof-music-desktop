@@ -7,8 +7,6 @@
 		PauseIcon,
 		PlayIcon,
 		PlayListAddIcon,
-		ThumbsDownIcon,
-		ThumbsUpIcon,
 		VolumeHighIcon
 	} from '@hugeicons/core-free-icons';
 	import LogoMark from './LogoMark.svelte';
@@ -226,9 +224,7 @@
 		<!-- Liked wears the accent; disliked fills plain, since the accent reads as approval. -->
 		<HugeiconsIcon
 			{icon}
-			class="h-4 w-4 {rated === want
-				? `fill-current ${want === 'like' ? 'text-primary' : 'text-foreground'}`
-				: ''}"
+			class="h-4 w-4 {rated === want ? 'fill-current text-foreground' : ''}"
 		/>
 	</button>
 {/snippet}
@@ -497,14 +493,10 @@
 			     don't shift sideways when the pointer arrives. `group-focus-within`, not the button's own
 			     `focus-within`: a hidden element can't take focus, so the row (which is focusable) is
 			     what has to reveal it before Tab can reach it. -->
-			<div
-				data-rating
-				class="flex items-center gap-0.5 {rated === 'indifferent'
-					? 'invisible group-focus-within:visible group-hover:visible'
-					: ''}"
-			>
-				{@render rateButton(ThumbsUpIcon, 'like', t('common.like'))}
-				{@render rateButton(ThumbsDownIcon, 'dislike', t('common.dislike'))}
+			<!-- One heart on every row, always there: tap to like (it lands in your songs and downloads).
+			     Dislike lives in the row's ⋯ menu. Same on the Mac and the iPhone. -->
+			<div data-rating class="flex items-center">
+				{@render rateButton(FavouriteIcon, 'like', t('common.like'))}
 			</div>
 		{/if}
 		<!-- Under a column header the checkmark sits by the duration, the thumbs that only show on

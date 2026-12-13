@@ -18,6 +18,7 @@
 	import MiniBar from './MiniBar.svelte';
 	import Drawer from './Drawer.svelte';
 	import PhoneNowPlaying from './PhoneNowPlaying.svelte';
+	import ListenView from '../ListenView.svelte';
 	import { goBack, isRootPath, phone } from './phone.svelte';
 	import { pageArrive } from '$lib/motion';
 
@@ -187,4 +188,6 @@
 	<TabBar />
 	<Drawer bind:drag={drawerDrag} />
 	{#if np.open && playback.now}<PhoneNowPlaying />{/if}
+	<!-- Listen's sheet sits over everything, the tab bar included. -->
+	<ListenView />
 </div>

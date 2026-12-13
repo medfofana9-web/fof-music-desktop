@@ -30,6 +30,7 @@ mod karaoke;
 mod karaoke_model;
 mod karaoke_runtime;
 mod lastfm;
+mod listen;
 mod limusic;
 mod listenbrainz;
 mod listentogether;
@@ -1866,6 +1867,8 @@ pub fn run() {
             fof_native::fof_eq_get,
             fof_native::fof_eq_set,
             ui_ota::fof_ui_ok,
+            listen::listen_identify,
+            listen::listen_cancel,
             ui_ota::fof_ui_pending,
             ui_ota::fof_ui_apply,
             commands::open_external,
