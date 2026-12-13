@@ -195,6 +195,19 @@
 		}
 	});
 
+	// The URL is the source of truth: if this page was rebuilt with a query in its address but no
+	// results on screen (a remount mid-search), run the search again instead of showing the browse page.
+	$effect(() => {
+		const q = page.url.searchParams.get('q') ?? '';
+		if (!q || res || searching || error) return;
+		untrack(() => {
+			if (latest === q && searched === q) return;
+			query = q;
+			latest = '';
+			runSearch();
+		});
+	});
+
 	// --- Albums / Artists / Playlists tabs: a filtered search of their own, fetched on open ----------
 	let cards = $state<BrowseItem[]>([]);
 	let cardsLoading = $state(false);

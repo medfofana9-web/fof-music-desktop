@@ -7,7 +7,7 @@
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import {
 		FavouriteIcon,
-		HeadphonesIcon,
+		Download04Icon,
 		ListRestartIcon,
 		UserMultiple02Icon,
 		Add01Icon,
@@ -16,7 +16,7 @@
 	import { LIKED_MUSIC_ID, ON_REPEAT_ID, type BrowseItem } from '$lib/api';
 	import { openItem } from '$lib/browse';
 	import { openNewPlaylist } from '$lib/player.svelte';
-	import { data as fofData, library as fofLibrary } from '$lib/fof.svelte';
+	import { yt } from '$lib/fof/ytOffline.svelte';
 	import { thumb } from '$lib/thumb';
 	import { t } from '$lib/i18n.svelte';
 	import LogoMark from '../LogoMark.svelte';
@@ -50,10 +50,15 @@
 			go: () => (liked ? openItem(liked) : goto('/playlist/' + LIKED_MUSIC_ID))
 		},
 		{
-			label: 'Personal',
-			sub: fofLibrary.owner ? `${fofData.songs.length.toLocaleString()} songs` : 'Your own music',
-			icon: HeadphonesIcon,
-			go: () => goto('/personal')
+			// LiMusic's Downloads card: where "Keep library downloaded" lives. Personal has its own tab.
+			label: 'Downloads',
+			sub: Object.keys(yt.done).length
+				? `${Object.keys(yt.done).length.toLocaleString()} songs`
+				: yt.prefs.keepLibrary
+					? 'Downloading your library'
+					: 'Keep music offline',
+			icon: Download04Icon,
+			go: () => goto('/fof/downloads')
 		},
 		{
 			label: 'On Repeat',

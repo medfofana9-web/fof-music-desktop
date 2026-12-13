@@ -2230,6 +2230,19 @@ export function initApp(mini = false): () => void {
 		}),
 		api.onLocalChanged(forgetLocal), // a local file turned out to be gone — drop it everywhere
 		api.onAuthChanged((a) => {
+			// On the phone a background session refresh re-announces the same account; rebuilding
+			// the page then would throw away a search or scroll position for nothing.
+			const prev = auth.account;
+			if (
+				platform.isPhone &&
+				prev &&
+				prev.signedIn === a.signedIn &&
+				(prev.channelId ?? prev.handle ?? prev.email) === (a.channelId ?? a.handle ?? a.email) &&
+				!!prev.selectionRequired === !!a.selectionRequired
+			) {
+				auth.account = a;
+				return;
+			}
 			auth.account = a;
 			resetLibraryForAccount();
 			// Signing out doesn't empty the library: On Repeat and anything saved on this machine

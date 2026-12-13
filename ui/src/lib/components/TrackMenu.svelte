@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { platform } from '$lib/platform.svelte';
 	// The ⋯ options menu shared by TrackRow (inline trigger) and MediaCard (overlay trigger).
 	// Right-clicking anywhere in the surrounding `[data-ctx]` element opens the same menu at the
 	// pointer (see `ctxHost`), which is what a track row's whole surface is for.
@@ -410,7 +411,8 @@
 				<HugeiconsIcon icon={PencilEdit02Icon} class="h-4 w-4" /> {t('player.edit_scrobble')}
 			</button>
 		{/if}
-		{#if linksOnly}
+		{#if linksOnly && !platform.isPhone}
+			<!-- Not on iPhone: AVPlayer changes speed only (pitch and reverb are mpv filters). -->
 			<button
 				class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/10"
 				onclick={(e) => run(e, () => (ui.tempoPitchOpen = true))}
