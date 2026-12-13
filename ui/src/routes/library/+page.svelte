@@ -5,6 +5,8 @@
 </script>
 
 <script lang="ts">
+	import OfflineView from '$lib/components/OfflineView.svelte';
+	import { isNetworkError } from '$lib/fof/ytOffline.svelte';
 	import { platform } from '$lib/platform.svelte';
 	import { onMount, untrack } from 'svelte';
 	import { page } from '$app/state';
@@ -238,6 +240,9 @@
 			<Tabs.Trigger value="all">
 				<HugeiconsIcon icon={SquareStackIcon} class="h-4 w-4" /> {t('common.all')}
 			</Tabs.Trigger>
+			<Tabs.Trigger value="songs">
+				<HugeiconsIcon icon={MusicNote01Icon} class="h-4 w-4" /> {t('library.songs_tab')}
+			</Tabs.Trigger>
 			<Tabs.Trigger value="playlists">
 				<HugeiconsIcon icon={Playlist02Icon} class="h-4 w-4" /> {t('library.playlists_tab')}
 			</Tabs.Trigger>
@@ -246,9 +251,6 @@
 			</Tabs.Trigger>
 			<Tabs.Trigger value="artists">
 				<HugeiconsIcon icon={UserSharingIcon} class="h-4 w-4" /> {t('library.artists_tab')}
-			</Tabs.Trigger>
-			<Tabs.Trigger value="songs">
-				<HugeiconsIcon icon={MusicNote01Icon} class="h-4 w-4" /> {t('library.songs_tab')}
 			</Tabs.Trigger>
 			<Tabs.Trigger value="uploads">
 				<HugeiconsIcon icon={CloudUploadIcon} class="h-4 w-4" /> {t('library.uploads_tab')}
@@ -341,7 +343,11 @@
 		{:else if error && !all.length}
 			<!-- Only when there is nothing to fall back on. Now that the grid is cached across visits, a
 			     refresh that fails should leave the library you were looking at on screen. -->
-			<ErrorState message={error} onRetry={load} />
+			{#if isNetworkError(error)}
+				<OfflineView onRetry={load} />
+			{:else}
+				<ErrorState message={error} onRetry={load} />
+			{/if}
 		{:else}
 			<Tabs.Content value="all">
 				{#if tab === 'all' && platform.isPhone && all.length}

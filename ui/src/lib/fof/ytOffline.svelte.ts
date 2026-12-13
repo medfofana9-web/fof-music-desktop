@@ -15,6 +15,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import * as api from '$lib/api';
 import type { SongItem } from '$lib/api';
+import { isUnreachable } from '$lib/neterr';
 import { auth } from '$lib/player.svelte';
 
 export type YtStatus = 'queued' | 'done' | 'failed';
@@ -41,6 +42,8 @@ export type YtCollection = {
 	done: number;
 	total: number;
 	failed: number;
+	/** The collection's videoIds in order (pages are rebuilt from these when offline). */
+	tracks: string[];
 };
 export type YtPrefs = { keepLibrary: boolean; wifiOnly: boolean; capBytes: number };
 type YtState = { prefs: YtPrefs; tracks: YtTrack[]; collections: YtCollection[]; bytes: number; active: string[]; waiting: '' | 'wifi' | 'offline' | 'storage' };
@@ -321,3 +324,35 @@ export function startYtOffline() {
 }
 
 export const fmtGB = (n: number) => (n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : n >= 1e6 ? Math.round(n / 1e6) + ' MB' : n > 0 ? Math.max(1, Math.round(n / 1e3)) + ' KB' : '0 MB');
+
+// --- Offline: pages rebuilt from what is on this iPhone -------------------------------------------
+
+/** A downloaded row as the app's song shape (local artwork first, so covers show with no network). */
+export const offlineSong = (t: YtTrack): SongItem => ({
+	video_id: t.videoId,
+	title: t.title || 'Song',
+	artists: t.artists,
+	album: t.album || undefined,
+	duration: t.duration || undefined,
+	thumbnail: t.art || t.thumbnail || undefined
+});
+
+/** Every downloaded song, newest first. */
+export const offlineSongs = (): SongItem[] =>
+	yt.tracks.filter((t) => t.status === 'done').map(offlineSong);
+
+/** A kept playlist/album/Liked songs, as the downloaded part of it, in its own order. */
+export function offlineCollection(id: string | undefined | null): { c: YtCollection; songs: SongItem[] } | null {
+	const c = collectionOf(id);
+	if (!c) return null;
+	const byId = new Map(yt.tracks.filter((t) => t.status === 'done').map((t) => [t.videoId, t]));
+	const songs = (c.tracks ?? []).flatMap((v) => {
+		const t = byId.get(v);
+		return t ? [offlineSong(t)] : [];
+	});
+	return { c, songs };
+}
+
+/** True when an error from a YouTube call is the network being gone (airplane mode, no signal):
+ *  the same test ErrorState uses to say "No connection". */
+export const isNetworkError = (e: unknown) => !!e && (isUnreachable(String(e)) || /offline|internet connection appears/i.test(String(e)));

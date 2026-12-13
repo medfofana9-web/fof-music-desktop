@@ -32,6 +32,7 @@
 		'/search': () => t('nav.search'),
 		'/library': () => t('nav.library'),
 		'/stats': () => t('nav.stats'),
+		'/foryou': () => 'For You',
 		'/personal': () => 'Personal library',
 		'/history': () => t('nav.history')
 	};

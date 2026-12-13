@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { SparklesIcon } from '@hugeicons/core-free-icons';
+	import OfflineView from '$lib/components/OfflineView.svelte';
+	import { isNetworkError } from '$lib/fof/ytOffline.svelte';
 	import { platform } from '$lib/platform.svelte';
 	import { onMount, untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
@@ -391,6 +394,19 @@
 <div class="relative isolate">
 	<div class="pointer-events-none absolute inset-x-0 top-0 h-[400px]" {@attach watchScroll}></div>
 	<HomeHero />
+	<!-- FOF's taste engine: one quiet row into For You (routes/foryou). -->
+	<a
+		href="/foryou"
+		class="mx-4 mb-3 flex items-center gap-3 rounded-2xl bg-gradient-to-r from-primary/25 via-primary/10 to-transparent px-4 py-3 transition-transform active:scale-[0.99] sm:mx-6 lg:mx-9"
+	>
+		<span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+			<HugeiconsIcon icon={SparklesIcon} class="size-[18px]" />
+		</span>
+		<span class="min-w-0 flex-1">
+			<span class="block text-[15px] font-semibold">For You</span>
+			<span class="block truncate text-[13px] text-muted-foreground">Mixes and playlists made from what you play</span>
+		</span>
+	</a>
 	<!-- The feed's control row: Edit Home, then the mood chips. Sticky, so both
 	     stay reachable while the feed scrolls under them instead of leaving with the header.
 	     Always rendered, even with the chips switched off in Edit home: the button that switches them
@@ -519,7 +535,11 @@
 			{#if loading}
 				{@render shelfSkeletons(3)}
 			{:else if error}
-				<ErrorState message={error} onRetry={() => load(selected)} />
+				{#if isNetworkError(error)}
+					<OfflineView onRetry={() => load(selected)} />
+				{:else}
+					<ErrorState message={error} onRetry={() => load(selected)} />
+				{/if}
 			{:else if !home?.sections.length}
 				<!-- A dead end needs a way out, not a sentence. Signed out, that's the sign-in that fills
 				     this page; signed in, an empty feed is a bad response and retrying usually fixes it. -->

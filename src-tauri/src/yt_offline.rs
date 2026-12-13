@@ -444,6 +444,8 @@ pub struct CollectionRow {
     pub done: usize,
     pub total: usize,
     pub failed: usize,
+    /// The collection's songs in order, so its page can be rebuilt from downloads offline.
+    pub tracks: Vec<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -495,6 +497,7 @@ fn snapshot() -> YtState {
                     done,
                     total,
                     failed: c.tracks.iter().filter(|v| ix.tracks.get(*v).is_some_and(|t| t.status == Status::Failed)).count(),
+                    tracks: c.tracks.clone(),
                 }
             })
             .collect();

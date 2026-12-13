@@ -1009,6 +1009,9 @@ export const startRadio = (
 	name?: string,
 	start?: number
 ) => invoke<void>('start_radio', { kind, id, name, start });
+/** A radio's songs without playing them (the For You mixes and playlist maker, taste.svelte.ts). */
+export const radioPreview = (kind: 'song' | 'artist' | 'album' | 'playlist', id: string) =>
+	invoke<SongItem[]>('radio_preview', { kind, id });
 export const getAlbum = (id: string) => invoke<AlbumPage>('get_album', { id });
 export const getArtist = (id: string) => invoke<ArtistPage>('get_artist', { id });
 /** Other artists' releases this one is featured on (#456). `songsId` is the page's `topSongsId`. */

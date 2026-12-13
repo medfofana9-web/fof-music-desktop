@@ -20,7 +20,7 @@ export const TAB_ROOTS = ['/', '/search', '/library', '/personal'] as const;
 const normal = (path: string) => (path === '/index.html' || path === '' ? '/' : path.length > 1 ? path.replace(/\/$/, '') : path);
 
 export const isRootPath = (path: string) =>
-	(TAB_ROOTS as readonly string[]).includes(normal(path)) || normal(path) === '/stats';
+	(TAB_ROOTS as readonly string[]).includes(normal(path)) || normal(path) === '/stats' || normal(path) === '/foryou';
 
 export const isRoot = () => isRootPath(page.url.pathname);
 
