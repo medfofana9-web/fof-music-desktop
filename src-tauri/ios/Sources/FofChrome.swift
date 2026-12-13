@@ -62,15 +62,17 @@ private var checking = false
 private var lastReload = Date.distantPast
 private var misses = 0
 
-private func pageAlive(_ web: WKWebView, _ done: @escaping (Bool) -> Void) {
+private func pageAlive(_ web: WKWebView, _ done: @escaping (_ alive: Bool, _ killed: Bool) -> Void) {
     var answered = false
-    web.evaluateJavaScript("document.body && document.body.childElementCount > 0 ? 1 : 0") { result, error in
+    // The phone shell, not just <body>: body always holds SvelteKit's wrapper div, so a page that
+    // came back empty (or never drew) used to count as alive and stayed black.
+    web.evaluateJavaScript("document.querySelector('[data-phone-shell]') ? 1 : 0") { result, error in
         answered = true
-        if let e = error as? WKError, e.code == .webContentProcessTerminated { done(false); return }
-        if error != nil { done(true); return } // a script error is not a dead page
-        done((result as? Int ?? 0) == 1)
+        if let e = error as? WKError, e.code == .webContentProcessTerminated { done(false, true); return }
+        if error != nil { done(true, false); return } // a script error is not a dead page
+        done((result as? Int ?? 0) == 1, false)
     }
-    DispatchQueue.main.asyncAfter(deadline: .now() + 6) { if !answered { done(false) } }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 4) { if !answered { done(false, false) } }
 }
 
 private func checkPages() {
@@ -83,13 +85,14 @@ private func checkPages() {
     }
     guard let web = all.first else { checking = false; return }
     var settled = false
-    pageAlive(web) { alive in
+    pageAlive(web) { alive, killed in
         guard !settled else { return }
         settled = true
         checking = false
-        // A busy page can miss one heartbeat; two in a row (or a terminated process) is a dead page.
-        misses = alive ? 0 : misses + 1
-        if misses >= 2 && Date().timeIntervalSince(lastReload) > 15 {
+        // A busy page can miss one heartbeat; two in a row is a dead page. A terminated web process
+        // is dead at once: reload now instead of leaving the screen black for another round.
+        misses = alive ? 0 : misses + (killed ? 2 : 1)
+        if misses >= 2 && Date().timeIntervalSince(lastReload) > 8 {
             misses = 0
             lastReload = Date()
             NSLog("[FofChrome] page did not answer, reloading")
@@ -108,11 +111,12 @@ public func fof_app_ready() {
             forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main
         ) { _ in
             _ = applyChrome()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { checkPages() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { checkPages() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.3) { checkPages() } // the second look
         }
         // Give the first load time to paint, then keep an eye on it while the app is in front.
         DispatchQueue.main.asyncAfter(deadline: .now() + 12) {
-            Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { _ in checkPages() }
+            Timer.scheduledTimer(withTimeInterval: 2.5, repeats: true) { _ in checkPages() }
         }
     }
 }
