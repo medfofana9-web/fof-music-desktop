@@ -21,7 +21,7 @@
 	<div class="relative px-4 pt-2 pb-10">
 		<div class="flex items-end justify-between gap-3">
 			<div class="min-w-0">
-				{#if eyebrow}<p class="text-[12px] font-semibold tracking-[0.14em] text-primary uppercase">{eyebrow}</p>{/if}
+				{#if eyebrow}<p class="text-[12px] font-semibold tracking-[0.14em] text-foreground/60 uppercase">{eyebrow}</p>{/if}
 				<h1 class="font-heading text-[32px] leading-tight font-bold tracking-tight">{title}</h1>
 			</div>
 			{#if actions}<div class="flex shrink-0 items-center">{@render actions()}</div>{/if}

@@ -818,7 +818,9 @@ const relabelOnRepeat = (item: BrowseItem): BrowseItem =>
 				// The count is Rust's leading number ("20 songs"); left alone if it ever isn't.
 				subtitle: Number.isNaN(parseInt(item.subtitle ?? '', 10))
 					? item.subtitle
-					: t('library.songs_count', { count: parseInt(item.subtitle!, 10) })
+					: parseInt(item.subtitle!, 10) === 1
+						? t('library.songs_count_one')
+						: t('library.songs_count', { count: parseInt(item.subtitle!, 10) })
 			};
 
 /** Same reason as On Repeat: Rust's "12 songs" on a playlist kept on this machine. */

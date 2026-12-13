@@ -420,3 +420,58 @@ html[data-phone] [data-app-main] .card-grid:has(> * .aspect-square.rounded-full)
 	--card-w: calc((100vw - var(--safe-left) - var(--safe-right) - 32px - 28px) / 3);
 	grid-template-columns: repeat(3, minmax(0, 1fr));
 }
+
+/* Toasts: wrap inside the screen, above the mini player and tab bar, never wider than the phone. */
+html[data-phone] [data-toast] {
+	max-width: min(100%, 400px);
+	min-width: 0;
+	overflow-wrap: anywhere;
+	border-radius: 14px;
+	font-size: 15px;
+	line-height: 1.35;
+}
+html[data-phone] div:has(> [data-toast]) {
+	bottom: calc(var(--phone-bottom) + var(--mini-h) + var(--mini-gap) + 12px);
+}
+
+/* The account menu lives in the drawer, which slides with a transform, so `position: fixed` places
+   it against the drawer rather than the screen. On the phone it is a sheet at the drawer's foot. */
+html[data-phone] [data-account-menu] {
+	top: auto !important;
+	left: 12px !important;
+	right: 12px !important;
+	bottom: calc(var(--safe-bottom) + 12px) !important;
+	width: auto !important;
+	max-height: 70%;
+	overflow-y: auto;
+	border-radius: 18px;
+	padding: 18px;
+	font-size: 15px;
+}
+html[data-phone] [data-account-menu] :is(button, a) {
+	min-height: 44px;
+}
+
+/* Search field: the magnifier and clear button sit on the field's own centre line (it is 48px tall),
+   not the form's, which iOS can make taller than the field. */
+html[data-phone] #search-form > :is(svg, button) {
+	top: 24px;
+}
+
+/* Up Next over the artwork's colour wash: the playing row is white and bold on a light glass
+   highlight, so crimson text never sits on a crimson background. */
+html[data-phone] .phone-queue .text-primary:not(svg):not(button) {
+	color: var(--foreground);
+	font-weight: 650;
+}
+html[data-phone] .phone-queue [class*='bg-primary'] {
+	background-color: color-mix(in oklab, var(--foreground) 10%, transparent);
+}
+
+/* Keyboard up: the bottom chrome steps aside instead of floating over the keys. */
+html[data-phone][data-keyboard] :is([data-phone-tabbar], [data-phone-mini]) {
+	opacity: 0;
+	pointer-events: none;
+	transform: translateY(24px);
+	transition: opacity 120ms ease, transform 160ms ease;
+}

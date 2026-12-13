@@ -1486,7 +1486,11 @@ impl AppState {
         duration_secs: i64,
     ) -> Result<PlaybackData, ResolveError> {
         // A local file is its own "stream": no network, no cache, no extraction (local.rs).
-        if video_id.starts_with("FOF:") { return crate::fof::resolve(video_id).await; }
+        // FOF cloud songs and FOFURL: spoken word (Quran, lectures, podcasts, rain). "FOFURL:" does
+        // not start with "FOF:", so it has to be named here too or it falls through to YouTube.
+        if video_id.starts_with("FOF:") || crate::fof::is_spoken(video_id) {
+            return crate::fof::resolve(video_id).await;
+        }
         if let Some(path) = crate::local::song_path(video_id) {
             return crate::local::playback_data(video_id, path).map_err(|_| {
                 // Gone since the last scan. Forget it here rather than at the next scan, and say

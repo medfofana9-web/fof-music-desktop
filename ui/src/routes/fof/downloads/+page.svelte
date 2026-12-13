@@ -136,7 +136,7 @@
 	</button>
 {/snippet}
 
-<FofPage title="Downloads" eyebrow="Your FOF songs" subtitle="Your own songs, kept on this iPhone to play without a connection. Streaming tracks are never downloaded." wash="350 45% 32%">
+<FofPage title="Downloads" subtitle="Your own songs, kept on this iPhone to play without a connection. Streaming tracks are never downloaded." wash="350 45% 32%">
 	<div class="mt-6 rounded-2xl bg-card/70 p-5 ring-1 ring-foreground/[0.06]">
 		<div class="flex items-center gap-2 text-[13px] font-semibold tracking-[0.12em] text-muted-foreground uppercase">
 			<HugeiconsIcon icon={HardDriveIcon} class="size-4 text-primary/80" />On this iPhone

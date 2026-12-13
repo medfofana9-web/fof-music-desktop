@@ -1718,12 +1718,21 @@ export type ToastAction = { label: string; run: () => void };
 // true and the toast would never clear. It also means a repeated message can't cut its own retry short.
 let seq = 0;
 
+/** On the phone, engine errors read as plain sentences: no stream ids, no Rust error text. */
+function phoneWording(msg: string): string {
+	if (!platform.isPhone) return msg;
+	if (/resolve a playable stream|no playable|PlaybackError|stream for /i.test(msg))
+		return "This can't be played right now. Try again in a moment.";
+	// Any id-shaped run (FOFURL base64, video ids glued to text) is noise to a listener.
+	return msg.replace(/\b(?:FOFURL|FOF|LOCAL):[^\s]+/g, '').replace(/\s{2,}/g, ' ').trim();
+}
+
 function show(msg: string, kind: Toast['kind'], action?: ToastAction) {
 	const id = ++seq;
 	// The one chokepoint every `toast.error(String(e))` and every `playback-error` event goes
 	// through, so a dead connection is worded once here instead of at forty call sites. Anything
 	// that isn't a network failure (including every `t()` string passing through) is untouched.
-	ui.toast = { msg: friendlyNetError(msg, t('errors.unreachable')), kind, action };
+	ui.toast = { msg: phoneWording(friendlyNetError(msg, t('errors.unreachable'))), kind, action };
 	// One with a button stays long enough to reach it.
 	setTimeout(
 		() => {

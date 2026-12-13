@@ -56,6 +56,17 @@ if (browser) {
 	};
 	window.addEventListener('resize', update, { passive: true });
 	window.addEventListener('orientationchange', update, { passive: true });
+	// The on-screen keyboard shrinks the visual viewport, not the layout one. While it is up the
+	// phone hides the tab bar and mini player, which would otherwise ride up on top of it.
+	const vv = window.visualViewport;
+	if (vv) {
+		const kb = () =>
+			document.documentElement.toggleAttribute(
+				'data-keyboard',
+				platform.isPhone && window.innerHeight - vv.height > 120
+			);
+		vv.addEventListener('resize', kb, { passive: true });
+	}
 }
 
 /** The user asked the OS for less motion. */

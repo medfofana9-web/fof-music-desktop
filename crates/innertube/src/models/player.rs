@@ -308,6 +308,10 @@ pub fn hls_audio_rendition(master: &str, quality: AudioQuality) -> Option<(i32, 
         .collect();
     // Stable, so the master's own order decides between equals.
     renditions.sort_by_key(|r| !r.2);
+    // On iPhone 233 is HE-AAC, which AVPlayer times at twice its real length: always 234 there.
+    #[cfg(target_os = "ios")]
+    let first = [234, 233];
+    #[cfg(not(target_os = "ios"))]
     let first = if quality == AudioQuality::Low { [233, 234] } else { [234, 233] };
     first
         .iter()
@@ -326,8 +330,15 @@ pub fn find_format(data: &StreamingData, quality: AudioQuality) -> Option<&Forma
         audio = data.formats.iter().flatten().filter(|f| f.is_audio()).collect();
     }
     // AVPlayer has no WebM/Opus demuxer: on iPhone only the MP4 (AAC) and MPEG streams can play.
+    // Itag 139 is HE-AAC: AVPlayer reports twice its real duration (implicit SBR), so the
+    // scrubber and time left come out wrong. 140 (AAC-LC) is always offered beside it.
     #[cfg(target_os = "ios")]
-    audio.retain(|f| !f.mime_type.contains("webm"));
+    {
+        audio.retain(|f| !f.mime_type.contains("webm"));
+        if audio.iter().any(|f| f.itag != 139) {
+            audio.retain(|f| f.itag != 139);
+        }
+    }
     if audio.is_empty() {
         return None;
     }
