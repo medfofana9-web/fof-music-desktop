@@ -76,9 +76,9 @@
     },
     "updater": {
       "endpoints": [
-        "https://github.com/medfofana9-web/fof-music-desktop/releases/latest/download/latest.json"
+        "https://github.com/medfofana9-web/fof-music-desktop/releases/download/fof-mac-latest/latest.json"
       ],
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDk0MENDMzA1NUFGMDI0NTQKUldSVUpQQmFCY01NbENPbW9XOTRvVU9YQ2lCQytOU2RyeDhHNFhkWHlNc1dITkFmbkd1ZTBlM1gK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDE4MTQ2RTM5NDI0NjI5NgpSV1NXWWlTVTQwYUJBWExKV1VHSEMraFBOTXZrUWxldGtkSXR5RW9yZmxOQ1AvazFmUXBoNXluTgo=",
       "windows": {
         "installMode": "passive"
       }
