@@ -11,19 +11,37 @@ export function coverWash(canvas: HTMLCanvasElement, src: string | undefined) {
 	canvas.width = SIZE;
 	canvas.height = SIZE;
 	let token = 0;
+	let current = src;
+	let pending: HTMLImageElement | undefined;
+	const ios = window.__FOF_PLATFORM__ === 'ios';
+	function cancel() {
+		token++;
+		if (pending) {
+			pending.onload = null;
+			pending.onerror = null;
+			pending.removeAttribute('src');
+			pending = undefined;
+		}
+	}
 	function draw(url: string | undefined) {
-		const mine = ++token;
-		if (!url) return;
+		current = url;
+		cancel();
+		const mine = token;
+		if (!url || (ios && document.hidden)) return;
 		const img = new Image();
+		pending = img;
 		img.crossOrigin = 'anonymous';
 		img.onerror = () => {
 			if (img.crossOrigin && mine === token) {
 				img.crossOrigin = null; // some hosts send no CORS headers; drawing still works
 				img.src = url;
+			} else if (mine === token) {
+				pending = undefined;
 			}
 		};
 		img.onload = () => {
 			if (mine !== token) return;
+			pending = undefined;
 			const ctx = canvas.getContext('2d');
 			if (!ctx) return;
 			ctx.imageSmoothingEnabled = true;
@@ -46,11 +64,19 @@ export function coverWash(canvas: HTMLCanvasElement, src: string | undefined) {
 		};
 		img.src = url;
 	}
+	const onVisibility = () => {
+		if (document.hidden) {
+			cancel();
+			canvas.getContext('2d')?.clearRect(0, 0, SIZE, SIZE);
+		} else draw(current);
+	};
+	if (ios) document.addEventListener('visibilitychange', onVisibility);
 	draw(src);
 	return {
 		update: draw,
 		destroy() {
-			token++;
+			cancel();
+			if (ios) document.removeEventListener('visibilitychange', onVisibility);
 		}
 	};
 }
