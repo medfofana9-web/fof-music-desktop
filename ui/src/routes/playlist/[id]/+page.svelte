@@ -1263,8 +1263,8 @@
 							src={backdrop}
 							alt=""
 							class="absolute inset-0 h-full w-full object-cover object-center"
-							class:scale-110={appearance.blurPlaylistHeader || platform.isPhone}
-							style:filter={appearance.blurPlaylistHeader || platform.isPhone ? 'blur(24px)' : undefined}
+							class:scale-110={appearance.blurPlaylistHeader && !platform.isPhone}
+							style:filter={appearance.blurPlaylistHeader && !platform.isPhone ? 'blur(24px)' : undefined}
 						/>
 					{/if}
 					<!-- Fade the cover into the page so the text stays readable: solid at the bottom and on the

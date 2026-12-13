@@ -1509,10 +1509,14 @@ impl AppState {
         // no such folder.
         if let Some(path) = crate::yt_offline::local_copy(video_id) {
             if let Ok(data) = crate::local::playback_data(video_id, &path.to_string_lossy()) {
+                // The length YouTube gave at download time, so the row learns it (backfill_metadata)
+                // and the scrubber and the song's end follow it, not AVPlayer's reading of the file.
+                let duration = crate::yt_offline::stored_seconds(video_id).or(data.duration.clone());
                 return Ok(PlaybackData {
                     is_video: Some(false),
                     is_episode: Some(false),
                     stream_client: "yt-offline".into(),
+                    duration,
                     ..data
                 });
             }

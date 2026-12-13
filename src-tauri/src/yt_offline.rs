@@ -74,6 +74,13 @@ pub fn local_copy(video_id: &str) -> Option<PathBuf> {
     EXTS.iter().map(|e| d.join(format!("{video_id}.{e}"))).find(|p| file_len(p) > 0)
 }
 
+/// The song's length in seconds as YouTube stated it when it was downloaded ("341"), for a play from
+/// the file: the file itself carries no trustworthy length (AVPlayer can time it at twice the song).
+pub fn stored_seconds(video_id: &str) -> Option<String> {
+    with(|ix| ix.tracks.get(video_id).map(|t| t.meta.duration.trim().to_owned()))
+        .filter(|s| s.parse::<i64>().is_ok_and(|n| n > 0))
+}
+
 fn now() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
