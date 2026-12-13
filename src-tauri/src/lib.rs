@@ -2028,9 +2028,24 @@ fn spawn_event_pump(
 ) {
     tauri::async_runtime::spawn(async move {
         let mut throttle = PositionThrottle::new();
+        // iPhone: when AVPlayer times a file at twice the song, the audio runs out halfway along
+        // and the player sits in silence until its own idea of the end. Once the playhead passes
+        // the song's real length, end the track ourselves. (true length, AVPlayer's, already ended)
+        #[cfg(target_os = "ios")]
+        let mut early_end: (f64, f64, bool) = (0.0, 0.0, false);
         while let Some(ev) = events.recv().await {
             match ev {
                 PlayerEvent::Position(p) => {
+                    #[cfg(target_os = "ios")]
+                    {
+                        let (real, player, done) = early_end;
+                        if !done && real > 1.0 && player > real * 1.3 && p >= real + 0.75 {
+                            early_end.2 = true;
+                            tracing::info!(real, player, "AVPlayer ran long, ending the song at its real length");
+                            state.on_track_ended().await;
+                            continue;
+                        }
+                    }
                     // Quiet while the windows show another linked device's playback.
                     if throttle.should_emit(p, std::time::Instant::now()) && !state.showing_remote()
                     {
@@ -2040,7 +2055,11 @@ fn spawn_event_pump(
                 }
                 PlayerEvent::Duration(d) => {
                     #[cfg(target_os = "ios")]
-                    let d = state.trusted_duration(d).await;
+                    let d = {
+                        let real = state.trusted_duration(d).await;
+                        early_end = (real, d, false);
+                        real
+                    };
                     if !state.showing_remote() {
                         let _ = app.emit("duration", serde_json::json!({ "duration": d }));
                     }
