@@ -7566,11 +7566,12 @@ pub fn saved_volume(db: &Db) -> i64 {
 /// Crossfade length in seconds, or `None` when it's off. Experimental, so off unless asked for,
 /// and clamped to the range the settings slider offers in case the stored value predates it.
 pub fn saved_crossfade(db: &Db) -> Option<f64> {
-    if db.get_setting("crossfade").as_deref() != Some("true") {
+    // On by default at 3 seconds, like Apple Music's crossfade; "false" turns it off.
+    if db.get_setting("crossfade").as_deref() == Some("false") {
         return None;
     }
     let secs = db.get_setting("crossfade_secs").and_then(|s| s.parse::<f64>().ok());
-    Some(secs.filter(|s| s.is_finite()).unwrap_or(5.0).clamp(1.0, 10.0))
+    Some(secs.filter(|s| s.is_finite()).unwrap_or(3.0).clamp(1.0, 10.0))
 }
 
 /// Karaoke cache size limit in megabytes (default 2048, valid range 512..=20480).
