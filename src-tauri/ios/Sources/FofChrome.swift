@@ -31,7 +31,19 @@ private func applyChrome() -> Bool {
         guard let ws = scene as? UIWindowScene else { continue }
         for window in ws.windows {
             let pages = webViews(in: window)
-            if let main, !pages.contains(where: { $0 === main }), !pages.isEmpty {
+            if pages.isEmpty {
+                // THE black screen (found Dec 13 2026 from the simulator log): iOS keeps its own
+                // transparent windows above the app (keyboard and text effects, level 10). This code
+                // used to paint every window dark, so that empty top window became a dark sheet over
+                // the whole app whenever it came back to the foreground. Never colour a window that
+                // holds no page of ours, and undo the paint if an earlier pass left it.
+                if window.backgroundColor == ink { window.backgroundColor = .clear }
+                if window.rootViewController?.view.backgroundColor == ink {
+                    window.rootViewController?.view.backgroundColor = .clear
+                }
+                continue
+            }
+            if let main, !pages.contains(where: { $0 === main }) {
                 // A window that only holds helper pages (Tauri gives each webview window its own
                 // UIWindow on iPhone). It must never paint over the app: clear, below, untouchable.
                 window.backgroundColor = .clear
@@ -299,24 +311,6 @@ private func describeScreen() {
     }
 }
 
-// WebKit sometimes keeps a live page but never presents it again after the app was in the
-// background (the screen stays the window colour). Taking the page out of the window and putting it
-// straight back makes WebKit re-attach its drawing; a half-point frame change forces a new layout.
-private func forceRepaint(_ web: WKWebView) {
-    guard let host = web.superview else { return }
-    let frame = web.frame
-    let index = host.subviews.firstIndex(of: web) ?? host.subviews.count
-    web.frame = frame.insetBy(dx: 0, dy: 0.5)
-    host.layoutIfNeeded()
-    web.removeFromSuperview()
-    host.insertSubview(web, at: min(index, host.subviews.count))
-    web.frame = frame
-    host.bringSubviewToFront(web)
-    host.layoutIfNeeded()
-    nudge(web)
-    NSLog("[FofChrome] forced repaint")
-}
-
 @_cdecl("fof_app_ready")
 public func fof_app_ready() {
     DispatchQueue.main.async {
@@ -351,9 +345,6 @@ public func fof_app_ready() {
             NSLog("[FofChrome] foreground")
             describeScreen()
             if let mainWindow = mainPage()?.window, !mainWindow.isKeyWindow { mainWindow.makeKeyAndVisible() }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                if let web = mainPage() { forceRepaint(web) }
-            }
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) { describeScreen() }
             checkPages()
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { checkPages() }
