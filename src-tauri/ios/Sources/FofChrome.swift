@@ -65,6 +65,60 @@ private var wasBackgrounded = false
 private var comingBack = false
 private var terminationPending = false
 private var installed = false
+private var diagnosticLines: [String] = UserDefaults.standard.stringArray(forKey: "fof.resume.diagnostics") ?? []
+private weak var diagnosticButton: UIButton?
+
+private func trace(_ message: String) {
+    let line = "\(Date()): \(message)"
+    NSLog("[FofChrome] %@", line)
+    diagnosticLines.append(line)
+    diagnosticLines = Array(diagnosticLines.suffix(100))
+    UserDefaults.standard.set(diagnosticLines, forKey: "fof.resume.diagnostics")
+}
+
+private final class ResumeDiagnostics: NSObject {
+    static let shared = ResumeDiagnostics()
+    @objc func show() {
+        guard let root = diagnosticButton?.window?.rootViewController else { return }
+        var presenter = root
+        while let next = presenter.presentedViewController { presenter = next }
+        let report = diagnosticLines.joined(separator: "\n")
+        let alert = UIAlertController(title: "FOF Resume Diagnostics", message: diagnosticLines.suffix(8).joined(separator: "\n"), preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "Copy full report", style: .default) { _ in UIPasteboard.general.string = report })
+        alert.addAction(UIAlertAction(title: "Reload interface", style: .default) { _ in
+            if let web = mainPage() {
+                lastReload = .distantPast
+                recover(web, reason: "manual-diagnostic-reload")
+            }
+        })
+        alert.addAction(UIAlertAction(title: "Close", style: .cancel))
+        presenter.present(alert, animated: true)
+    }
+}
+
+private func installDiagnosticButton() {
+    guard let window = mainPage()?.window else { return }
+    if let button = diagnosticButton, button.superview === window {
+        window.bringSubviewToFront(button)
+        return
+    }
+    let button = UIButton(type: .system)
+    button.setTitle("DBG", for: .normal)
+    button.setTitleColor(.white, for: .normal)
+    button.backgroundColor = UIColor(white: 0.2, alpha: 0.95)
+    button.layer.cornerRadius = 8
+    button.translatesAutoresizingMaskIntoConstraints = false
+    button.addTarget(ResumeDiagnostics.shared, action: #selector(ResumeDiagnostics.show), for: .touchUpInside)
+    window.addSubview(button)
+    NSLayoutConstraint.activate([
+        button.trailingAnchor.constraint(equalTo: window.safeAreaLayoutGuide.trailingAnchor, constant: -8),
+        button.topAnchor.constraint(equalTo: window.safeAreaLayoutGuide.topAnchor, constant: 8),
+        button.widthAnchor.constraint(equalToConstant: 48),
+        button.heightAnchor.constraint(equalToConstant: 36)
+    ])
+    diagnosticButton = button
+}
+
 
 private func rememberURL(_ web: WKWebView) {
     if let url = web.url, url.scheme == "tauri", url.host == "localhost" {
@@ -102,7 +156,7 @@ public func fof_chrome_register_main(_ pointer: UnsafeMutableRawPointer?) {
 @_cdecl("fof_chrome_web_process_terminated")
 public func fof_chrome_web_process_terminated() {
     DispatchQueue.main.async {
-        NSLog("[FofChrome] native WebContent termination callback")
+        trace("WebContent terminated")
         terminationPending = true
         if let web = mainPage() { recover(web, reason: "process-terminated") }
     }
@@ -121,7 +175,7 @@ private func recover(_ web: WKWebView, reason: String) {
     // reload()/reloadFromOrigin() cannot restore a URL WebKit has discarded. Explicit navigation
     // also reinitializes Tauri's embedded frontend; only ever navigate to our own local origin.
     guard let url = lastGoodURL ?? URL(string: "tauri://localhost/") else { return }
-    NSLog("[FofChrome] recovering: %@", reason)
+    trace("recovering: " + reason)
     web.load(URLRequest(url: url))
     DispatchQueue.main.asyncAfter(deadline: .now() + 1) { _ = applyChrome() }
 }
@@ -138,7 +192,8 @@ private func pageAlive(_ web: WKWebView, timeout: TimeInterval,
         if let e = error as? WKError, e.code == .webContentProcessTerminated {
             finish(false, true); return
         }
-        if error != nil { finish(false, false); return }
+        if let error { trace("JS error: " + error.localizedDescription); finish(false, false); return }
+        trace("DOM probe: \(String(describing: result))")
         finish((result as? Int ?? 0) == 1, false)
     }
     DispatchQueue.main.asyncAfter(deadline: .now() + timeout) { finish(false, false) }
@@ -203,13 +258,14 @@ private func screenIsFlat(_ web: WKWebView) -> Bool {
         UIGraphicsPopContext()
         return ok
     }
-    guard drawn else { return false } // no picture to judge by: leave it to the heartbeat
+    guard drawn else { trace("surface capture failed"); return false } // no picture to judge by: leave it to the heartbeat
     var lo = 255, hi = 0
     for i in stride(from: 0, to: px.count, by: 4) {
         let v = Int(max(px[i], px[i + 1], px[i + 2]))
         lo = min(lo, v)
         hi = max(hi, v)
     }
+    trace("surface range: \(lo)...\(hi)")
     return hi < 40 && hi - lo < 14
 }
 
@@ -245,6 +301,8 @@ public func fof_app_ready() {
         _ = FofAudio.instance
         applyChromeSoon(20)
         readyAt = Date()
+        trace("diagnostic startup")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { installDiagnosticButton() }
         NotificationCenter.default.addObserver(
             forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
         ) { _ in
@@ -252,12 +310,12 @@ public func fof_app_ready() {
             generation += 1
             checking = false
             if let web = mainPage() { rememberURL(web) }
-            NSLog("[FofChrome] background")
+            trace("background")
         }
         NotificationCenter.default.addObserver(
             forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main
         ) { _ in
-            NSLog("[FofChrome] native memory warning")
+            trace("memory warning")
         }
         NotificationCenter.default.addObserver(
             forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main
@@ -268,7 +326,8 @@ public func fof_app_ready() {
             generation += 1
             checking = false
             comingBack = true
-            NSLog("[FofChrome] foreground")
+            trace("foreground")
+            installDiagnosticButton()
             checkPages()
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { checkPages() }
         }
