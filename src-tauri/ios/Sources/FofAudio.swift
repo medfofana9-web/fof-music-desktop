@@ -79,7 +79,9 @@ private let shared = Shared()
 final class FofAudio: NSObject {
     static let instance = FofAudio()
 
-    private let player = AVQueuePlayer()
+    /// Swapped for a fresh one at each crossfade: the outgoing song finishes on the old player while
+    /// the incoming one starts on this.
+    private var player = AVQueuePlayer()
     /// The item loaded by `load` or reached by an advance, and the lookahead behind it.
     private var current: AVPlayerItem?
     private var next: AVPlayerItem?
@@ -99,6 +101,17 @@ final class FofAudio: NSObject {
     private var resumeAfterInterruption = false
     private var sessionActive = false
 
+    // Crossfade (Settings ▸ Playback): the last seconds of a song overlap the next one's start, as
+    // Apple Music does. 0 is off, and songs then change gaplessly.
+    private var crossfadeSecs = 0.0
+    private var fadingOut: AVQueuePlayer?
+    private var fadeTimer: Timer?
+    // Stall watchdog: a song that never starts (a stream that stopped answering, most often after
+    // the phone sat locked) is retried with a fresh address instead of sitting silent forever.
+    private var watchdog: Timer?
+    private var lastProgress = Date()
+    private var lastProgressPos = -1.0
+
     private override init() {
         super.init()
         player.actionAtItemEnd = .advance
@@ -114,6 +127,9 @@ final class FofAudio: NSObject {
         c.addObserver(self, selector: #selector(mediaServicesReset(_:)), name: AVAudioSession.mediaServicesWereResetNotification, object: nil)
         configureSession()
         NowPlaying.instance.setUpRemoteCommands()
+        let w = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.checkStall() }
+        RunLoop.main.add(w, forMode: .common)
+        watchdog = w
         log("ready")
     }
 
@@ -160,9 +176,15 @@ final class FofAudio: NSObject {
     }
 
     private func tick(_ t: CMTime) {
-        guard current != nil else { return }
+        guard let cur = current else { return }
         let s = t.seconds
         guard s.isFinite else { return }
+        if crossfadeSecs > 0, fadingOut == nil, !paused, !loopOn, let n = next, n.status != .failed {
+            let d = cur.duration.seconds
+            if d.isFinite, d > crossfadeSecs * 2 + 2, d - s <= crossfadeSecs {
+                beginCrossfade()
+            }
+        }
         shared.setClock(s, rate: (!paused && player.timeControlStatus == .playing) ? Double(player.rate) : 0)
         if abs(s - lastPosition) >= 0.001 {
             lastPosition = s
@@ -171,6 +193,7 @@ final class FofAudio: NSObject {
     }
 
     private func applyVolume() {
+        if fadingOut != nil { return } // the fade sets both players' volume itself
         let gain = current.flatMap { gains[ObjectIdentifier($0)] } ?? 1
         player.volume = max(0, min(1, userVolume * gain))
     }
@@ -290,9 +313,100 @@ final class FofAudio: NSObject {
         }
     }
 
+    // MARK: crossfade
+
+    /// The next song starts on a fresh player while this one plays out on the old, the two volumes
+    /// crossing on an equal-power curve. Rust hears `advanced` as at a gapless change, and the
+    /// lookahead it primes next goes in behind the new song.
+    private func beginCrossfade() {
+        guard let outgoing = current, let incoming = next else { return }
+        let outGain = gains[ObjectIdentifier(outgoing)] ?? 1
+        let inGain = gains[ObjectIdentifier(incoming)] ?? 1
+        let old = player
+        old.remove(incoming)
+        old.actionAtItemEnd = .pause
+        if let o = timeObserver { old.removeTimeObserver(o) }
+
+        let fresh = AVQueuePlayer()
+        fresh.actionAtItemEnd = .advance
+        fresh.automaticallyWaitsToMinimizeStalling = true
+        fresh.volume = 0
+        fresh.insert(incoming, after: nil)
+        player = fresh
+        timeObserver = fresh.addPeriodicTimeObserver(
+            forInterval: CMTime(seconds: 0.25, preferredTimescale: 600), queue: .main
+        ) { [weak self] t in self?.tick(t) }
+        fadingOut = old
+        current = incoming
+        next = nil
+        lastPosition = -1
+        startPlayback()
+        emit(.advanced)
+        let d = incoming.duration.seconds
+        if incoming.status == .readyToPlay && d.isFinite && d > 0 { emit(.duration, d) }
+        publishState()
+
+        let total = crossfadeSecs
+        let began = Date()
+        fadeTimer?.invalidate()
+        let timer = Timer(timeInterval: 0.05, repeats: true) { [weak self] tm in
+            guard let self = self else { tm.invalidate(); return }
+            let x = min(1, Date().timeIntervalSince(began) / total)
+            let v = self.userVolume
+            old.volume = max(0, min(1, v * outGain * Float(cos(x * .pi / 2))))
+            fresh.volume = max(0, min(1, v * inGain * Float(sin(x * .pi / 2))))
+            if x >= 1 { self.endCrossfade() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        fadeTimer = timer
+        log("crossfade \(total)s")
+        _ = outgoing
+    }
+
+    /// Done fading, or cut short (pause, a new song, stop): the old player goes quiet for good.
+    private func endCrossfade() {
+        fadeTimer?.invalidate()
+        fadeTimer = nil
+        guard let old = fadingOut else { return }
+        fadingOut = nil
+        old.pause()
+        for item in old.items() { forget(item) }
+        old.removeAllItems()
+        applyVolume()
+    }
+
+    func setCrossfade(_ secs: Double) {
+        crossfadeSecs = secs.isFinite && secs >= 1 ? min(secs, 12) : 0
+        if crossfadeSecs == 0 { endCrossfade() }
+    }
+
+    // MARK: stall watchdog
+
+    private func checkStall() {
+        guard let cur = current, !paused, fadingOut == nil else {
+            lastProgress = Date()
+            return
+        }
+        let pos = currentSeconds()
+        if player.timeControlStatus == .playing || abs(pos - lastProgressPos) > 0.05 {
+            lastProgressPos = pos
+            lastProgress = Date()
+            return
+        }
+        // Waiting on a song that has not moved for 15 seconds: hand it back to Rust as failed, which
+        // fetches a fresh address and starts it again (once), then moves on if that fails too.
+        if Date().timeIntervalSince(lastProgress) > 15 {
+            log("stalled at \(pos)s, status=\(cur.status.rawValue)")
+            lastProgress = Date()
+            failed(cur, "The stream stopped answering.")
+        }
+    }
+
     // MARK: commands (main thread)
 
     func load(_ url: String, _ headers: String, start: Double, paused: Bool, gainDb: Double) {
+        endCrossfade()
+        lastProgress = Date()
         player.removeAllItems()
         if let c = current { forget(c) }
         if let n = next { forget(n) }
@@ -347,11 +461,13 @@ final class FofAudio: NSObject {
 
     func pause() {
         paused = true
+        endCrossfade()
         player.pause()
         publishState()
     }
 
     func stop() {
+        endCrossfade()
         player.pause()
         player.removeAllItems()
         if let c = current { forget(c) }
@@ -717,9 +833,10 @@ public func fof_audio_set_loop(_ on: Bool) {
     onMain { $0.setLoop(on) }
 }
 
-/// Crossfade is not done on iPhone yet; tracks change gaplessly instead.
 @_cdecl("fof_audio_set_crossfade")
-public func fof_audio_set_crossfade(_ secs: Double) {}
+public func fof_audio_set_crossfade(_ secs: Double) {
+    onMain { $0.setCrossfade(secs) }
+}
 
 @_cdecl("fof_audio_clock")
 public func fof_audio_clock() -> Double {

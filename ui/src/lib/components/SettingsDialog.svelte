@@ -460,7 +460,7 @@
 	// Off gives the untouched master, limiter included (#298, #300).
 	const normalizeOn = $derived(settings.normalize_volume !== 'false');
 	// Off by default: experimental, and it runs a second decoder while tracks overlap.
-	const crossfadeOn = $derived(settings.crossfade === 'true');
+	const crossfadeOn = $derived(settings.crossfade !== 'false');
 	// A room carries one track and one position, so an overlap cannot be synced: the backend
 	// suspends the fade for as long as we are in one (`AppState::apply_crossfade`). Say so here,
 	// or it reads as crossfade quietly breaking.
@@ -468,7 +468,7 @@
 	// Clamped like the player clamps it (`set_crossfade`), so a stored value from anywhere but this
 	// slider cannot show a number the audio will not use.
 	const crossfadeSecs = $derived.by(() => {
-		const secs = Number(settings.crossfade_secs ?? '5');
+		const secs = Number(settings.crossfade_secs ?? '3');
 		return Number.isFinite(secs) ? Math.min(10, Math.max(1, secs)) : 5;
 	});
 	const hideVideosOn = $derived(settings.hide_videos === 'true');
