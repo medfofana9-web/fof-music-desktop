@@ -22,13 +22,57 @@ private func webViews(in view: UIView) -> [WKWebView] {
 
 private func applyChrome() -> Bool {
     var touched = false
+    // Dec 13 2026 (the black screen): only the app's own page may be made full screen. The hidden
+    // helper pages (the 1x1 cipher page, built the first time a YouTube song plays) used to be
+    // stretched to fill the window too, every time the app came back to the foreground; with their
+    // dark background they covered the whole app while the music kept playing underneath.
+    let main = mainPage()
     for scene in UIApplication.shared.connectedScenes {
         guard let ws = scene as? UIWindowScene else { continue }
         for window in ws.windows {
+            let pages = webViews(in: window)
+            if pages.isEmpty {
+                // THE black screen (found Dec 13 2026 from the simulator log): iOS keeps its own
+                // transparent windows above the app (keyboard and text effects, level 10). This code
+                // used to paint every window dark, so that empty top window became a dark sheet over
+                // the whole app whenever it came back to the foreground. Never colour a window that
+                // holds no page of ours, and undo the paint if an earlier pass left it.
+                if window.backgroundColor == ink { window.backgroundColor = .clear }
+                if window.rootViewController?.view.backgroundColor == ink {
+                    window.rootViewController?.view.backgroundColor = .clear
+                }
+                continue
+            }
+            if let main, !pages.contains(where: { $0 === main }) {
+                // A window that only holds helper pages (Tauri gives each webview window its own
+                // UIWindow on iPhone). It must never paint over the app: clear, below, untouchable.
+                window.backgroundColor = .clear
+                window.rootViewController?.view.backgroundColor = .clear
+                window.isOpaque = false
+                window.isUserInteractionEnabled = false
+                if window.windowLevel >= (main.window?.windowLevel ?? .normal) {
+                    window.windowLevel = UIWindow.Level(rawValue: (main.window?.windowLevel ?? .normal).rawValue - 1)
+                }
+                for web in pages where web.url?.scheme == "limusicharness" {
+                    web.autoresizingMask = []
+                    web.frame = CGRect(x: 0, y: 0, width: 1, height: 1)
+                }
+                continue
+            }
             window.overrideUserInterfaceStyle = .dark
             window.backgroundColor = ink
             window.rootViewController?.view.backgroundColor = ink
-            for web in webViews(in: window) {
+            for web in pages {
+                if let main, web !== main {
+                    // A helper page (the sign-in page keeps the size it was opened with). If the hidden
+                    // cipher page was already stretched, put it back to a dot so it can't cover the app.
+                    if web.url?.scheme == "limusicharness", web.bounds.width > 1 || web.bounds.height > 1 {
+                        web.autoresizingMask = []
+                        web.frame = CGRect(x: 0, y: 0, width: 1, height: 1)
+                    }
+                    continue
+                }
+                if main == nil, isHelperPage(web) { continue }
                 web.isOpaque = false
                 web.backgroundColor = ink
                 web.scrollView.backgroundColor = ink
@@ -43,6 +87,12 @@ private func applyChrome() -> Bool {
         }
     }
     return touched
+}
+
+// The app's page lives at tauri://localhost; helper pages (cipher harness, sign-in) do not.
+private func isHelperPage(_ web: WKWebView) -> Bool {
+    guard let url = web.url else { return false } // not loaded yet: the app's page at startup
+    return !(url.scheme == "tauri" && url.host == "localhost")
 }
 
 private func applyChromeSoon(_ triesLeft: Int) {
@@ -237,6 +287,30 @@ private func lookAtScreen(_ web: WKWebView, epoch: Int, triesLeft: Int) {
     }
 }
 
+// One line per window and page, so the simulator log shows what is in front after coming back.
+private func describeScreen() {
+    let main = mainPage()
+    for scene in UIApplication.shared.connectedScenes {
+        guard let ws = scene as? UIWindowScene else { continue }
+        for window in ws.windows {
+            NSLog("[FofChrome] window level=%.0f key=%ld hidden=%ld alpha=%.2f frame=%@ bg=%@",
+                  window.windowLevel.rawValue, window.isKeyWindow ? 1 : 0, window.isHidden ? 1 : 0,
+                  window.alpha, NSCoder.string(for: window.frame), String(describing: window.backgroundColor))
+            for web in webViews(in: window) {
+                if web === main {
+                    web.evaluateJavaScript("JSON.stringify({hiddenAttr:document.documentElement.hasAttribute('data-fof-ios-hidden'),docHidden:document.hidden,text:(document.body&&document.body.innerText||'').length,vis:document.visibilityState})") { r, e in
+                        NSLog("[FofChrome]   main page state %@ %@", String(describing: r), String(describing: e))
+                    }
+                }
+                NSLog("[FofChrome]   page main=%ld url=%@ frame=%@ hidden=%ld alpha=%.2f index=%ld/%ld",
+                      web === main ? 1 : 0, web.url?.absoluteString ?? "nil", NSCoder.string(for: web.frame),
+                      web.isHidden ? 1 : 0, web.alpha,
+                      web.superview?.subviews.firstIndex(of: web) ?? -1, web.superview?.subviews.count ?? 0)
+            }
+        }
+    }
+}
+
 @_cdecl("fof_app_ready")
 public func fof_app_ready() {
     DispatchQueue.main.async {
@@ -269,6 +343,9 @@ public func fof_app_ready() {
             checking = false
             comingBack = true
             NSLog("[FofChrome] foreground")
+            describeScreen()
+            if let mainWindow = mainPage()?.window, !mainWindow.isKeyWindow { mainWindow.makeKeyAndVisible() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { describeScreen() }
             checkPages()
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { checkPages() }
         }

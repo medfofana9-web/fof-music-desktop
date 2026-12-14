@@ -256,7 +256,7 @@ jobs:
           xcrun simctl spawn "$UDID" log show --last 6m --style compact \
             --predicate 'process == "FOF Music" OR processImagePath CONTAINS "FOF Music"' \
             > "$OUT/logs/sim-system.log" 2>&1 || true
-          grep -E "FofAudio|readyToPlay|Fatal|panicked|crash" "$OUT/logs/sim-system.log" | tail -80 || true
+          grep -E "FofChrome|FofAudio|readyToPlay|Fatal|panicked|crash" "$OUT/logs/sim-system.log" | tail -80 || true
           DATA="$(xcrun simctl get_app_container "$UDID" "$BUNDLE_ID" data 2>/dev/null || true)"
           if [ -n "$DATA" ]; then
             find "$DATA" -name '*.log*' -maxdepth 6 -print -exec cp {} "$OUT/logs/" \; || true
@@ -266,6 +266,22 @@ jobs:
           tail -120 "$OUT/logs/fof-music.log" 2>/dev/null || true
           # Crash reports, if the app died.
           find ~/Library/Logs/DiagnosticReports -name '*FOF*' -newer "$SIMAPP" -exec cp {} "$OUT/logs/" \; 2>/dev/null || true
+          # The black-screen guard (Dec 13 2026): a screen of one flat colour compresses to a tiny PNG
+          # (about 90 KB at this size); the real app is 1-3 MB. Fail the build instead of passing with
+          # a black screen after coming back to the app.
+          # Results readable through the GitHub API (annotations), without downloading artifacts.
+          summary=$(grep -E "FofChrome" "$OUT/logs/sim-system.log" | sed -E 's/^.*\[FofChrome\]/•/' | tail -40 | tr '\n' '|' | cut -c1-3800)
+          echo "::notice title=FofChrome on return::${summary}"
+          echo "::notice title=Screenshot sizes::$(cd "$OUT/screenshots" && for f in *.png; do printf '%s=%s ' "$f" "$(stat -f%z "$f")"; done)"
+          for shot in 04-song-link-60s 06-resume-12s; do
+            f="$OUT/screenshots/$shot.png"
+            bytes=$(stat -f%z "$f" 2>/dev/null || echo 0)
+            echo "$shot: $bytes bytes"
+            if [ "$bytes" -lt 400000 ]; then
+              echo "::error::$shot.png is a blank screen ($bytes bytes): the app is not drawn"
+              exit 1
+            fi
+          done
 
       - name: Build the Rust library for iPhone
         run: |
