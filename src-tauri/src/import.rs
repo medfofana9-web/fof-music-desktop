@@ -1328,6 +1328,27 @@ async fn make_playlist(
         return Ok((format!("{LOCAL_PLAYLIST_PREFIX}{id}"), rows.len()));
     }
     let client = metadata_client(state).map_err(Halt::Failed)?;
+    // No second copy of a playlist the library already has (an import run twice, or a list made
+    // by hand first): fill the one that's there with only the songs it doesn't hold yet.
+    before_youtube(state, Some(gen), Ask::Search).await?;
+    let want = name.trim().to_lowercase();
+    let existing = state.it.library_playlists(client).await.ok().and_then(|items| {
+        items
+            .into_iter()
+            .find(|i| i.kind == "playlist" && i.title.trim().to_lowercase() == want && i.id.starts_with("VLPL"))
+            .map(|i| i.id)
+    });
+    if let Some(browse_id) = existing {
+        let have: HashSet<String> =
+            current_rows(state, gen, &browse_id).await?.into_iter().map(|(v, _)| v).collect();
+        let ids: Vec<String> = songs
+            .iter()
+            .map(|s| s.video_id.clone())
+            .filter(|v| !have.contains(v))
+            .collect();
+        let added = if ids.is_empty() { Vec::new() } else { add_all(state, Some(gen), &browse_id, &ids).await? };
+        return Ok((browse_id, added.len()));
+    }
     before_youtube(state, Some(gen), Ask::Write).await?;
     let id = state.it.create_playlist(client, name).await.map_err(|e| halt_for(state, e))?;
     let browse_id = format!("VL{id}");

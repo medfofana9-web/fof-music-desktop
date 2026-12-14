@@ -15,9 +15,11 @@
 		addSongsToPlaylist,
 		auth,
 		createLibraryPlaylist,
+		library,
 		toast,
 		ui
 	} from '$lib/player.svelte';
+	import { openItem } from '$lib/browse';
 
 	type Where = 'account' | 'device';
 	// The last pick sticks until changed: someone who keeps their playlists on this machine
@@ -55,6 +57,26 @@
 		creating = true;
 		// Taken now: closing the dialog below clears `ui.newPlaylist`, and the songs with it.
 		const batch = songs;
+		// A name you already have is that playlist, not a second copy of it: songs go into the one
+		// that's there (an add skips what it already holds), and with nothing to add it just opens.
+		const same = library.items.find(
+			(i) => i.kind === 'playlist' && i.title.trim().toLowerCase() === name.toLowerCase()
+		);
+		if (same) {
+			close();
+			try {
+				if (batch.length) await addSongsToPlaylist(same, batch);
+				else {
+					toast(`You already have a playlist called ${same.title}`);
+					openItem(same);
+				}
+			} catch (e) {
+				toast.error(String(e));
+			} finally {
+				creating = false;
+			}
+			return;
+		}
 		try {
 			const item = await createLibraryPlaylist(name, local);
 			close();

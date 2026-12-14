@@ -77,9 +77,23 @@
 	// The walk below starts when the box takes focus, not on the first keystroke, so it runs while
 	// the query is still being typed (#316).
 	let searchOpened = $state(false);
+	// One row per song: the same song liked twice (the album track and its music video, or a
+	// remaster) shows once, the first copy kept.
+	const songKey = (s: SongItem) =>
+		`${s.title.toLowerCase().replace(/\s*[([](official|music video|audio|lyric|lyrics|visualizer|remaster(ed)?)[^)\]]*[)\]]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()}|${s.artists.toLowerCase().split(/[,&]| feat/)[0].trim()}`;
+	const unique = (list: SongItem[]) => {
+		const seen = new Set<string>();
+		return list.filter((s) => {
+			const k = songKey(s);
+			if (seen.has(k)) return false;
+			seen.add(k);
+			return true;
+		});
+	};
 	const byKey = (s: SongItem) => (sort === 'artist' ? s.artists : s.title).trim().toLowerCase();
+	const distinct = $derived(uploads ? songs : unique(songs));
 	const sorted = $derived(
-		sort === 'recent' ? songs : [...songs].sort((a, b) => byKey(a).localeCompare(byKey(b)))
+		sort === 'recent' ? distinct : [...distinct].sort((a, b) => byKey(a).localeCompare(byKey(b)))
 	);
 	const shownSongs = $derived(filterTracks(sorted, query));
 	const letterOf = (s: SongItem) => {
@@ -268,7 +282,7 @@
 			{uploads ? t('library.uploads_tab') : t('common.songs')}
 		</h2>
 		<p class="mt-0.5 text-[13px] text-muted-foreground">
-			{filtering ? line : token ? (uploads ? t('library.every_upload') : 'Every song you like or save') : `${songs.length.toLocaleString()} songs`}
+			{filtering ? line : token ? (uploads ? t('library.every_upload') : 'Every song you like or save') : `${distinct.length.toLocaleString()} songs`}
 		</p>
 		<div class="mt-4 grid max-w-md grid-cols-2 gap-2.5">
 			<button
