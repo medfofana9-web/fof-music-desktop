@@ -145,7 +145,7 @@ jobs:
           set -euo pipefail
           tauri ios init --ci < /dev/null 2>&1 | tee ../out/logs/tauri-ios-init.log
           # Real-sized app icons from the desktop artwork (written into gen/apple).
-          tauri icon icons/icon.png 2>&1 | tail -5 || echo "::warning::tauri icon failed"
+          tauri icon "$( [ -f icons/ios-icon.png ] && echo icons/ios-icon.png || echo icons/icon.png )" 2>&1 | tail -5 || echo "::warning::tauri icon failed"
           cd gen/apple
           PROJ="$(ls -d *.xcodeproj | head -1)"
           NAME="${PROJ%.xcodeproj}"
