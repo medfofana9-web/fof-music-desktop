@@ -853,6 +853,9 @@ fn set_waiting(state: &AppState, gen: u64, until: Option<i64>) {
 
 fn finish(state: &AppState, gen: u64, phase: Phase, message: Option<String>) {
     if with_job(gen, |j| {
+        if matches!(phase, Phase::Done | Phase::Cancelled) && j.update_of.is_none() && !j.auto {
+            state.db.set_setting(RESUME_KEY, "");
+        }
         j.phase = phase;
         j.waiting_until = None;
         j.message = message;
@@ -922,6 +925,57 @@ pub fn read_file(bytes: &[u8], name: &str) -> Result<Preview, String> {
     Ok(keep(spotify::read_file(bytes, name)?))
 }
 
+const RESUME_KEY: &str = "import.resume";
+
+/// Is an import (not a playlist update) under way? The updater holds an install until it isn't,
+/// so the app doesn't restart in the middle of one.
+pub fn busy() -> bool {
+    IMPORT.lock().unwrap().job.as_ref().is_some_and(|j| (j.running() || j.phase == Phase::Review) && j.update_of.is_none() && !j.auto)
+}
+
+/// At launch: an import the app was closed or restarted in the middle of starts again with the
+/// same lists. Songs already matched come straight from the cache, so it catches up at once and
+/// carries on where it stopped.
+pub fn resume(state: Arc<AppState>) {
+    let Some(json) = state.db.get_setting(RESUME_KEY).filter(|j| !j.is_empty()) else { return };
+    let Ok(lists) = serde_json::from_str::<Vec<SourceList>>(&json) else {
+        state.db.set_setting(RESUME_KEY, "");
+        return;
+    };
+    if lists.is_empty() {
+        return;
+    }
+    tauri::async_runtime::spawn(async move {
+        // Let the app finish starting (sign-in, the window listening for progress) first.
+        tokio::time::sleep(std::time::Duration::from_secs(8)).await;
+        let n = lists.len();
+        {
+            let mut g = IMPORT.lock().unwrap();
+            if g.job.as_ref().is_some_and(Job::running) {
+                return;
+            }
+            g.pending = Some(spotify::Library { lists });
+            g.read += 1;
+        }
+        loop {
+            match start(&state, (0..n).collect()) {
+                Ok(_) => {
+                    tracing::info!(lists = n, "import: resumed after a restart");
+                    return;
+                }
+                Err(e) if e == "busy" => return,
+                Err(_) => {
+                    // A YouTube cooldown: wait it out, then go on.
+                    let wait = cooldown(&state)
+                        .map(|until| (until - now_secs()).max(30) as u64)
+                        .unwrap_or(60);
+                    tokio::time::sleep(std::time::Duration::from_secs(wait)).await;
+                }
+            }
+        }
+    });
+}
+
 // --- matching phase ------------------------------------------------------------------------------
 
 /// Start matching the picked lists (indices into the last [`Preview`]). Refused while a cooldown
@@ -946,6 +1000,11 @@ pub fn start(state: &Arc<AppState>, picked: Vec<usize>) -> Result<Snapshot, Stri
     let picked: Vec<usize> =
         picked.into_iter().filter(|i| *i < lib.lists.len() && !made.contains(i)).collect();
     let lists: Vec<SourceList> = picked.iter().map(|&i| lib.lists[i].clone()).collect();
+    // Kept until the playlists are made (or the import is stopped), so an app restart (an update
+    // installing itself overnight, a crash) picks the import back up instead of losing it.
+    if let Ok(json) = serde_json::to_string(&lists) {
+        state.db.set_setting(RESUME_KEY, &json);
+    }
     let mut job = Job::new(g.gen + 1, lists);
     job.picked = picked;
     job.made = made;
@@ -1087,11 +1146,18 @@ pub fn cancel(state: &AppState) {
         // must not stop the next one.
         Some(j) if j.running() && j.auto => return,
         Some(j) if j.running() => {
+            if j.update_of.is_none() {
+                state.db.set_setting(RESUME_KEY, "");
+            }
             j.phase = Phase::Cancelled;
             j.waiting_until = None;
             j.gen
         }
         _ => {
+            // Putting away an import left at review is choosing not to make those playlists.
+            if g.job.as_ref().is_some_and(|j| j.phase == Phase::Review && j.update_of.is_none()) {
+                state.db.set_setting(RESUME_KEY, "");
+            }
             g.job = None;
             return;
         }

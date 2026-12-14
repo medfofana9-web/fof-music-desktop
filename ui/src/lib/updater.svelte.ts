@@ -2,6 +2,7 @@
 import { openExternal, getSettings } from './api';
 import { toast, playback } from './player.svelte';
 import { platform } from './platform.svelte';
+import { imp } from './import.svelte';
 export const QUIET_INTERVAL_MS = 6 * 60 * 60 * 1000;
 export const updateState = $state({
 	available: null as { version: string; rollback: boolean } | null,
@@ -31,7 +32,11 @@ export async function checkForUpdatesQuiet() {
 	try { if(build && (await getSettings()).update_banner!=='false') await checkRelease(); } catch { /* offline */ }
 	// Updates arrive on their own: with nothing playing the new build installs and the app restarts
 	// into it; mid-song it waits, and the banner offers it instead.
-	if (updateState.available && (!playback.now || playback.paused)) await installUpdate(true);
+	// Never in the middle of an import: the restart would end it. It installs once the playlists
+	// are made (the banner still offers it meanwhile).
+	const s = imp.snapshot;
+	const importing = !!s && !s.update && !s.auto && (s.phase === 'matching' || s.phase === 'creating' || s.phase === 'review');
+	if (updateState.available && !importing && (!playback.now || playback.paused)) await installUpdate(true);
 }
 export async function recheckForUpdates() { await checkForUpdatesQuiet(); }
 export async function checkForUpdatesInteractive() {
