@@ -2071,7 +2071,11 @@ fn spawn_event_pump(
                         if !done && real > 1.0 && player > real * 1.3 && p >= real + 0.75 {
                             early_end.2 = true;
                             tracing::info!(real, player, "AVPlayer ran long, ending the song at its real length");
-                            state.on_track_ended().await;
+                            // Swift moves the player on and answers with Advanced / TrackEnded,
+                            // which advances the queue below. Advancing the queue here instead
+                            // left the old song's silent tail playing under the next song's
+                            // name, and moved the queue a second time when that tail ran out.
+                            state.player.finish_current();
                             continue;
                         }
                     }
@@ -2087,6 +2091,9 @@ fn spawn_event_pump(
                     let d = {
                         let real = state.trusted_duration(d).await;
                         early_end = (real, d, false);
+                        if real < d {
+                            state.player.set_true_length(real);
+                        }
                         real
                     };
                     if !state.showing_remote() {

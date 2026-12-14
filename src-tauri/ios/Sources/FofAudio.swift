@@ -88,6 +88,12 @@ final class FofAudio: NSObject {
     private var gains: [ObjectIdentifier: Float] = [:]
     private var itemObservers: [ObjectIdentifier: NSKeyValueObservation] = [:]
     private var pendingStart: [ObjectIdentifier: Double] = [:]
+    /// The song's real length when Rust knows AVPlayer times it wrong (an HE-AAC stream can come out
+    /// at twice its length, with silence after the music). Crossfade and the end checks use it.
+    private var trueLength: [ObjectIdentifier: Double] = [:]
+    /// Keeps the app awake while the next song is fetched after one ended with nothing behind it,
+    /// so a locked phone moves on instead of being put to sleep between songs.
+    private var bgTask: UIBackgroundTaskIdentifier = .invalid
     private var timeObserver: Any?
 
     private var userVolume: Float = 1
@@ -180,7 +186,7 @@ final class FofAudio: NSObject {
         let s = t.seconds
         guard s.isFinite else { return }
         if crossfadeSecs > 0, fadingOut == nil, !paused, !loopOn, let n = next, n.status != .failed {
-            let d = cur.duration.seconds
+            let d = length(of: cur)
             if d.isFinite, d > crossfadeSecs * 2 + 2, d - s <= crossfadeSecs {
                 beginCrossfade()
             }
@@ -232,6 +238,26 @@ final class FofAudio: NSObject {
         itemObservers.removeValue(forKey: id)?.invalidate()
         gains.removeValue(forKey: id)
         pendingStart.removeValue(forKey: id)
+        trueLength.removeValue(forKey: id)
+    }
+
+    /// AVPlayer's length, or the real one when Rust said it is shorter.
+    private func length(of item: AVPlayerItem) -> Double {
+        let d = item.duration.seconds
+        if let t = trueLength[ObjectIdentifier(item)], !d.isFinite || t < d { return t }
+        return d
+    }
+
+    private func holdAwake() {
+        guard bgTask == .invalid else { return }
+        bgTask = UIApplication.shared.beginBackgroundTask(withName: "fof-next-song") { [weak self] in self?.letSleep() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in self?.letSleep() }
+    }
+
+    private func letSleep() {
+        guard bgTask != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(bgTask)
+        bgTask = .invalid
     }
 
     private func statusChanged(_ item: AVPlayerItem) {
@@ -269,7 +295,7 @@ final class FofAudio: NSObject {
             current = next
             next = nil
             shared.idle = current == nil
-            if current == nil { lastPosition = -1 }
+            if current == nil { lastPosition = -1; holdAwake() }
             applyVolume()
             emit(.trackFailed, 0, message)
             publishState()
@@ -284,33 +310,61 @@ final class FofAudio: NSObject {
 
     @objc private func itemEnded(_ n: Notification) {
         guard let item = n.object as? AVPlayerItem else { return }
-        DispatchQueue.main.async {
-            guard item === self.current else { return }
-            if self.loopOn {
-                self.player.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero)
-                if !self.paused { self.player.play(); self.player.rate = self.rate }
-                self.lastPosition = -1
-                emit(.looped)
-                return
-            }
-            self.forget(item)
-            if let upcoming = self.next {
-                // AVQueuePlayer has already moved on to it.
-                self.current = upcoming
-                self.next = nil
-                self.lastPosition = -1
-                self.applyVolume()
-                emit(.advanced)
-                let d = upcoming.duration.seconds
-                if upcoming.status == .readyToPlay && d.isFinite && d > 0 { emit(.duration, d) }
-            } else {
-                self.current = nil
-                self.lastPosition = -1
-                shared.idle = true
-                emit(.trackEnded)
-            }
-            self.publishState()
+        DispatchQueue.main.async { self.finish(item, natural: true) }
+    }
+
+    /// The song is over: move into the lookahead, or tell Rust the queue ran out. `natural` is
+    /// AVPlayer's own end, where AVQueuePlayer has already moved on. Otherwise the song ended
+    /// early (its real length passed, or it stalled in its last seconds) and the player is moved
+    /// on here, so the screen and the sound never point at different songs.
+    private func finish(_ item: AVPlayerItem, natural: Bool) {
+        guard item === current else { return }
+        if loopOn {
+            player.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero)
+            if !paused { player.play(); player.rate = rate }
+            lastPosition = -1
+            emit(.looped)
+            return
         }
+        if !natural {
+            log("ending early at \(currentSeconds())s of \(length(of: item))s")
+            if next != nil, player.currentItem === item {
+                player.advanceToNextItem()
+            } else {
+                player.remove(item)
+            }
+        }
+        forget(item)
+        lastProgress = Date()
+        lastProgressPos = -1
+        if let upcoming = next {
+            current = upcoming
+            next = nil
+            lastPosition = -1
+            applyVolume()
+            if !paused { startPlayback() }
+            emit(.advanced)
+            let d = upcoming.duration.seconds
+            if upcoming.status == .readyToPlay && d.isFinite && d > 0 { emit(.duration, d) }
+        } else {
+            current = nil
+            lastPosition = -1
+            shared.idle = true
+            holdAwake()
+            emit(.trackEnded)
+        }
+        publishState()
+    }
+
+    /// Rust: the song passed its real length (AVPlayer timed it too long).
+    func finishCurrent() {
+        guard let c = current, fadingOut == nil else { return }
+        finish(c, natural: false)
+    }
+
+    func setTrueLength(_ secs: Double) {
+        guard let c = current, secs.isFinite, secs > 1 else { return }
+        trueLength[ObjectIdentifier(c)] = secs
     }
 
     // MARK: crossfade
@@ -388,8 +442,20 @@ final class FofAudio: NSObject {
             return
         }
         let pos = currentSeconds()
-        if player.timeControlStatus == .playing || abs(pos - lastProgressPos) > 0.05 {
+        if abs(pos - lastProgressPos) > 0.05 {
             lastProgressPos = pos
+            lastProgress = Date()
+            return
+        }
+        // Stuck in its last seconds (the stream ran out just short of the end AVPlayer expected):
+        // the song is over, so move on rather than retry it, which would replay its end in silence.
+        let len = length(of: cur)
+        if len.isFinite, len > 0, pos >= len - 3, Date().timeIntervalSince(lastProgress) > 2 {
+            log("stalled at the end (\(pos)s of \(len)s)")
+            finish(cur, natural: false)
+            return
+        }
+        if player.timeControlStatus == .playing {
             lastProgress = Date()
             return
         }
@@ -427,7 +493,10 @@ final class FofAudio: NSObject {
         }
         applyVolume()
         self.paused = paused
-        if paused { player.pause() } else { startPlayback() }
+        if paused { player.pause(); letSleep() } else {
+            startPlayback()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.letSleep() }
+        }
         publishState()
     }
 
@@ -467,6 +536,7 @@ final class FofAudio: NSObject {
     }
 
     func stop() {
+        letSleep()
         endCrossfade()
         player.pause()
         player.removeAllItems()
@@ -836,6 +906,16 @@ public func fof_audio_set_loop(_ on: Bool) {
 @_cdecl("fof_audio_set_crossfade")
 public func fof_audio_set_crossfade(_ secs: Double) {
     onMain { $0.setCrossfade(secs) }
+}
+
+@_cdecl("fof_audio_finish_current")
+public func fof_audio_finish_current() {
+    onMain { $0.finishCurrent() }
+}
+
+@_cdecl("fof_audio_set_true_length")
+public func fof_audio_set_true_length(_ secs: Double) {
+    onMain { $0.setTrueLength(secs) }
 }
 
 @_cdecl("fof_audio_clock")

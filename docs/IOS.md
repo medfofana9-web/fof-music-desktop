@@ -65,6 +65,8 @@ void fof_audio_set_rate(double rate);           // speed; pitch kept (timePitchA
 void fof_audio_set_gain(double gain_db);        // loudness gain of the item playing (gapless advance re-applies it)
 void fof_audio_set_loop(bool on);
 void fof_audio_set_crossfade(double secs);      // 0 = off
+void fof_audio_finish_current(void);           // end the playing song now (it ran past its real length); answers Advanced / TrackEnded
+void fof_audio_set_true_length(double secs);    // the playing song's real length when AVPlayer's is longer (crossfade and end checks use it)
 double fof_audio_clock(void);                   // current position, -1 when idle
 bool fof_audio_is_idle(void);
 bool fof_audio_is_paused(void);
