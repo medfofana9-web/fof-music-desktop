@@ -1367,6 +1367,7 @@ pub fn run() {
             );
             autopause::spawn(app_state.clone());
             import::spawn_auto_updates(app_state.clone());
+            import::resume(app_state.clone());
 
             // The player view's <video> pulls its bytes from Rust over loopback, so the webview
             // never sees a googlevideo URL (context/11). videoproxy.rs explains why a socket and

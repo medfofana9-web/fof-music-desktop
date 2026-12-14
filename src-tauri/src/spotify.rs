@@ -45,7 +45,7 @@ pub struct SourceTrack {
     pub explicit: Option<bool>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ListKind {
     Playlist,
@@ -54,7 +54,7 @@ pub enum ListKind {
     Liked,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SourceList {
     pub kind: ListKind,
     pub name: String,
