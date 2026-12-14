@@ -1,10 +1,7 @@
 <script lang="ts">
+	import TransportGlyph from './TransportGlyph.svelte';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import {
-		PreviousIcon,
-		NextIcon,
-		PlayIcon,
-		PauseIcon,
 		RepeatIcon,
 		RepeatOne01Icon,
 		Queue01Icon,
@@ -341,7 +338,7 @@
 				</Button>
 			{/if}
 			<Button variant="ghost" size="icon-sm" onclick={() => api.prevTrack()} aria-label={t('player.previous')}>
-				<HugeiconsIcon icon={PreviousIcon} class="h-5 w-5" />
+				<TransportGlyph kind="prev" class="h-5 w-5" />
 			</Button>
 			{#if episode}
 				<Button
@@ -363,12 +360,7 @@
 			>
 				<!-- HugeiconsIcon only re-renders `altIcon`/`showAlt`, not `icon` (frozen at mount) —
 			     so toggle via showAlt, not a ternary on `icon`. -->
-			<HugeiconsIcon
-				icon={PauseIcon}
-				altIcon={PlayIcon}
-				showAlt={playback.paused}
-				class="h-5 w-5"
-			/>
+			<TransportGlyph kind={playback.paused ? 'play' : 'pause'} class="h-[18px] w-[18px]" />
 			</Button>
 			{#if episode}
 				<Button
@@ -381,7 +373,7 @@
 				</Button>
 			{/if}
 			<Button variant="ghost" size="icon-sm" onclick={() => api.nextTrack()} aria-label={t('player.next')}>
-				<HugeiconsIcon icon={NextIcon} class="h-5 w-5" />
+				<TransportGlyph kind="next" class="h-5 w-5" />
 			</Button>
 			<Button
 				variant="ghost"
@@ -533,7 +525,7 @@
 						const now = playback.now!;
 						const run = now.artistRuns?.find((r) => r.id);
 						const id = run?.id ?? now.artistId;
-						if (id) startRadio('artist', id, run?.text ?? now.artists);
+						if (id) startRadio('artist', id, run?.text ?? now.artists, undefined, { keep: true });
 						else startRadio('song', now.videoId, now.title);
 					}}
 					aria-label="Artist radio"

@@ -1935,10 +1935,20 @@ impl AppState {
         id: &str,
         name: Option<String>,
         start: Option<f64>,
+        keep: bool,
     ) -> Result<(), String> {
         if self.lt.is_guest().await {
             self.emit_guest_hint();
             return Ok(());
+        }
+        // "Radio" from the player: the song you're hearing keeps playing, and the radio is laid
+        // in behind it. Never a jump to another track.
+        if keep && kind != "song" && !self.player.is_idle() {
+            if let Some(cur) = self.current_item().await {
+                if !crate::local::is_local_song(&cur.video_id) {
+                    return self.blend_radio_behind(kind, id, &cur, name).await;
+                }
+            }
         }
         // Guarded here rather than in each menu: everything without a YouTube item behind it
         // (files on disk, the locally-built On Repeat) would otherwise reach `/next` as an id
@@ -1986,6 +1996,45 @@ impl AppState {
         self.play_tracks(items, Some(seed_at.unwrap_or(0)), Some(seed), title, false, None, None)
             .await;
         self.queue.lock().await.radio = true;
+        Ok(())
+    }
+
+    /// The player's Radio button: keep the playing song, and queue a blend behind it of the
+    /// artist's radio (the artist and the artists around them) and the playing song's own radio
+    /// (the same sound and era). Fetched together, deduped, songs heard in the last month moved
+    /// back, and no artist twice in a row where it can be helped.
+    async fn blend_radio_behind(
+        self: &std::sync::Arc<Self>,
+        kind: &str,
+        id: &str,
+        cur: &SongItem,
+        name: Option<String>,
+    ) -> Result<(), String> {
+        let song_list = format!("RDAMVM{}", cur.video_id);
+        let (artist, song) = futures_util::future::join(
+            async {
+                let (vid, pl) = self.radio_seed(kind, id).await?;
+                self.fetch_radio(vid.as_deref(), &pl).await
+            },
+            self.fetch_radio(Some(&cur.video_id), &song_list),
+        )
+        .await;
+        let (mut a, seed) = match (artist, &song) {
+            (Ok(r), _) => r,
+            (Err(e), Err(_)) => return Err(e),
+            (Err(_), Ok(_)) => (Vec::new(), song_list.clone()),
+        };
+        let mut b = song.map(|(items, _)| items).unwrap_or_default();
+        a.retain(|i| i.video_id != cur.video_id);
+        b.retain(|i| i.video_id != cur.video_id);
+        self.freshen_radio(&mut a);
+        self.freshen_radio(&mut b);
+        let items = blend_radio(a, b, &cur.artists);
+        if items.is_empty() {
+            return Err("YouTube has no radio for this.".into());
+        }
+        let title = name.or_else(|| Some(cur.artists.clone())).map(|n| format!("{n} Radio"));
+        self.splice_radio(items, seed, title).await;
         Ok(())
     }
 
@@ -6885,6 +6934,40 @@ fn splice_radio_into(
         // A radio's adds already sit right behind the playing track, pinned either way.
         shuffle_upcoming(&mut q.items, cur, false);
     }
+}
+
+/// Interleave two radios (two from the artist's, one from the song's), dedupe, then nudge
+/// apart back-to-back songs by the same lead artist, starting from the one now playing.
+fn blend_radio(a: Vec<SongItem>, b: Vec<SongItem>, playing_artist: &str) -> Vec<SongItem> {
+    let mut seen = HashSet::new();
+    let mut out: Vec<SongItem> = Vec::with_capacity(a.len() + b.len());
+    let (mut a, mut b) = (a.into_iter(), b.into_iter());
+    loop {
+        let mut took = false;
+        for item in [a.next(), a.next(), b.next()].into_iter().flatten() {
+            took = true;
+            if seen.insert(item.video_id.clone()) {
+                out.push(item);
+            }
+        }
+        if !took {
+            break;
+        }
+    }
+    let lead = |s: &str| {
+        s.split([',', '&']).next().unwrap_or("").split(" feat").next().unwrap_or("").trim().to_lowercase()
+    };
+    let mut prev = lead(playing_artist);
+    for i in 0..out.len() {
+        if lead(&out[i].artists) == prev {
+            if let Some(j) = (i + 1..out.len()).find(|&j| lead(&out[j].artists) != prev) {
+                let item = out.remove(j);
+                out.insert(i, item);
+            }
+        }
+        prev = lead(&out[i].artists);
+    }
+    out
 }
 
 /// How many already-played rows an endlessly-extending queue keeps behind the play pointer.

@@ -1619,12 +1619,17 @@ export async function startRadio(
 	kind: 'song' | 'artist' | 'album' | 'playlist',
 	id: string,
 	name?: string,
-	start?: number
+	start?: number,
+	opts: { keep?: boolean } = {}
 ) {
-	toast(t('toasts.starting_radio'));
-	openPlayer();
+	// From the player itself the song keeps playing; the radio slides in behind it quietly.
+	if (!opts.keep) {
+		toast(t('toasts.starting_radio'));
+		openPlayer();
+	}
 	try {
-		await api.startRadio(kind, id, name, start);
+		await api.startRadio(kind, id, name, start, opts.keep);
+		if (opts.keep) toast(`${name ?? 'Artist'} Radio is up next`);
 	} catch (e) {
 		toast.error(String(e));
 	}

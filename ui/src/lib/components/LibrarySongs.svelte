@@ -9,11 +9,9 @@
 	import { onMount } from 'svelte';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import {
-		CloudUploadIcon,
-		MusicNote01Icon,
-		PlayIcon,
 		ShuffleIcon
 	} from '@hugeicons/core-free-icons';
+	import TransportGlyph from './TransportGlyph.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import TrackFilter, { filterTracks } from './TrackFilter.svelte';
 	import TrackRow from './TrackRow.svelte';
@@ -22,7 +20,6 @@
 	import * as api from '$lib/api';
 	import type { SongItem } from '$lib/api';
 	import { getCached, putCached, LIBRARY_SONGS_KEY } from '$lib/pagecache';
-	import { thumb } from '$lib/thumb';
 	import {
 		openAddToPlaylist,
 		openPlayer,
@@ -47,12 +44,18 @@
 	// Cached like every other browse page, so switching tabs (or leaving the Library and coming
 	// back) paints the list instead of refetching it and losing every page you scrolled in.
 	const KEY = $derived(uploads ? 'library:uploads' : LIBRARY_SONGS_KEY);
-	type Cached = { items: SongItem[]; continuation?: string };
+	type Cached = { items: SongItem[]; continuation?: string; phase?: 'liked' | 'saved' };
 
 	// `$state.raw`, same reason as the playlist page: a deep proxy puts every read of every row
 	// through a trap, and this list is as long as someone's library.
 	let songs = $state.raw<SongItem[]>([]);
 	let token = $state<string | undefined>(undefined);
+	// Songs is one list (Dec 13 2026): everything you've liked, then anything saved to the library
+	// that isn't liked, each song once. Liked Music opens here too. `phase` is which of the two the
+	// pager is walking; Uploads stays its own list.
+	let phase = $state<'liked' | 'saved'>('liked');
+	type Sort = 'recent' | 'title' | 'artist';
+	let sort = $state<Sort>('recent');
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 	let loadingMore = $state(false);
@@ -74,7 +77,25 @@
 	// The walk below starts when the box takes focus, not on the first keystroke, so it runs while
 	// the query is still being typed (#316).
 	let searchOpened = $state(false);
-	const shownSongs = $derived(filterTracks(songs, query));
+	const byKey = (s: SongItem) => (sort === 'artist' ? s.artists : s.title).trim().toLowerCase();
+	const sorted = $derived(
+		sort === 'recent' ? songs : [...songs].sort((a, b) => byKey(a).localeCompare(byKey(b)))
+	);
+	const shownSongs = $derived(filterTracks(sorted, query));
+	const letterOf = (s: SongItem) => {
+		const c = byKey(s).charAt(0).toUpperCase();
+		return /[A-Z]/.test(c) ? c : '#';
+	};
+	// The jump strip: one letter per run that exists in the list, in order.
+	const letters = $derived(sort === 'recent' || filtering ? [] : [...new Set(shownSongs.map(letterOf))]);
+	function jump(letter: string) {
+		const i = shownSongs.findIndex((s) => letterOf(s) === letter);
+		if (i < 0) return;
+		if (shown <= i) shown = i + PAGE;
+		requestAnimationFrame(() =>
+			document.querySelector(`[data-song-row="${i}"]`)?.scrollIntoView({ block: 'start' })
+		);
+	}
 	$effect(() => {
 		query; // a narrower list starts from the first page again
 		shown = PAGE;
@@ -93,19 +114,7 @@
 				? t('library.every_upload')
 				: t('library.every_song_saved')
 	);
-	// Four covers for the mosaic. Distinct ones: a library that opens on six tracks off the same
-	// album would otherwise draw the same sleeve four times.
-	const covers = $derived([
-		...new Set(songs.slice(0, 60).flatMap((s) => (s.thumbnail ? [s.thumbnail] : [])))
-	]);
 
-	// A rewritten thumbnail size Google's CDN doesn't serve 404s, and a decorative backdrop has to
-	// degrade to nothing rather than a broken-image glyph (same guard as HomeHero).
-	let artFailed = $state(false);
-	$effect(() => {
-		covers[0]; // re-arm when the artwork changes
-		artFailed = false;
-	});
 
 	// The queue this tab builds. Not a `playFrom`: there is no page behind "the songs in your
 	// library", so it has no business landing in recents or the sidebar's last-played order.
@@ -116,6 +125,7 @@
 		if (cached) {
 			songs = cached.items;
 			token = cached.continuation;
+			phase = cached.phase ?? 'liked';
 			loading = false;
 			return;
 		}
@@ -123,7 +133,7 @@
 	});
 
 	function cache() {
-		putCached(KEY, { items: songs, continuation: token } satisfies Cached);
+		putCached(KEY, { items: songs, continuation: token, phase } satisfies Cached);
 	}
 
 	async function load() {
@@ -131,9 +141,11 @@
 		error = null;
 		moreError = false;
 		try {
-			const page = await api.getPlaylist(BROWSE_ID);
+			phase = 'liked';
+			const page = await api.getPlaylist(uploads ? BROWSE_ID : api.LIKED_MUSIC_ID);
 			songs = page.items;
 			token = page.continuation;
+			if (!uploads && !token) await savedTail();
 			cache();
 		} catch (e) {
 			error = String(e);
@@ -145,6 +157,15 @@
 	// One request at a time, shared: the pager and the filter walk below both ask for "the next
 	// page", and a walk that started while the sentinel's fetch was in flight would otherwise see
 	// no new rows land and give up with pages still unread.
+	// Liked has run out: open the library's saved songs and keep only the ones not already here.
+	async function savedTail() {
+		phase = 'saved';
+		const page = await api.getPlaylist(api.LIBRARY_SONGS_ID);
+		const have = new Set(songs.map((s) => s.video_id));
+		songs = [...songs, ...page.items.filter((s) => !have.has(s.video_id))];
+		token = page.continuation;
+	}
+
 	let inflight: Promise<void> | null = null;
 	function loadMore(): Promise<void> {
 		if (moreError || !token) return Promise.resolve();
@@ -158,9 +179,11 @@
 		try {
 			const more = await api.getPlaylistMore(t!);
 			if (token !== t) return; // reloaded under us
-			songs = [...songs, ...more.items];
+			const have = new Set(songs.map((s) => s.video_id));
+			songs = [...songs, ...more.items.filter((s) => !have.has(s.video_id))];
 			// An empty page would leave the sentinel in view with nothing left to show: that's the end.
 			token = more.items.length ? more.continuation : undefined;
+			if (!token && !uploads && phase === 'liked') await savedTail();
 			cache();
 		} catch {
 			// Stop auto-loading and offer a retry, rather than spinning on a sentinel in view.
@@ -176,7 +199,7 @@
 	// it guards the effect, it shouldn't re-run it).
 	let walking = false;
 	$effect(() => {
-		if ((!filtering && !searchOpened) || !token || moreError || walking) return;
+		if ((!filtering && !searchOpened && sort === 'recent') || !token || moreError || walking) return;
 		walking = true;
 		(async () => {
 			while (token && !moreError) {
@@ -224,7 +247,9 @@
 	function play(start: number | null, shuffle = false) {
 		if (!songs.length) return;
 		openPlayer();
-		api.playPlaylist(songs, start, undefined, SOURCE, shuffle, token);
+		// Only the newest-first order has the rest of the list behind it as pages; a sorted view is
+		// already the whole list.
+		api.playPlaylist(sorted, start, undefined, SOURCE, shuffle, sort === 'recent' ? token : undefined);
 	}
 </script>
 
@@ -236,77 +261,78 @@
 {:else if error}
 	<ErrorState message={error} onRetry={load} />
 {:else}
-	<!-- The header of the list rather than a page header: a rounded band the covers of your own
-	     library tint, so the tab has a face without pretending to be a playlist page. -->
-	<div class="relative mb-4 overflow-hidden rounded-2xl border">
-		<!-- The wash and its fade share one layer (`art-wash` on the wrapper): see HomeHero. -->
-		<div class="art-wash pointer-events-none absolute inset-0 overflow-hidden">
-			{#if covers[0] && !artFailed}
-				<!-- 96px: blur-2xl throws away every detail bigger than a few pixels anyway (HomeHero). -->
-				<img
-					src={thumb(covers[0], 96)}
-					alt=""
-					class="absolute inset-0 h-full w-full scale-110 object-cover opacity-60 blur-2xl"
-					onerror={() => (artFailed = true)}
-				/>
-			{/if}
-			<div class="absolute inset-0 bg-gradient-to-r from-background via-background/80 to-background/40"></div>
+	<!-- Songs, laid out the way Apple Music lays out a library list: the name, how many, two big
+	     buttons, a search field and the order. No banner, no mosaic: the songs are the page. -->
+	<div class="mb-3">
+		<h2 class="font-heading text-[30px] leading-tight font-bold tracking-[-0.02em]">
+			{uploads ? t('library.uploads_tab') : t('common.songs')}
+		</h2>
+		<p class="mt-0.5 text-[13px] text-muted-foreground">
+			{filtering ? line : token ? (uploads ? t('library.every_upload') : 'Every song you like or save') : `${songs.length.toLocaleString()} songs`}
+		</p>
+		<div class="mt-4 grid max-w-md grid-cols-2 gap-2.5">
+			<button
+				class="flex h-11 items-center justify-center gap-2 rounded-xl bg-foreground/[0.07] text-[15px] font-semibold text-[#fa2d48] transition-[transform,opacity] duration-150 active:scale-[0.97] active:opacity-70 disabled:opacity-40 hover:bg-foreground/[0.1]"
+				disabled={!songs.length}
+				onclick={() => play(null)}
+			>
+				<TransportGlyph kind="play" class="size-[15px]" /> {t('player.play')}
+			</button>
+			<button
+				class="flex h-11 items-center justify-center gap-2 rounded-xl bg-foreground/[0.07] text-[15px] font-semibold text-[#fa2d48] transition-[transform,opacity] duration-150 active:scale-[0.97] active:opacity-70 disabled:opacity-40 hover:bg-foreground/[0.1]"
+				disabled={!songs.length}
+				onclick={() => play(null, true)}
+			>
+				<HugeiconsIcon icon={ShuffleIcon} strokeWidth={2.2} class="size-[17px]" /> {t('player.shuffle')}
+			</button>
 		</div>
-		<div class="relative flex flex-wrap items-center gap-4 p-4">
-			{#if covers.length >= 4}
-				<div class="grid h-28 w-28 shrink-0 grid-cols-2 grid-rows-2 overflow-hidden rounded-xl shadow-lg">
-					{#each covers.slice(0, 4) as cover (cover)}
-						<img src={thumb(cover, 400)} alt="" class="h-full w-full object-cover" />
-					{/each}
-				</div>
-			{:else if covers.length}
-				<img src={thumb(covers[0], 400)} alt="" class="h-28 w-28 shrink-0 rounded-xl object-cover shadow-lg" />
-			{:else}
-				<div class="flex h-28 w-28 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-					<HugeiconsIcon icon={uploads ? CloudUploadIcon : MusicNote01Icon} class="h-10 w-10" />
-				</div>
-			{/if}
-			<div class="min-w-0 flex-1">
-				<h2 class="font-heading text-2xl font-bold tracking-tight">
-					{uploads ? t('library.uploads_tab') : t('common.songs')}
-				</h2>
-				<p class="mt-0.5 text-sm text-muted-foreground">
-					{line}
-				</p>
-				<div class="mt-3 flex flex-wrap items-center gap-2">
-					<Button class="gap-2 rounded-full" disabled={!songs.length} onclick={() => play(null, true)}>
-						<HugeiconsIcon icon={ShuffleIcon} class="h-4 w-4" /> {t('common.shuffle_all')}
-					</Button>
-					<Button
-						variant="outline"
-						class="gap-2 rounded-full"
-						disabled={!songs.length}
-						onclick={() => play(null)}
-					>
-						<HugeiconsIcon icon={PlayIcon} class="h-4 w-4" /> {t('common.play_all')}
-					</Button>
-				</div>
-			</div>
+		<div class="mt-3 max-w-md">
 			<TrackFilter
 				bind:value={query}
 				placeholder={t('common.search_your_songs')}
 				onfocus={() => (searchOpened = true)}
 			/>
 		</div>
+		<div class="mt-3 flex gap-2">
+			{#each [['recent', 'Recently added'], ['title', 'Title'], ['artist', 'Artist']] as [k, label] (k)}
+				<button
+					onclick={() => ((sort = k as Sort), (shown = PAGE))}
+					class="rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-colors {sort === k
+						? 'bg-foreground text-background'
+						: 'bg-foreground/[0.07] text-foreground/80 hover:bg-foreground/[0.1]'}"
+				>
+					{label}
+				</button>
+			{/each}
+		</div>
 	</div>
+
+	{#if letters.length > 1}
+		<!-- A–Z, down the right edge, while the list is in name order. -->
+		<nav
+			aria-label="Jump to letter"
+			class="fixed top-1/2 right-[max(2px,var(--safe-right,0px))] z-20 flex -translate-y-1/2 flex-col items-center"
+		>
+			{#each letters as l (l)}
+				<button onclick={() => jump(l)} class="px-1.5 text-[10.5px] leading-[15px] font-semibold text-[#fa2d48]">{l}</button>
+			{/each}
+		</nav>
+	{/if}
 
 	{#if shownSongs.length}
 		<div class="content-in">
 			<!-- Keyed on the id *and* the position: nothing stops the same song sitting in a library
 			     twice, and a repeated key is a crash. -->
 			{#each shownSongs.slice(0, limit ?? shown) as song, i (song.video_id + i)}
+				<div data-song-row={i} class="h-0 scroll-mt-24"></div>
 				<TrackRow
 					{song}
 					index={i}
+					hideHeart={!uploads}
 					lazy
 					active={song.video_id === nowId}
 					inLibraryList={!uploads}
-					onplay={() => play(songs.indexOf(song))}
+					onplay={() => play(sorted.indexOf(song))}
 					onAdd={() => openAddToPlaylist(song)}
 					onRemove={removable(song) ? () => remove(song) : undefined}
 					removeLabel={t('library.remove_from_library')}

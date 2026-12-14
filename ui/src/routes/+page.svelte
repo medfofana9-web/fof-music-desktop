@@ -396,11 +396,13 @@
 	<HomeHero />
 	{#if platform.isPhone}
 		<!-- FOF's own corner, a tap from Home: For You has its own tab on the phone. -->
-		<div class="mx-4 mb-4 grid grid-cols-4 gap-2.5">
+		<div class="mx-6 mb-2 mt-1 flex justify-between">
 			{#each [{ href: '/fof/quran', label: 'Quran', icon: BookOpen01Icon }, { href: '/fof/prayers', label: 'Prayer', icon: Moon02Icon }, { href: '/fof/podcasts', label: 'Podcasts', icon: Mic01Icon }, { href: '/fof/sleep', label: 'Sleep', icon: SleepingIcon }] as tile (tile.href)}
-				<a href={tile.href} class="flex flex-col items-center gap-1.5 rounded-[14px] bg-foreground/[0.07] py-3 transition-[transform,opacity] duration-150 active:scale-95 active:opacity-70">
-					<HugeiconsIcon icon={tile.icon} strokeWidth={1.8} class="size-[22px]" />
-					<span class="text-[12px] font-medium">{tile.label}</span>
+				<a href={tile.href} class="flex w-[64px] flex-col items-center gap-[7px] transition-[transform,opacity] duration-150 active:scale-95 active:opacity-70">
+					<span class="flex size-[56px] items-center justify-center rounded-full bg-foreground/[0.08]">
+						<HugeiconsIcon icon={tile.icon} strokeWidth={1.7} class="size-[23px]" />
+					</span>
+					<span class="text-[12px] font-medium text-foreground/80">{tile.label}</span>
 				</a>
 			{/each}
 		</div>
@@ -426,7 +428,10 @@
 	     Opaque when pinned rather than blurred: a backdrop-filter repainting on every scroll frame
 	     is the one thing WebKitGTK reliably chokes on. Under it, a short fade instead of a rule. -->
 	<div class="h-px" {@attach stickWatch}></div>
+	<!-- The phone drops this row: its moods live under Search, and Edit home sits at the foot of the
+	     feed. Podcasts and Sleep were here twice, once as tiles above. -->
 	<div
+		class:hidden={platform.isPhone}
 		class="sticky top-0 z-20 flex items-start gap-2 px-6 py-2.5 transition-colors duration-200 {stuck
 			? 'bg-background'
 			: ''}"
@@ -585,6 +590,15 @@
 						{#if loadingMore}<div class="flex justify-center py-10"><LimusicLoader /></div>{/if}
 					</div>
 				{/if}
+			{/if}
+			{#if platform.isPhone && !loading}
+				<button
+					onclick={() => (editing = true)}
+					class="mx-auto mt-10 flex items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-medium text-muted-foreground active:opacity-60"
+				>
+					<HugeiconsIcon icon={DashboardSquareEditIcon} class="size-4" />
+					{t('home.edit_home')}
+				</button>
 			{/if}
 		</div>
 	</div>

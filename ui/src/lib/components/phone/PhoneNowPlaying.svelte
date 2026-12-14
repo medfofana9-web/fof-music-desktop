@@ -152,7 +152,7 @@ GoForward15SecIcon,
 		if (!now) return;
 		const run = now.artistRuns?.find((r) => r.id);
 		const id = run?.id ?? now.artistId;
-		if (id) startRadio('artist', id, run?.text ?? now.artists);
+		if (id) startRadio('artist', id, run?.text ?? now.artists, undefined, { keep: true });
 		else startRadio('song', now.videoId, now.title);
 	}
 
