@@ -5,7 +5,8 @@
 	// sideways skips, the title following the finger.
 	import { fade } from 'svelte/transition';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
-	import { PlayIcon, PauseIcon, NextIcon, FavouriteIcon } from '@hugeicons/core-free-icons';
+	import { FavouriteIcon } from '@hugeicons/core-free-icons';
+	import TransportGlyph from '../TransportGlyph.svelte';
 	import * as api from '$lib/api';
 	import { np, playback, toggleNowPlayingRating } from '$lib/player.svelte';
 	import { thumb } from '$lib/thumb';
@@ -189,7 +190,7 @@
 				onclick={() => (tick(), api.togglePause())}
 				aria-label={playback.paused ? t('player.play') : t('player.pause')}
 			>
-				<HugeiconsIcon icon={PauseIcon} altIcon={PlayIcon} showAlt={playback.paused} class="size-[26px] fill-current" />
+				<TransportGlyph kind={playback.paused ? 'play' : 'pause'} class="size-[25px]" />
 			</button>
 			<button
 				type="button"
@@ -197,7 +198,7 @@
 				onclick={() => (tick(), api.nextTrack())}
 				aria-label={t('player.next')}
 			>
-				<HugeiconsIcon icon={NextIcon} class="size-[24px] fill-current" />
+				<TransportGlyph kind="next" class="size-[27px]" />
 			</button>
 			<button type="button" class="sr-only" onclick={() => (np.open = true)}>{t('player.open_player')}</button>
 			<!-- Progress: a hairline along the bottom edge, the accent over a faint track. -->

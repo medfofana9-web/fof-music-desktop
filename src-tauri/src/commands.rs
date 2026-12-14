@@ -1893,9 +1893,10 @@ pub async fn start_radio(
     id: String,
     name: Option<String>,
     start: Option<f64>,
+    keep: Option<bool>,
 ) -> Result<(), String> {
     let state = state.inner().clone();
-    state.start_radio(&kind, &id, name, start).await
+    state.start_radio(&kind, &id, name, start, keep.unwrap_or(false)).await
 }
 
 /// A radio's songs without playing them (For You mixes, the playlist maker).

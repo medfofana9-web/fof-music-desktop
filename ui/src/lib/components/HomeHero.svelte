@@ -101,12 +101,14 @@
 				/>
 			{/if}
 			<h1 class="truncate font-heading {platform.isPhone ? 'text-[32px] leading-tight tracking-[-0.03em]' : 'text-4xl tracking-tight drop-shadow-sm'} font-bold">
-{t('nav.home')}
+{platform.isPhone ? daypart : t('nav.home')}
 			</h1>
 		</div>
 		<div class="flex shrink-0 items-center gap-2">
 			<!-- Listen Together moved out of here and lives on the titlebar alone: history is the thing
 			     you reach for from the home page. -->
+			<!-- History lives in the phone's side menu; here it was one more glyph beside the title. -->
+			{#if !platform.isPhone}
 			<button
 				onclick={() => goto('/history')}
 				title={t('nav.history')}
@@ -115,6 +117,7 @@
 			>
 				<HugeiconsIcon icon={HistoryIcon} class="h-5 w-5" />
 			</button>
+			{/if}
 			<!-- The iPhone keeps the account at the top right, as iOS apps do; it opens the menu. -->
 			{#if platform.isPhone}
 				<button

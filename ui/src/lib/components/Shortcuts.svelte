@@ -98,6 +98,9 @@
      to be moving — without this the marker stays painted until the next drag. -->
 <svelte:window ondragend={() => (before = undefined)} />
 
+<!-- On the phone an empty Shortcuts block is just clutter: it appears once something is pinned
+     (a playlist's menu, Add to shortcuts). -->
+{#if picks.length || !platform.isPhone}
 <section>
 	<SectionHeading title={t('home.shortcuts')} icon={DashboardSquare02Icon}>
 		{#if picks.length && picks.length < MAX_PICKS}
@@ -273,6 +276,7 @@
 		{/if}
 	</div>
 </section>
+{/if}
 
 {#if picking}
 	<ShortcutPicker onclose={() => (picking = false)} />

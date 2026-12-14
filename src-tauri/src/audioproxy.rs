@@ -125,14 +125,31 @@ pub fn start() {
     tracing::info!(port, "audio proxy listening on loopback");
 
     tauri::async_runtime::spawn(async move {
-        let Ok(listener) = tokio::net::TcpListener::from_std(listener) else { return };
+        let Ok(mut listener) = tokio::net::TcpListener::from_std(listener) else { return };
+        let mut failures = 0u32;
         loop {
             let (stream, _) = match listener.accept().await {
-                Ok(v) => v,
+                Ok(v) => {
+                    failures = 0;
+                    v
+                }
                 Err(e) => {
                     // EMFILE/ENFILE/ENOBUFS return immediately, so `continue` alone would spin.
                     tracing::warn!(error = %e, "audio proxy: accept failed");
-                    tokio::time::sleep(Duration::from_millis(100)).await;
+                    failures += 1;
+                    // iOS takes a suspended app's listening socket away: every later accept fails,
+                    // and the player's loopback request is refused ("Could not connect to the
+                    // server"). Bind the same port again, so the URLs already handed out still work.
+                    if failures >= 2 {
+                        if let Some(fresh) = rebind(port) {
+                            tracing::info!(port, "audio proxy: listener re-bound");
+                            listener = fresh;
+                            failures = 0;
+                            continue;
+                        }
+                    }
+                    let wait = if failures > 10 { 1000 } else { 100 };
+                    tokio::time::sleep(Duration::from_millis(wait)).await;
                     continue;
                 }
             };
@@ -140,6 +157,42 @@ pub fn start() {
                 let svc = service_fn(serve);
                 let _ = http1::Builder::new()
                     // hyper 1.x panics when it arms a timeout without a timer installed.
+                    .timer(TokioTimer::new())
+                    .header_read_timeout(Duration::from_secs(15))
+                    .serve_connection(TokioIo::new(stream), svc)
+                    .await;
+            });
+        }
+    });
+}
+
+/// A fresh loopback listener on `port`, for when the old one has been taken away (see `start`).
+fn rebind(port: u16) -> Option<tokio::net::TcpListener> {
+    let l = TcpListener::bind((Ipv4Addr::LOCALHOST, port)).ok()?;
+    l.set_nonblocking(true).ok()?;
+    tokio::net::TcpListener::from_std(l).ok()
+}
+
+/// Is the loopback listener still taking connections? A connect that is refused means iOS took
+/// the socket while the app was suspended; bind it again before handing the player a URL.
+pub fn ensure_listening() {
+    let Some((port, _)) = ENDPOINT.get() else { return };
+    let addr = std::net::SocketAddr::from((Ipv4Addr::LOCALHOST, *port));
+    if std::net::TcpStream::connect_timeout(&addr, Duration::from_millis(150)).is_ok() {
+        return;
+    }
+    tracing::warn!(port, "audio proxy: listener gone, re-binding");
+    let port = *port;
+    tauri::async_runtime::spawn(async move {
+        let Some(listener) = rebind(port) else { return };
+        loop {
+            let Ok((stream, _)) = listener.accept().await else {
+                tokio::time::sleep(Duration::from_millis(100)).await;
+                continue;
+            };
+            tauri::async_runtime::spawn(async move {
+                let svc = service_fn(serve);
+                let _ = http1::Builder::new()
                     .timer(TokioTimer::new())
                     .header_read_timeout(Duration::from_secs(15))
                     .serve_connection(TokioIo::new(stream), svc)
@@ -159,6 +212,9 @@ pub fn register(url: &str, headers: &HashMap<String, String>) -> Option<String> 
     {
         return None;
     }
+    // The phone suspends apps; make sure the socket the player is about to connect to is there.
+    #[cfg(target_os = "ios")]
+    ensure_listening();
     let (port, token) = ENDPOINT.get()?;
     let id = format!("{:016x}", rand::random::<u64>());
     let reg = Arc::new(Registration {
@@ -198,6 +254,9 @@ static GROWING: OnceLock<Mutex<HashMap<String, Arc<karaoke::stream::GrowingWav>>
 
 /// The loopback URL mpv plays `wav` from, or `None` if the proxy never came up.
 pub fn register_growing(wav: Arc<karaoke::stream::GrowingWav>) -> Option<String> {
+    // The phone suspends apps; make sure the socket the player is about to connect to is there.
+    #[cfg(target_os = "ios")]
+    ensure_listening();
     let (port, token) = ENDPOINT.get()?;
     let id = format!("{:016x}", rand::random::<u64>());
     GROWING.get_or_init(Default::default).lock().ok()?.insert(id.clone(), wav);

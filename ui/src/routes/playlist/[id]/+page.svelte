@@ -254,6 +254,11 @@
 	const nowId = $derived(playback.now?.videoId);
 	// The liked-music auto-playlist isn't a user playlist — no rename/delete, but shuffle is fine.
 	const isLiked = $derived(id === api.LIKED_MUSIC_ID);
+	// Liked Music and Library ▸ Songs are one list now (Dec 13 2026): every way into Liked Music lands
+	// on Songs, so the two can never look or behave differently again.
+	$effect(() => {
+		if (isLiked) goto('/library?tab=songs', { replaceState: true });
+	});
 	// On Repeat is built locally from play counts: no artwork, and no radio to seed autoplay from.
 	const isOnRepeat = $derived(id === ON_REPEAT_ID);
 	// Kept on this machine (#251): no YouTube item behind it, so no radio and nothing to share, and

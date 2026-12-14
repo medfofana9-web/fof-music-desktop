@@ -1007,8 +1007,9 @@ export const startRadio = (
 	kind: 'song' | 'artist' | 'album' | 'playlist',
 	id: string,
 	name?: string,
-	start?: number
-) => invoke<void>('start_radio', { kind, id, name, start });
+	start?: number,
+	keep?: boolean
+) => invoke<void>('start_radio', { kind, id, name, start, keep });
 /** A radio's songs without playing them (the For You mixes and playlist maker, taste.svelte.ts). */
 export const radioPreview = (kind: 'song' | 'artist' | 'album' | 'playlist', id: string) =>
 	invoke<SongItem[]>('radio_preview', { kind, id });

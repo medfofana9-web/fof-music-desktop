@@ -33,6 +33,7 @@
 	let {
 		song,
 		index,
+		hideHeart = false,
 		active = false,
 		hideThumb = false,
 		compact = false,
@@ -54,6 +55,8 @@
 		song: SongItem;
 		/** Position badge when set (playlist/queue); omitted for flat search results. */
 		index?: number;
+		/** A list where every song is liked (Songs): the heart says nothing there. */
+		hideHeart?: boolean;
 		active?: boolean;
 		/** Hide the leading thumbnail (album track lists show a number, not a cover). */
 		hideThumb?: boolean;
@@ -296,7 +299,8 @@
 	{/if}
 	<div class="flex min-w-0 items-center gap-3 {columns ? TITLE : 'flex-1'}">
 		<div class="flex min-w-0 shrink-0 items-center gap-3">
-			{#if index !== undefined}
+			<!-- No rank numbers on the phone: the cover already marks each row. -->
+			{#if index !== undefined && !platform.isPhone}
 				<span
 					class="relative w-5 shrink-0 text-center text-xs {active
 						? 'text-primary'
@@ -497,14 +501,16 @@
 			     what has to reveal it before Tab can reach it. -->
 			<!-- One heart on every row, always there: tap to like (it lands in your songs and downloads).
 			     Dislike lives in the row's ⋯ menu. Same on the Mac and the iPhone. -->
-			<div data-rating class="flex items-center">
+			<!-- At rest only a liked song shows its heart, so red means something at a glance. The Mac
+			     shows the outline on hover; on the iPhone liking is in the long-press menu. -->
+			<div data-rating class="flex items-center {rated === 'like' ? '' : platform.isPhone ? 'hidden' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'} {hideHeart ? '!hidden' : ''}">
 				{@render rateButton(FavouriteIcon, 'like', t('common.like'))}
 			</div>
 		{/if}
 		<!-- Under a column header the checkmark sits by the duration, the thumbs that only show on
 		     hover to its left: at rest the row ends "✓ 3:06" instead of a mark, a gap, then the length. -->
 		{#if columns}{@render saved()}{/if}
-		{#if !compact && (columns ? columns.includes('duration') : true)}
+		{#if !compact && !platform.isPhone && (columns ? columns.includes('duration') : true)}
 			<!-- A fixed slot, or every mark to its left moves with the digits (#463). `tabular-nums`
 			     alone isn't enough: DM Sans has no tabular figures, and 10:00 is wider in any font.
 			     5ch holds up to 59:59; an hour-long track still widens its own row. The slot stays
@@ -512,10 +518,10 @@
 			     #911), or the row ends a few pixels over from its neighbours. -->
 			<span class="min-w-[5ch] shrink-0 text-right text-xs tabular-nums text-muted-foreground" data-row-duration>{duration ?? ''}</span>
 		{/if}
-		{#if compact}
+		{#if compact && !hideHeart && (isLiked(song) || !platform.isPhone)}
 			<!-- Persistent, not hover-only: a filled heart is state the row has to keep showing. -->
 			<button
-				class="cursor-pointer rounded-md p-1.5 text-muted-foreground hover:bg-accent/20 hover:text-foreground"
+				class="cursor-pointer rounded-md p-1.5 text-muted-foreground hover:bg-accent/20 hover:text-foreground {isLiked(song) ? '' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'}"
 				aria-label={isLiked(song) ? t('player.remove_from_liked') : t('player.save_to_liked')}
 				aria-pressed={isLiked(song)}
 				onclick={(e) => {
@@ -537,7 +543,9 @@
 			{playlistId}
 			{queueIndex}
 			{inLibraryList}
-			triggerClass="cursor-pointer rounded-md p-1.5 text-muted-foreground hover:bg-accent/20 hover:text-foreground {compact
+			triggerClass="cursor-pointer rounded-md p-1.5 text-muted-foreground hover:bg-accent/20 hover:text-foreground {platform.isPhone
+				? 'hidden'
+				: compact
 				? ''
 				: 'invisible group-focus-within:visible group-hover:visible'}"
 		/>
