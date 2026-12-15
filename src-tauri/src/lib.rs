@@ -1366,6 +1366,7 @@ pub fn run() {
                 app_state.db.get_setting("auto_pause_other_audio").as_deref() == Some("true"),
             );
             autopause::spawn(app_state.clone());
+            tauri::async_runtime::spawn(app_state.clone().lookahead_retry_worker());
             import::spawn_auto_updates(app_state.clone());
             import::resume(app_state.clone());
 

@@ -251,7 +251,7 @@ final class FofAudio: NSObject {
     private func holdAwake() {
         guard bgTask == .invalid else { return }
         bgTask = UIApplication.shared.beginBackgroundTask(withName: "fof-next-song") { [weak self] in self?.letSleep() }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in self?.letSleep() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 90) { [weak self] in self?.letSleep() }
     }
 
     private func letSleep() {
