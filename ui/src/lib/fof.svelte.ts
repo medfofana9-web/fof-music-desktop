@@ -7,6 +7,13 @@ import {connect,newCode} from './fof-connect.js';
 
 const client=createClient('https://ixfusgtcorctjgzjylaj.supabase.co','sb_publishable_5XiaUirw_wLmm6lk67ltyA_wnBRSNdj',
 	{auth:{storageKey:'fof-desktop-session',detectSessionInUrl:false}});
+/** Problem reports (report.ts). False when no account is signed in yet: they wait. */
+export async function sendReports(rows:object[]){
+	if(!(await client.auth.getSession()).data.session)return false;
+	const {error}=await client.from('app_reports').insert(rows);
+	if(error)throw error;
+	return true;
+}
 export const library=$state({owner:'',email:'',busy:false,error:'',code:'',online:false,lastSeen:0});
 class Items { songs=$state.raw<CloudTrack[]>([]); lists=$state.raw<{id:string;name:string;keys:string[]}[]>([]); }
 export const data=new Items();

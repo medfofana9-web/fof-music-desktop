@@ -1,0 +1,55 @@
+name: FOF Music problem reports
+
+# Every hour: read the problem reports FOF Music sent from the Mac and the iPhone (ui/src/lib/report.ts,
+# src-tauri/src/crashreport.rs). Each problem becomes a GitHub issue labeled auto-report (a repeat adds a
+# comment instead of a new issue) for the nightly "Fof Music auto-fix".
+on:
+  schedule:
+    - cron: '41 * * * *'
+  workflow_dispatch:
+    inputs:
+      hours:
+        description: How many hours of reports to read
+        default: '2'
+
+permissions:
+  contents: read
+  issues: write
+  actions: read
+
+concurrency:
+  group: health
+  cancel-in-progress: false
+
+jobs:
+  reports:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Read the reports
+        env:
+          HOURS: ${{ github.event.inputs.hours || '2' }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          export SINCE=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/health.yml/runs?status=success&per_page=1" --jq '.workflow_runs[0].run_started_at // empty' 2>/dev/null || true)
+          node scripts/health/reports.mjs
+      - name: File issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh label create auto-report --color B60205 --description "Found by the hourly problem-report check; fixed by the nightly auto-fix" 2>/dev/null || true
+          node -e '
+            const ps = require("./problems.json");
+            const { execFileSync: x } = require("child_process");
+            const open = JSON.parse(x("gh", ["issue", "list", "--label", "auto-report", "--state", "open", "--limit", "200", "--json", "number,title"]).toString());
+            for (const p of ps) {
+              const hit = open.find(i => i.title === p.title);
+              if (hit) x("gh", ["issue", "comment", String(hit.number), "--body", "Seen again " + new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC\n\n" + p.body]);
+              else x("gh", ["issue", "create", "--label", "auto-report", "--title", p.title, "--body", p.body + "\n\n_Opened by the hourly problem-report check._"]);
+            }
+            console.log(ps.length + " problem(s) filed");
+          '

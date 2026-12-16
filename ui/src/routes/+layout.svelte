@@ -69,6 +69,7 @@
 	import { initZoom } from '$lib/zoom.svelte';
 	import { initShortcuts } from '$lib/shortcuts';
 	import { initErrorLog } from '$lib/errlog';
+	import { startReports } from '$lib/report';
 	import { platform } from '$lib/platform.svelte';
 	import PhoneShell from '$lib/components/phone/PhoneShell.svelte';
 	import {
@@ -220,6 +221,7 @@
 	onMount(() => {
 		// Before the mini-window bail-out: both windows run this SPA and both can throw.
 		initErrorLog();
+		if (!isMini) startReports();
 		if (isMini) {
 			// The widget gets the transport keys too. No zoom: it is a fixed-size card.
 			const teardownMiniApp = initApp(true);

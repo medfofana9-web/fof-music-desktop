@@ -26,6 +26,7 @@ import { whenBackOnline } from './reconnect';
 import { holdCounter } from './hold';
 import { parseScrobbleConfig } from './scrobble';
 import { platform } from './platform.svelte';
+import { report } from './report';
 import { noteTrackChange, noteRating } from './taste.svelte';
 
 export const playback = $state({
@@ -2218,8 +2219,16 @@ export function initApp(mini = false): () => void {
 				st.error = undefined;
 			}
 		}),
-		api.onPlaybackError((msg) => toast.error(msg)),
-		api.onPlaybackNotice((msg) => toast(msg)), // auto-skipped an unplayable track
+		api.onPlaybackError((msg) => {
+			toast.error(msg);
+			report('playback', msg);
+		}),
+		api.onPlaybackNotice((msg) => {
+			toast(msg); // auto-skipped an unplayable track
+			// Only the reason: the song's title stays on this device.
+			const skip = /^Skipped \(([^)]*)\)/.exec(msg);
+			if (skip) report('skipped', `A song was skipped (${skip[1]})`);
+		}),
 		api.onCoverError((msg) => toast.error(msg)), // playlist artwork YouTube wouldn't take
 		api.onPlaylistToggled((e) => {
 			if (e.added) {

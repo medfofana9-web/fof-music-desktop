@@ -9,6 +9,7 @@ mod backup;
 mod blocked;
 mod cipher;
 mod commands;
+mod crashreport;
 mod db;
 mod devicelink;
 mod diagnostics;
@@ -1170,6 +1171,7 @@ pub fn run() {
             let data_dir = app.path().app_data_dir().unwrap_or_else(|_| std::env::temp_dir());
             std::fs::create_dir_all(&data_dir).ok();
             init_logging(&data_dir);
+            crashreport::init(&data_dir);
             fof_offline::init(app.handle());
             yt_offline::init(app.handle());
             // Last.fm's API key and secret, read once here: the environment, then
@@ -1694,6 +1696,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(only_ui(tauri::generate_handler![
+            crashreport::take_crash_reports,
             commands::search,
             commands::search_all,
             commands::search_suggestions,
