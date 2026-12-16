@@ -11,7 +11,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: fof-desktop-mac
+  # One build at a time per branch: a branch build must not cancel master's (it did on Dec 16).
+  group: fof-desktop-mac-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   build:
