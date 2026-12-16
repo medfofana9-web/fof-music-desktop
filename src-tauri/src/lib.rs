@@ -742,6 +742,28 @@ fn webview2_failed() -> ! {
     fatal("the main window's WebView2 did not start", "see the WebView2 error above")
 }
 
+/// The simulator's autoplay check (.github/workflows/fof-ios.yml): with `FOF_AUTOPLAY_TEST` set to
+/// `|`-separated audio files, plays them as one queue, so the run's log shows whether each song
+/// hands over to the next by itself, crossfade included. Simulator builds only: the app on a phone
+/// never looks at it.
+#[cfg(all(target_os = "ios", any(target_arch = "x86_64", target_abi = "sim")))]
+async fn autoplay_selftest(state: Arc<AppState>) {
+    let Ok(list) = std::env::var("FOF_AUTOPLAY_TEST") else { return };
+    tokio::time::sleep(Duration::from_secs(15)).await;
+    let items: Vec<innertube::SongItem> = list
+        .split('|')
+        .filter(|p| !p.is_empty())
+        .enumerate()
+        .map(|(i, p)| innertube::SongItem {
+            video_id: format!("{}{p}", local::SONG_PREFIX),
+            title: format!("Autoplay test {}", i + 1),
+            ..Default::default()
+        })
+        .collect();
+    tracing::info!(count = items.len(), "autoplay self-test: playing the test queue");
+    state.play_tracks(items, Some(0), None, None, false, None, None).await;
+}
+
 /// Whether the OS launched us at login, through the autostart entry's `--autostart`.
 ///
 /// Not the argument alone: Tauri restarts (the update banner's relaunch, the tray's Restart) hand
@@ -1366,6 +1388,9 @@ pub fn run() {
                 app_state.db.get_setting("auto_pause_other_audio").as_deref() == Some("true"),
             );
             autopause::spawn(app_state.clone());
+            tauri::async_runtime::spawn(app_state.clone().lookahead_retry_worker());
+            #[cfg(all(target_os = "ios", any(target_arch = "x86_64", target_abi = "sim")))]
+            tauri::async_runtime::spawn(autoplay_selftest(app_state.clone()));
             import::spawn_auto_updates(app_state.clone());
             import::resume(app_state.clone());
 
@@ -2071,7 +2096,11 @@ fn spawn_event_pump(
                         if !done && real > 1.0 && player > real * 1.3 && p >= real + 0.75 {
                             early_end.2 = true;
                             tracing::info!(real, player, "AVPlayer ran long, ending the song at its real length");
-                            state.on_track_ended().await;
+                            // Swift moves the player on and answers with Advanced / TrackEnded,
+                            // which advances the queue below. Advancing the queue here instead
+                            // left the old song's silent tail playing under the next song's
+                            // name, and moved the queue a second time when that tail ran out.
+                            state.player.finish_current();
                             continue;
                         }
                     }
@@ -2087,6 +2116,9 @@ fn spawn_event_pump(
                     let d = {
                         let real = state.trusted_duration(d).await;
                         early_end = (real, d, false);
+                        if real < d {
+                            state.player.set_true_length(real);
+                        }
                         real
                     };
                     if !state.showing_remote() {

@@ -193,6 +193,11 @@ pub struct AppState {
     /// loaded yet and mpv's file is the one the queue left: its end, its failure and anything
     /// appended behind it are not the queue's.
     loading: AtomicU64,
+    /// Wakes [`Self::lookahead_retry_worker`] after a lookahead resolve was refused for every
+    /// track (offline, or YouTube's bot check). Without it the next song was never primed, and
+    /// the track end tried once more and then stopped the queue for good.
+    lookahead_retry: tokio::sync::Notify,
+    lookahead_retry_gen: AtomicU64,
 }
 
 /// Repeat mode for the queue. Serialized lowercase for the UI + `queue_json`.
@@ -770,6 +775,8 @@ impl AppState {
             reload_mutex: tokio::sync::Mutex::default(),
             resolving: Default::default(),
             loading: AtomicU64::new(0),
+            lookahead_retry: tokio::sync::Notify::new(),
+            lookahead_retry_gen: AtomicU64::new(0),
             history_pinged: AtomicBool::new(false),
             listen: std::sync::Mutex::default(),
             watch: std::sync::Mutex::new(Watch::new(String::new(), std::time::Instant::now())),
@@ -2474,9 +2481,27 @@ impl AppState {
             // against an entry mpv no longer holds, and the next track end finds nothing to
             // advance into.
             self.queue.lock().await.lookahead_loaded = None;
-            if self.start_current(gen).await {
-                self.prime_lookahead(gen).await;
-            }
+            // Off the pump, and retried: a refused resolve (offline, YouTube's bot check) used to
+            // stop the queue at the end of the song for good. Each attempt re-checks the
+            // generation, so a skip or a new queue ends the retries.
+            let me = self.clone();
+            tauri::async_runtime::spawn(async move {
+                let mut started = me.start_current(gen).await;
+                for wait in [2u64, 4, 8, 15, 25] {
+                    if started || me.generation.load(Ordering::SeqCst) != gen {
+                        break;
+                    }
+                    tokio::time::sleep(Duration::from_secs(wait)).await;
+                    if me.generation.load(Ordering::SeqCst) != gen {
+                        break;
+                    }
+                    tracing::info!(wait, "next track would not load at track end, trying again");
+                    started = me.start_current(gen).await;
+                }
+                if started {
+                    me.prime_lookahead(gen).await;
+                }
+            });
             return;
         }
         // mpv already advanced into the primed lookahead. Sync pointer + UI, prime the next.
@@ -2905,6 +2930,39 @@ impl AppState {
     /// still playing — deferring it to the track boundary pauses playback while the whole client
     /// waterfall fails again on the event pump (and used to wedge until a manual skip).
     /// ponytail: at most 3 removals per prime so a network outage can't eat the whole queue.
+    /// Whether the track after the current one is primed (or there is none to prime).
+    async fn lookahead_ready(&self) -> bool {
+        let q = self.queue.lock().await;
+        match next_index(q.items.len(), q.current, q.repeat) {
+            Some(next) => q.lookahead_loaded == Some(next),
+            None => true,
+        }
+    }
+
+    /// Re-primes a lookahead whose resolve was refused for every track (see
+    /// [`Self::prime_lookahead`]). Spawned once at startup; backs off, and stops as soon as the
+    /// next track is ready, the queue moves on, or nothing is playing.
+    pub async fn lookahead_retry_worker(self: std::sync::Arc<Self>) {
+        loop {
+            self.lookahead_retry.notified().await;
+            for wait in [8u64, 20, 45, 90] {
+                tokio::time::sleep(Duration::from_secs(wait)).await;
+                let gen = self.lookahead_retry_gen.load(Ordering::SeqCst);
+                if self.generation.load(Ordering::SeqCst) != gen
+                    || self.player.is_idle()
+                    || self.lookahead_ready().await
+                {
+                    break;
+                }
+                tracing::info!(wait, "retrying the lookahead");
+                self.prime_lookahead(gen).await;
+                if self.lookahead_ready().await {
+                    break;
+                }
+            }
+        }
+    }
+
     async fn prime_lookahead(self: &std::sync::Arc<Self>, gen: u64) {
         // A guest plays whatever the host announces next, and a primed entry would let mpv move on
         // by itself into a track the room may not be playing.
@@ -2951,6 +3009,10 @@ impl AppState {
                         // would do it again to the row that moved up. Leave the queue alone and
                         // let the next prime try again.
                         tracing::warn!(video_id = %next_video, error = %e, "lookahead resolve failed, leaving the queue alone");
+                        // Try again in a little while, so the next song is ready before this one
+                        // ends (the worker gives up once the queue moves on).
+                        self.lookahead_retry_gen.store(gen, Ordering::SeqCst);
+                        self.lookahead_retry.notify_one();
                         return;
                     }
                     tracing::warn!(video_id = %next_video, error = %e, "lookahead resolve failed, dropping from queue");

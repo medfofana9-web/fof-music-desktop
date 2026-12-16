@@ -133,6 +133,8 @@ extern "C" {
     fn fof_audio_set_gain(gain_db: f64);
     fn fof_audio_set_loop(on: bool);
     fn fof_audio_set_crossfade(secs: f64);
+    fn fof_audio_finish_current();
+    fn fof_audio_set_true_length(secs: f64);
     fn fof_audio_clock() -> f64;
     fn fof_audio_is_idle() -> bool;
     fn fof_audio_is_paused() -> bool;
@@ -154,6 +156,8 @@ mod desktop_standins {
     pub unsafe fn fof_audio_set_gain(_: f64) {}
     pub unsafe fn fof_audio_set_loop(_: bool) {}
     pub unsafe fn fof_audio_set_crossfade(_: f64) {}
+    pub unsafe fn fof_audio_finish_current() {}
+    pub unsafe fn fof_audio_set_true_length(_: f64) {}
     pub unsafe fn fof_audio_clock() -> f64 {
         -1.0
     }
@@ -365,6 +369,19 @@ impl Player {
         self.crossfade_ms.store(ms, Ordering::Relaxed);
         unsafe { fof_audio_set_crossfade(ms as f64 / 1000.0) };
         false
+    }
+
+    /// Ends the playing song now and moves into the lookahead, as AVPlayer's own end would. For a
+    /// song AVPlayer times too long: past its real length there is only silence. Swift answers
+    /// with the usual Advanced / TrackEnded, so the queue moves exactly once, with the sound.
+    pub fn finish_current(&self) {
+        unsafe { fof_audio_finish_current() };
+    }
+
+    /// The playing song's real length, when AVPlayer's is longer. Crossfade and the end-of-song
+    /// checks in Swift go by it.
+    pub fn set_true_length(&self, secs: f64) {
+        unsafe { fof_audio_set_true_length(secs) };
     }
 
     pub fn clear_playlist(&self) -> Result<(), Error> {
