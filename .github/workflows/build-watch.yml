@@ -1,0 +1,41 @@
+name: Build watch
+
+# Keeps the Mac and iPhone builds from getting stuck, and says so at once when one fails.
+#
+# - A build that never got a machine (GitHub's "not acquired by Runner" after a long queue), or that
+#   has waited in the queue for more than 30 minutes, is started again on another kind of machine,
+#   up to three times for the same commit.
+# - A build on master that fails for a real reason opens an issue labeled build-failed (or adds to
+#   the open one), with the failing step and its first errors. GitHub emails the repository's owner
+#   about it. The next build that passes closes it.
+on:
+  workflow_run:
+    workflows: ["FOF Music for Mac", "FOF Music for iPhone"]
+    types: [completed]
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+  issues: write
+
+concurrency:
+  group: build-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Look after the builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: scripts/build-watch.sh
