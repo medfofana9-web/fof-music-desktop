@@ -117,6 +117,8 @@ final class FofAudio: NSObject {
     private var watchdog: Timer?
     private var lastProgress = Date()
     private var lastProgressPos = -1.0
+    /// When the crossfade under way began to be heard (nil while it waits for the new song).
+    private var fadeBegan: Date?
 
     private override init() {
         super.init()
@@ -319,6 +321,7 @@ final class FofAudio: NSObject {
     /// on here, so the screen and the sound never point at different songs.
     private func finish(_ item: AVPlayerItem, natural: Bool) {
         guard item === current else { return }
+        log("song ended natural=\(natural) next=\(next != nil) background=\(UIApplication.shared.applicationState == .background)")
         if loopOn {
             player.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero)
             if !paused { player.play(); player.rate = rate }
@@ -373,11 +376,10 @@ final class FofAudio: NSObject {
     /// crossing on an equal-power curve. Rust hears `advanced` as at a gapless change, and the
     /// lookahead it primes next goes in behind the new song.
     private func beginCrossfade() {
-        guard let outgoing = current, let incoming = next else { return }
+        guard let outgoing = current, let queued = next else { return }
         let outGain = gains[ObjectIdentifier(outgoing)] ?? 1
-        let inGain = gains[ObjectIdentifier(incoming)] ?? 1
         let old = player
-        old.remove(incoming)
+        old.remove(queued)
         old.actionAtItemEnd = .pause
         if let o = timeObserver { old.removeTimeObserver(o) }
 
@@ -385,7 +387,19 @@ final class FofAudio: NSObject {
         fresh.actionAtItemEnd = .advance
         fresh.automaticallyWaitsToMinimizeStalling = true
         fresh.volume = 0
-        fresh.insert(incoming, after: nil)
+        // An item that has been in one player cannot always go into another: the insert can be
+        // refused, and the new player then sits empty while the screen already shows the next song.
+        // Check, and when it does not take, give the new player its own item for the same address.
+        var incoming = queued
+        if fresh.canInsert(queued, after: nil) {
+            fresh.insert(queued, after: nil)
+        }
+        if !fresh.items().contains(where: { $0 === queued }) {
+            log("crossfade: the next song would not move to the new player, opening it again")
+            incoming = rebuilt(queued)
+            fresh.insert(incoming, after: nil)
+        }
+        let inGain = gains[ObjectIdentifier(incoming)] ?? 1
         player = fresh
         timeObserver = fresh.addPeriodicTimeObserver(
             forInterval: CMTime(seconds: 0.25, preferredTimescale: 600), queue: .main
@@ -394,18 +408,31 @@ final class FofAudio: NSObject {
         current = incoming
         next = nil
         lastPosition = -1
+        lastProgress = Date()
+        lastProgressPos = -1
         startPlayback()
         emit(.advanced)
         let d = incoming.duration.seconds
         if incoming.status == .readyToPlay && d.isFinite && d > 0 { emit(.duration, d) }
         publishState()
 
+        // The fade runs from the moment the new song is heard, so a slow start never cuts the old
+        // song off early or swallows the new one's opening. Waits at most 3 seconds for it.
         let total = crossfadeSecs
-        let began = Date()
+        let asked = Date()
+        fadeBegan = nil
         fadeTimer?.invalidate()
         let timer = Timer(timeInterval: 0.05, repeats: true) { [weak self] tm in
             guard let self = self else { tm.invalidate(); return }
-            let x = min(1, Date().timeIntervalSince(began) / total)
+            if self.fadeBegan == nil {
+                if fresh.timeControlStatus == .playing || Date().timeIntervalSince(asked) > 3 {
+                    self.fadeBegan = Date()
+                    log("crossfade: next song \(fresh.timeControlStatus == .playing ? "playing" : "not playing yet") after \(String(format: "%.2f", Date().timeIntervalSince(asked)))s, items=\(fresh.items().count)")
+                } else {
+                    return
+                }
+            }
+            let x = min(1, Date().timeIntervalSince(self.fadeBegan ?? asked) / total)
             let v = self.userVolume
             old.volume = max(0, min(1, v * outGain * Float(cos(x * .pi / 2))))
             fresh.volume = max(0, min(1, v * inGain * Float(sin(x * .pi / 2))))
@@ -413,8 +440,26 @@ final class FofAudio: NSObject {
         }
         RunLoop.main.add(timer, forMode: .common)
         fadeTimer = timer
-        log("crossfade \(total)s")
-        _ = outgoing
+        log("crossfade \(total)s, new player holds \(fresh.items().count) item(s)")
+    }
+
+    /// A new item for the same address and settings as `src`, which is forgotten.
+    private func rebuilt(_ src: AVPlayerItem) -> AVPlayerItem {
+        let oldId = ObjectIdentifier(src)
+        let gain = gains[oldId]
+        let real = trueLength[oldId]
+        forget(src)
+        let item = AVPlayerItem(asset: src.asset)
+        item.audioTimePitchAlgorithm = .timeDomain
+        item.preferredForwardBufferDuration = 30
+        FofEQ.attach(to: item)
+        let id = ObjectIdentifier(item)
+        gains[id] = gain ?? 1
+        if let real = real { trueLength[id] = real }
+        itemObservers[id] = item.observe(\.status, options: [.new]) { [weak self] it, _ in
+            DispatchQueue.main.async { self?.statusChanged(it) }
+        }
+        return item
     }
 
     /// Done fading, or cut short (pause, a new song, stop): the old player goes quiet for good.
@@ -501,7 +546,13 @@ final class FofAudio: NSObject {
     }
 
     func enqueue(_ url: String, _ headers: String, gainDb: Double) {
-        guard current != nil else { return }
+        guard current != nil else {
+            // Rust would count the next song as ready and wait at the song's end for a hand-off
+            // that can never come. Say so, and it loads the next song itself instead.
+            log("enqueue with nothing playing, refused")
+            emit(.lookaheadFailed, 0, "Nothing is playing to queue behind.")
+            return
+        }
         if let n = next {
             player.remove(n)
             forget(n)
@@ -513,6 +564,14 @@ final class FofAudio: NSObject {
         }
         next = item
         player.insert(item, after: current)
+        if !player.items().contains(where: { $0 === item }) {
+            log("enqueue: the player would not take the next song")
+            forget(item)
+            next = nil
+            emit(.lookaheadFailed, 0, "The player would not queue the next song.")
+            return
+        }
+        log("next song queued (\(player.items().count) in the player)")
     }
 
     func clearNext() {

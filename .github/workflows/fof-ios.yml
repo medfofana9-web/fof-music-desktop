@@ -283,6 +283,67 @@ jobs:
             fi
           done
 
+      # Autoplay (Dec 16 2026): three 25-second songs on this device's disk, no YouTube involved, so
+      # the run shows whether each song hands over to the next by itself, with the 3-second
+      # crossfade, while the app is in the background as on a locked phone. The song-link run above
+      # never reaches the end of a song. Reported, not enforced, so a miss still leaves an IPA.
+      - name: Autoplay check in the simulator
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/fix/phone-resume-')
+        continue-on-error: true
+        timeout-minutes: 10
+        run: |
+          set -uo pipefail
+          OUT="$GITHUB_WORKSPACE/out"
+          DATA="$(xcrun simctl get_app_container "$SIM_UDID" "$BUNDLE_ID" data)"
+          DIR="$DATA/tmp/autoplay"
+          mkdir -p "$DIR"
+          for i in 1 2 3; do
+            python3 - "$DIR/t$i.wav" "$((330 + i * 110))" <<'PY'
+          import math, struct, sys, wave
+          path, freq, rate, secs = sys.argv[1], float(sys.argv[2]), 44100, 25
+          w = wave.open(path, "wb"); w.setnchannels(2); w.setsampwidth(2); w.setframerate(rate)
+          w.writeframes(b"".join(struct.pack("<hh", v, v) for v in (int(6000 * math.sin(2 * math.pi * freq * n / rate)) for n in range(rate * secs))))
+          w.close()
+          PY
+            afconvert -f m4af -d aac -b 128000 "$DIR/t$i.wav" "$DIR/t$i.m4a" && rm "$DIR/t$i.wav"
+          done
+          ls -la "$DIR"
+          SINCE="$(date '+%Y-%m-%d %H:%M:%S')"
+          SIMCTL_CHILD_FOF_AUTOPLAY_TEST="$DIR/t1.m4a|$DIR/t2.m4a|$DIR/t3.m4a" \
+            xcrun simctl launch --terminate-running-process "$SIM_UDID" "$BUNDLE_ID"
+          sleep 24
+          xcrun simctl io "$SIM_UDID" screenshot "$OUT/screenshots/07-autoplay-song1.png" || true
+          # Out of sight while song 1 plays, as with the phone locked: songs 2 and 3 have to start
+          # with the app in the background.
+          xcrun simctl launch "$SIM_UDID" com.apple.Preferences
+          sleep 75
+          xcrun simctl launch "$SIM_UDID" "$BUNDLE_ID"
+          sleep 4
+          xcrun simctl io "$SIM_UDID" screenshot "$OUT/screenshots/08-autoplay-end.png" || true
+          xcrun simctl spawn "$SIM_UDID" log show --start "$SINCE" --style compact \
+            --predicate 'process == "FOF Music" OR processImagePath CONTAINS "FOF Music"' \
+            > "$OUT/logs/autoplay-system.log" 2>&1 || true
+          APPLOG="$(find "$DATA" -name 'fof-music.log' -maxdepth 6 | head -1)"
+          # This run's part of the app's log: from the self-test's first line on.
+          awk '/autoplay self-test/{on=1} on' "$APPLOG" > "$OUT/logs/autoplay-app.log" 2>/dev/null || true
+          echo "---- app log (autoplay) ----"
+          grep -E "self-test|advanced to next|no primed lookahead|lookahead|track end|queue exhausted|track failed|crossfade|WARN|ERROR" "$OUT/logs/autoplay-app.log" | cut -c1-240 | head -60
+          echo "---- FofAudio (autoplay) ----"
+          grep -E "FofAudio" "$OUT/logs/autoplay-system.log" | sed -E 's/^.*FofAudio: //' | head -60
+          gapless=$(grep -c "advanced to next track (gapless)" "$OUT/logs/autoplay-app.log" || true)
+          explicit=$(grep -c "no primed lookahead at track end" "$OUT/logs/autoplay-app.log" || true)
+          heard=$(grep -c "crossfade: next song playing" "$OUT/logs/autoplay-system.log" || true)
+          ended=$(grep -c "queue exhausted" "$OUT/logs/autoplay-app.log" || true)
+          swift=$(grep -E "FofAudio" "$OUT/logs/autoplay-system.log" | sed -E 's/^.*FofAudio: /• /' | grep -E "crossfade|ended|queued|refused|would not|readyToPlay" | head -30 | tr '\n' '|' | cut -c1-3500)
+          echo "::notice title=Autoplay check::gapless=$gapless explicit=$explicit next-song-heard=$heard queue-ended=$ended"
+          echo "::notice title=Autoplay FofAudio::$swift"
+          if [ "$gapless" -ge 2 ] && [ "$heard" -ge 2 ] && [ "$ended" -ge 1 ]; then
+            echo "::notice title=Autoplay::PASS: songs 2 and 3 started by themselves in the background, with crossfade"
+          else
+            echo "::error title=Autoplay::FAIL: the queue did not move on by itself (see autoplay-app.log and autoplay-system.log)"
+            exit 1
+          fi
+
       - name: Build the Rust library for iPhone
         run: |
           set -o pipefail
