@@ -51,6 +51,9 @@ pub enum PlayerEvent {
     AudioDeviceLost,
     LookaheadFailed(String),
     VideoFailed(String),
+    /// The libmpv backend's "this stream keeps running dry" report (the app then reloads it from a
+    /// fresh link). AVPlayer waits out a slow stream by itself, so this one never sends it.
+    Starving(String),
     Error(String),
 }
 
@@ -410,6 +413,12 @@ impl Player {
 
     pub fn is_paused(&self) -> bool {
         unsafe { fof_audio_is_paused() }
+    }
+
+    /// The file being heard, as the libmpv backend reports it for a `Starving` report. Never asked
+    /// for here, since this backend never sends one.
+    pub fn path(&self) -> Option<String> {
+        None
     }
 
     pub fn play(&self) -> Result<(), Error> {
