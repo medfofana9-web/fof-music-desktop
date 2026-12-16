@@ -387,18 +387,12 @@ final class FofAudio: NSObject {
         fresh.actionAtItemEnd = .advance
         fresh.automaticallyWaitsToMinimizeStalling = true
         fresh.volume = 0
-        // An item that has been in one player cannot always go into another: the insert can be
-        // refused, and the new player then sits empty while the screen already shows the next song.
-        // Check, and when it does not take, give the new player its own item for the same address.
-        var incoming = queued
-        if fresh.canInsert(queued, after: nil) {
-            fresh.insert(queued, after: nil)
-        }
-        if !fresh.items().contains(where: { $0 === queued }) {
-            log("crossfade: the next song would not move to the new player, opening it again")
-            incoming = rebuilt(queued)
-            fresh.insert(incoming, after: nil)
-        }
+        // An item that has been in one player can never go into another: AVFoundation throws
+        // (-[AVPlayerItem _attachToPlayer:]) and the app dies, even when canInsert says yes. That
+        // crash was the song that never followed with crossfade on. The new player gets its own
+        // item for the same song, built from the asset the old one already loaded.
+        let incoming = rebuilt(queued)
+        fresh.insert(incoming, after: nil)
         let inGain = gains[ObjectIdentifier(incoming)] ?? 1
         player = fresh
         timeObserver = fresh.addPeriodicTimeObserver(
