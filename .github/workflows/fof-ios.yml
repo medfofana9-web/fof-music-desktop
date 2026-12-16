@@ -337,9 +337,9 @@ jobs:
             > "$OUT/logs/autoplay-system.log" 2>&1
           # This run's app log: the self-test launch's file, whether or not the app was started again.
           APPLOG=""
-          for f in $(find "$DATA" -maxdepth 6 -name 'fof-music.log*'); do
+          while IFS= read -r f; do
             grep -q "autoplay self-test" "$f" && APPLOG="$f"
-          done
+          done < <(find "$DATA" -maxdepth 6 -name 'fof-music.log*')
           echo "app log: ${APPLOG:-none found}"
           [ -n "$APPLOG" ] && cp "$APPLOG" "$OUT/logs/autoplay-app.log"
           touch "$OUT/logs/autoplay-app.log"
