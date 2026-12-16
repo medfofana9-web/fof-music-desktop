@@ -7,7 +7,7 @@ R="repos/$GITHUB_REPOSITORY"
 # Machines to try in turn when a build gets none. The first is each workflow's usual one.
 runners() {
 	case "$1" in
-		fof-mac.yml) echo "macos-15 macos-14 macos-26" ;;
+		fof-mac.yml) echo "macos-15 macos-26" ;; # Apple silicon only: macos-14 is retired, and an Intel build would ship the wrong app to the updater
 		fof-ios.yml) echo "macos-15-intel macos-15 macos-26" ;;
 	esac
 }
