@@ -773,10 +773,12 @@ fn webview2_failed() -> ! {
     fatal("the main window's WebView2 did not start", "see the WebView2 error above")
 }
 
-/// The simulator's autoplay check (.github/workflows/fof-ios.yml): with `FOF_AUTOPLAY_TEST` set to
-/// `|`-separated audio files, plays them as one queue, so the run's log shows whether each song
-/// hands over to the next by itself, crossfade included. Simulator builds only: the app on a phone
-/// never looks at it.
+/// The simulator's autoplay and playback checks (.github/workflows/fof-ios.yml): with
+/// `FOF_AUTOPLAY_TEST` set to `|`-separated entries, plays them as one queue, so the run's log shows
+/// whether each song hands over to the next by itself, crossfade included, and whether a podcast
+/// and a YouTube song still play. An entry is a file on this device's disk, a `FOFURL:` id (an
+/// https podcast or lecture), or `yt:<video id>`. Simulator builds only: the app on a phone never
+/// looks at it.
 #[cfg(all(target_os = "ios", any(target_arch = "x86_64", target_abi = "sim")))]
 async fn autoplay_selftest(state: Arc<AppState>) {
     let Ok(list) = std::env::var("FOF_AUTOPLAY_TEST") else { return };
@@ -786,7 +788,13 @@ async fn autoplay_selftest(state: Arc<AppState>) {
         .filter(|p| !p.is_empty())
         .enumerate()
         .map(|(i, p)| innertube::SongItem {
-            video_id: format!("{}{p}", local::SONG_PREFIX),
+            video_id: if p.starts_with(fof::URL_PREFIX) {
+                p.to_string()
+            } else if let Some(id) = p.strip_prefix("yt:") {
+                id.to_string()
+            } else {
+                format!("{}{p}", local::SONG_PREFIX)
+            },
             title: format!("Autoplay test {}", i + 1),
             ..Default::default()
         })

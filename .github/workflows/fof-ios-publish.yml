@@ -54,6 +54,9 @@ jobs:
           ipa=$(find dl -name '*.ipa' | head -n1)
           test -n "$ipa"
           cp "$ipa" out/FOFMusic.ipa
+          # The app's native core number, so "FOF Music iPhone screens" knows which phones can take new screens.
+          nat=$(find dl -name native.txt | head -n1)
+          if [ -n "$nat" ]; then cp "$nat" out/native.txt; fi
           find dl/fof-ios-simulator-screenshots -type f \( -name '*.png' -o -name '*.jpg' -o -name '*.txt' -o -name '*.log' \) -exec cp {} shots/ \; 2>/dev/null || true
           ls -la out shots
           shasum -a 256 out/FOFMusic.ipa | tee out/FOFMusic.ipa.sha256
@@ -65,7 +68,8 @@ jobs:
           set -euo pipefail
           flags=""
           if [ "${{ inputs.prerelease }}" != "false" ]; then flags="--prerelease"; fi
-          gh release create "${{ env.TAG }}" out/FOFMusic.ipa out/FOFMusic.ipa.sha256 \
+          extra=""; [ -f out/native.txt ] && extra="out/native.txt"
+          gh release create "${{ env.TAG }}" out/FOFMusic.ipa out/FOFMusic.ipa.sha256 $extra \
             -R "$GITHUB_REPOSITORY" --target "$(gh api repos/$GITHUB_REPOSITORY/actions/runs/${{ steps.pick.outputs.run }} -q .head_sha)" \
             --title "FOF Music for iPhone ${{ env.TAG }}" $flags \
             --notes "Unsigned IPA for iLoader (Import IPA). Bundle id com.fof.music.ios, installs over the current FOF Music. Built by run ${{ steps.pick.outputs.run }}."

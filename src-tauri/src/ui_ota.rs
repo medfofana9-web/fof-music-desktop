@@ -2,6 +2,8 @@
 //!
 //! The app serves its screens from a downloaded copy of the UI when there is a newer one that was
 //! built for this exact native core (`native-api`), and from the copy inside the IPA otherwise.
+//! CI writes that number from the native code itself (scripts/native-api.sh), so a build and the
+//! screens published from the same native code always match; the `2` checked in is for local builds.
 //! The origin stays `tauri://localhost`, so every command keeps working, and nothing here needs a
 //! connection: with no network the app simply keeps the copy it last used.
 //!

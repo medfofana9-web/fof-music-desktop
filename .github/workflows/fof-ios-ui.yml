@@ -1,11 +1,18 @@
 name: FOF Music iPhone screens
 
 # Publishes the UI the iPhone app downloads by itself (src-tauri/src/ui_ota.rs), so most fixes
-# reach the phone without a new IPA. The app only takes a package whose `native` number matches
-# its own (src-tauri/native-api): bump that file whenever a change needs native code.
+# reach the phone without a new IPA or iLoader. The app only takes a package whose `native` number
+# matches its own, which scripts/native-api.sh works out from the native code at that commit.
+#
+# Runs on every change to the screens on master (Dec 16 2026). It publishes only when the native
+# code is the same as in the newest iPhone release, so the phone already has what the screens need.
+# Otherwise the fix waits for the next IPA, and the run says so.
 on:
   push:
-    branches: [ios-release, ios-ui]
+    branches: [master, ios-release, ios-ui]
+    paths:
+      - "ui/**"
+      - ".github/workflows/fof-ios-ui.yml"
   workflow_dispatch:
 
 permissions:
@@ -30,13 +37,35 @@ jobs:
           cache: pnpm
           cache-dependency-path: ui/pnpm-lock.yaml
 
+      - name: Does the phone's app fit these screens?
+        id: fit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          native=$(scripts/native-api.sh)
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30" --jq '[.[] | select(.tag_name | startswith("ios-v")) | select(.draft | not)][0].tag_name // empty')
+          phone=""
+          if [ -n "$tag" ]; then
+            phone=$(gh release download "$tag" -p native.txt -O - 2>/dev/null | tr -d '[:space:]' || true)
+          fi
+          echo "this commit: $native, newest iPhone release ${tag:-none}: ${phone:-unknown}"
+          echo "native=$native" >> "$GITHUB_OUTPUT"
+          if [ "$native" = "$phone" ] || [ "${{ github.event_name }}" = workflow_dispatch ]; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Screens not published::These screens need native code newer than ${tag:-the installed app}. They reach the phone with the next iPhone build."
+          fi
+
       - name: Build the screens
+        if: steps.fit.outputs.go == 'true'
         run: |
           set -euo pipefail
           cd ui
           pnpm install --frozen-lockfile
           pnpm build
-          native=$(tr -d '[:space:]' < ../src-tauri/native-api)
+          native=${{ steps.fit.outputs.native }}
           version=$(date +%s)
           printf '{"version":%s,"native":%s}\n' "$version" "$native" > build/fof-ui.json
           (cd build && zip -qr ../../ui.zip .)
@@ -45,6 +74,7 @@ jobs:
           cat ../fof-ui.json
 
       - name: Publish
+        if: steps.fit.outputs.go == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

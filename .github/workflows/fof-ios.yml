@@ -10,6 +10,11 @@
 # (it reads its options over a local socket the CLI opens), and `tauri ios build` cannot export
 # without a signing identity. So the phase is replaced with a no-op and the library is put where
 # the project links it from (Externals/arm64/<configuration>/libapp.a).
+#
+# Every run is two jobs side by side on two machines (Dec 16 2026): "ipa" builds the app for the
+# phone, "sim" runs it in the simulator and checks that playback works (a song link, the next song
+# starting by itself with the app in front and in the background, a podcast, YouTube). A run is only
+# green, and only publishable, when both pass.
 name: FOF Music for iPhone
 on:
   workflow_dispatch:
@@ -41,6 +46,11 @@ env:
   CARGO_TERM_COLOR: never
 jobs:
   build:
+    name: ${{ matrix.part == 'ipa' && 'iPhone app' || 'Playback checks' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(inputs.simulator_only && '["sim"]' || '["ipa","sim"]') }}
     # Intel for now: the arm64 macOS pool refused this job twice for capacity on 2026-12-12 ("not
     # acquired by Runner of type hosted"). A repository variable FOF_IOS_RUNNER=macos-15 moves it
     # back; every step works on either architecture (the simulator slice follows the runner's).
@@ -53,6 +63,14 @@ jobs:
 
       - name: Folders for logs and screenshots
         run: mkdir -p "$GITHUB_WORKSPACE/out/logs" "$GITHUB_WORKSPACE/out/screenshots"
+
+      # Which downloaded screens this app may take (scripts/native-api.sh, src-tauri/src/ui_ota.rs).
+      - name: Native core number
+        run: |
+          n=$(scripts/native-api.sh --write)
+          echo "FOF_NATIVE=$n" >> "$GITHUB_ENV"
+          echo "$n" > out/native.txt
+          echo "native core $n"
 
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
@@ -72,6 +90,7 @@ jobs:
         with:
           # Its own key: the Mac workflow's cache holds macOS artifacts only.
           prefix-key: v1-fof-ios
+          key: ${{ matrix.part }}
           workspaces: . -> target
           cache-on-failure: true
 
@@ -118,12 +137,11 @@ jobs:
           pnpm install --frozen-lockfile
           VITE_FOF_BUILD="$GITHUB_RUN_NUMBER" pnpm build
           # The app compares this with the screens it can download (src-tauri/src/ui_ota.rs).
-          printf '{"version":%s,"native":%s}\n' "$(date +%s)" "$(tr -d '[:space:]' < ../src-tauri/native-api)" > build/fof-ui.json
+          printf '{"version":%s,"native":%s}\n' "$(date +%s)" "$FOF_NATIVE" > build/fof-ui.json
 
       # Fast failure: every compile error in one pass, minutes before the full builds.
       - name: Check the Rust code for iOS
-        # Pushes build the IPA only (about half the time); run the workflow by hand for the simulator pass.
-        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/fix/phone-resume-')
+        if: matrix.part == 'sim'
         run: |
           set -o pipefail
           cargo check --target aarch64-apple-ios -p fof-music-desktop --lib \
@@ -134,8 +152,7 @@ jobs:
       # `tauri/custom-protocol` is what makes the app load its embedded frontend instead of devUrl;
       # the Tauri CLI adds it to every build it runs itself.
       - name: Build the Rust library for the simulator
-        # Pushes build the IPA only (about half the time); run the workflow by hand for the simulator pass.
-        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/fix/phone-resume-')
+        if: matrix.part == 'sim'
         run: |
           set -o pipefail
           cargo rustc -p fof-music-desktop --lib --crate-type staticlib --profile ios-sim \
@@ -202,8 +219,7 @@ jobs:
           grep -n "PRODUCT_BUNDLE_IDENTIFIER\|PRODUCT_NAME" project.yml || true
 
       - name: Build the app for the simulator
-        # Pushes build the IPA only (about half the time); run the workflow by hand for the simulator pass.
-        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/fix/phone-resume-')
+        if: matrix.part == 'sim'
         run: |
           set -euo pipefail
           cd "$XC_DIR"
@@ -221,8 +237,7 @@ jobs:
           plutil -p "$SIMAPP/Info.plist" | grep -E "CFBundleIdentifier|CFBundleExecutable|CFBundleDisplayName"
 
       - name: Run it in the simulator
-        # Pushes build the IPA only (about half the time); run the workflow by hand for the simulator pass.
-        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/fix/phone-resume-')
+        if: matrix.part == 'sim'
         timeout-minutes: 20
         run: |
           set -uo pipefail
@@ -296,10 +311,9 @@ jobs:
       # crossfade: the first change with the app in front, the second with it in the background as
       # on a locked phone. The song-link run above never reaches the end of a song. Everything is
       # printed to the job log and as notices, readable through the API without the artifacts.
-      # Reported, not enforced, so a miss still leaves an IPA.
+      # A miss fails the run, so a build where the next song does not start is never published.
       - name: Autoplay check in the simulator
-        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/fix/phone-resume-')
-        continue-on-error: true
+        if: matrix.part == 'sim'
         timeout-minutes: 12
         run: |
           set +e
@@ -375,8 +389,50 @@ jobs:
             exit 1
           fi
 
+      # Playback (Dec 16 2026): a Muslim Central lecture through the app's own streaming path must
+      # start and keep playing, or the run fails. A YouTube song is tried the same way but only
+      # warned about: YouTube often refuses data-centre machines like this one, so a miss here does
+      # not mean phones are affected.
+      - name: Playback check in the simulator
+        if: matrix.part == 'sim'
+        timeout-minutes: 10
+        run: |
+          set +e
+          OUT="$GITHUB_WORKSPACE/out"
+          POD="$(curl -fsSL --retry 3 https://raw.githubusercontent.com/medfofana9-web/cadence/main/lib/muslimcentral.json | python3 -c '
+          import base64, json, sys
+          d = json.load(sys.stdin)
+          u = next(e["url"] for s in d["series"] for e in s.get("episodes", []) if str(e.get("url", "")).startswith("https://"))
+          print("FOFURL:" + base64.urlsafe_b64encode(u.encode()).decode().rstrip("="))')"
+          [ -n "$POD" ] || POD="FOFURL:$(printf %s 'https://podcasts.muslimcentral.com/shady-alsuleiman/shady-alsuleiman-muslimcentral.com-a-voice-from-paradise-2025-02-13.mp3' | base64 | tr '+/' '-_' | tr -d '=\n')"
+          play() { # name, queue entry, seconds to listen
+            local since; since="$(date '+%Y-%m-%d %H:%M:%S')"
+            SIMCTL_CHILD_FOF_AUTOPLAY_TEST="$2" xcrun simctl launch --terminate-running-process "$SIM_UDID" "$BUNDLE_ID" >/dev/null
+            sleep "$3"
+            xcrun simctl io "$SIM_UDID" screenshot "$OUT/screenshots/09-playback-$1.png" >/dev/null 2>&1
+            xcrun simctl spawn "$SIM_UDID" log show --start "$since" --style compact \
+              --predicate 'process == "FOF Music" OR processImagePath CONTAINS "FOF Music"' > "$OUT/logs/playback-$1.log" 2>&1
+            READY=$(grep -c "readyToPlay.*current=true" "$OUT/logs/playback-$1.log")
+            BAD=$(grep -cE "item failed: .*current=true|stalled at [0-9]" "$OUT/logs/playback-$1.log")
+            LINES=$(grep -E "FofAudio" "$OUT/logs/playback-$1.log" | sed -E 's/^.*FofAudio: /• /' | head -15 | tr '\n' '|' | cut -c1-1500)
+            echo "$1: ready=$READY problems=$BAD | $LINES"
+          }
+          play podcast "$POD" 55
+          POD_OK=$([ "$READY" -ge 1 ] && [ "$BAD" -eq 0 ] && echo yes || echo no)
+          echo "::notice title=Playback: lecture::ready=$READY problems=$BAD | $LINES"
+          play youtube "yt:dQw4w9WgXcQ" 60
+          YT_OK=$([ "$READY" -ge 1 ] && [ "$BAD" -eq 0 ] && echo yes || echo no)
+          echo "::notice title=Playback: YouTube::ready=$READY problems=$BAD | $LINES"
+          [ "$YT_OK" = yes ] || echo "::warning title=Playback::A YouTube song did not play in the simulator. YouTube often refuses these machines, so check on a phone before treating it as a real problem."
+          if [ "$POD_OK" = yes ]; then
+            echo "::notice title=Playback::PASS: a lecture started and kept playing"
+          else
+            echo "::error title=Playback::FAIL: a lecture did not play in the simulator"
+            exit 1
+          fi
+
       - name: Build the Rust library for iPhone
-        if: ${{ !inputs.simulator_only }}
+        if: matrix.part == 'ipa'
         run: |
           set -o pipefail
           cargo rustc -p fof-music-desktop --lib --crate-type staticlib --release \
@@ -385,7 +441,7 @@ jobs:
           ls -la target/aarch64-apple-ios/release/libapp_lib.a
 
       - name: Build the unsigned app for iPhone
-        if: ${{ !inputs.simulator_only }}
+        if: matrix.part == 'ipa'
         run: |
           set -euo pipefail
           cd "$XC_DIR"
@@ -409,16 +465,17 @@ jobs:
           (cd "$GITHUB_WORKSPACE/out" && shasum -a 256 FOFMusic.ipa > SHA256SUMS && cat SHA256SUMS)
 
       - uses: actions/upload-artifact@v4
-        if: success()
+        if: success() && matrix.part == 'ipa'
         with:
           name: fof-ios-ipa
           path: |
             out/FOFMusic.ipa
             out/SHA256SUMS
+            out/native.txt
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && matrix.part == 'sim'
         with:
           name: fof-ios-simulator-screenshots
           path: out/screenshots
@@ -427,6 +484,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: fof-ios-build-logs
+          name: fof-ios-build-logs-${{ matrix.part }}
           path: out/logs
           if-no-files-found: ignore
