@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { SparklesIcon, BookOpen01Icon, Moon02Icon, Mic01Icon, SleepingIcon } from '@hugeicons/core-free-icons';
+	import { SparklesIcon, Quran01Icon, Mosque01Icon, Mic01Icon, SleepingIcon } from '@hugeicons/core-free-icons';
 	import OfflineView from '$lib/components/OfflineView.svelte';
 	import { isNetworkError } from '$lib/fof/ytOffline.svelte';
 	import { platform } from '$lib/platform.svelte';
@@ -395,12 +395,13 @@
 	<div class="pointer-events-none absolute inset-x-0 top-0 h-[400px]" {@attach watchScroll}></div>
 	<HomeHero />
 	{#if platform.isPhone}
-		<!-- FOF's own corner, a tap from Home: For You has its own tab on the phone. -->
+		<!-- FOF's own corner, a tap from Home: For You has its own tab on the phone. Each tile wears
+		     its own deep colour with a lighter ink of the same hue, like the system's app tiles. -->
 		<div class="mx-6 mb-2 mt-1 flex justify-between">
-			{#each [{ href: '/fof/quran', label: 'Quran', icon: BookOpen01Icon }, { href: '/fof/prayers', label: 'Prayer', icon: Moon02Icon }, { href: '/fof/podcasts', label: 'Podcasts', icon: Mic01Icon }, { href: '/fof/sleep', label: 'Sleep', icon: SleepingIcon }] as tile (tile.href)}
-				<a href={tile.href} class="flex w-[64px] flex-col items-center gap-[7px] transition-[transform,opacity] duration-150 active:scale-95 active:opacity-70">
-					<span class="flex size-[56px] items-center justify-center rounded-full bg-foreground/[0.08]">
-						<HugeiconsIcon icon={tile.icon} strokeWidth={1.7} class="size-[23px]" />
+			{#each [{ href: '/fof/quran', label: 'Quran', icon: Quran01Icon, tile: '#16352b', ink: '#8fd6b4' }, { href: '/fof/prayers', label: 'Prayer', icon: Mosque01Icon, tile: '#3a2c14', ink: '#e9c27a' }, { href: '/fof/podcasts', label: 'Podcasts', icon: Mic01Icon, tile: '#3b1d2e', ink: '#f0a3c4' }, { href: '/fof/sleep', label: 'Sleep', icon: SleepingIcon, tile: '#1a2445', ink: '#9fb4f2' }] as tile (tile.href)}
+				<a href={tile.href} class="flex w-[66px] flex-col items-center gap-[7px] transition-[transform,opacity] duration-150 active:scale-95 active:opacity-70">
+					<span class="fof-tile flex size-[62px] items-center justify-center rounded-[18px]" style="--tile:{tile.tile};--ink:{tile.ink}">
+						<HugeiconsIcon icon={tile.icon} class="size-[28px]" />
 					</span>
 					<span class="text-[12px] font-medium text-foreground/80">{tile.label}</span>
 				</a>
@@ -412,8 +413,8 @@
 			href="/foryou"
 			class="mx-4 mb-3 flex items-center gap-3 rounded-2xl bg-foreground/[0.05] px-4 py-3 transition-colors hover:bg-foreground/[0.08] sm:mx-6 lg:mx-9"
 		>
-			<span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-foreground/10">
-				<HugeiconsIcon icon={SparklesIcon} class="size-[18px]" />
+			<span class="fof-tile flex size-9 shrink-0 items-center justify-center rounded-[10px]" style="--tile:#2e1a3d;--ink:#d3a8f5">
+				<HugeiconsIcon icon={SparklesIcon} class="size-[19px]" />
 			</span>
 			<span class="min-w-0 flex-1">
 				<span class="block text-[15px] font-semibold">For You</span>
@@ -621,3 +622,19 @@
 {/if}
 
 <HomeLayoutDialog bind:open={editing} sections={known} />
+
+<style>
+	/* Home's shortcut tiles: deep colour, lighter ink of the same hue, a faint light from above. */
+	.fof-tile {
+		background: color-mix(in oklab, var(--ink) 34%, white);
+		color: color-mix(in oklab, var(--ink) 40%, var(--tile));
+		box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.05);
+	}
+	:global(.dark) .fof-tile {
+		background:
+			linear-gradient(180deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0) 55%),
+			var(--tile);
+		color: var(--ink);
+		box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.07);
+	}
+</style>

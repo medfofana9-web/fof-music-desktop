@@ -1,0 +1,71 @@
+# Before-and-after pictures of a UI change, on sample data, without a Mac or an iPhone: the UI is
+# served with FOF_UI_MOCK=1 and photographed in Chromium at iPhone and Mac sizes (ui/scripts/ui-shots.mjs).
+# The pictures are pushed to the ui-previews branch, under <before>/ and <after>/.
+name: UI preview
+
+on:
+  workflow_dispatch:
+    inputs:
+      before:
+        description: Ref for the "before" pictures
+        default: master
+      after:
+        description: Ref for the "after" pictures
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ui-preview
+  cancel-in-progress: false
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Playwright
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw"
+          npm init -y >/dev/null && npm i playwright@1.49.1 >/dev/null
+          npx playwright install --with-deps chromium
+      - name: Pictures
+        env:
+          BEFORE: ${{ inputs.before }}
+          AFTER: ${{ inputs.after }}
+        run: |
+          set -e
+          cp ui/scripts/ui-shots.mjs "$RUNNER_TEMP/pw/ui-shots.mjs"
+          mkdir -p "$RUNNER_TEMP/shots"
+          for side in before after; do
+            ref=$([ "$side" = before ] && echo "$BEFORE" || echo "$AFTER")
+            dir="$RUNNER_TEMP/tree-$side"
+            git worktree add --detach "$dir" "origin/$ref" 2>/dev/null || git worktree add --detach "$dir" "$ref"
+            ( cd "$dir/ui" && pnpm install --frozen-lockfile >/dev/null )
+            ( cd "$dir/ui" && FOF_UI_MOCK=1 pnpm exec vite dev --port 5183 --strictPort >"$RUNNER_TEMP/dev-$side.log" 2>&1 & echo $! > "$RUNNER_TEMP/dev.pid" )
+            for i in $(seq 1 60); do curl -sf http://localhost:5183/ >/dev/null && break; sleep 2; done
+            node "$RUNNER_TEMP/pw/ui-shots.mjs" http://localhost:5183 "$RUNNER_TEMP/shots/$side"
+            pkill -f "vite dev --port 5183" || true
+            sleep 2
+          done
+          ls -R "$RUNNER_TEMP/shots"
+      - name: Push to ui-previews
+        run: |
+          set -e
+          cd "$RUNNER_TEMP/shots"
+          git init -q -b ui-previews
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -qm "UI preview: ${{ inputs.before }} vs ${{ inputs.after }}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ui-previews

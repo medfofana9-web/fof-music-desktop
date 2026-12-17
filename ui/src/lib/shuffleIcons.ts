@@ -1,31 +1,23 @@
 import type { IconSvgElement } from '@hugeicons/svelte';
 import { ShuffleIcon, SparklesIcon } from '@hugeicons/core-free-icons';
 
-// Dynamic shuffle's two marks, built from HugeIcons' own path data: the free set has no shuffle
-// with a sparkle. The sparkle is SparklesIcon's large star (centred at 15,9, radius 7), filled.
-// SparkleIcon would be the obvious pick, but its sides barely curve in, and at 12 to 16 px it
-// renders as a diamond, which is what the first version of this mark looked like.
-const STAR = SparklesIcon[0][1].d as string;
+// Dynamic shuffle's two marks, built from the icon set's own shapes (Phosphor Fill, 256-unit box):
+// there is no shuffle with a sparkle. The sparkle is SparklesIcon's large four-point star (centred
+// at 117,144, reaching 91 units out), filled; the small stars around it are left off.
+const STAR = (SparklesIcon[0][1].d as string).split('Z')[0] + 'Z';
 
-/** Scale and move the star to centre (`x`, `y`) at radius `r`, in the 24-unit box. */
+/** Scale and move the star to centre (`x`, `y`) at radius `r`, in the 256-unit box. */
 const star = (x: number, y: number, r: number): IconSvgElement[number] => [
 	'path',
-	{
-		d: STAR,
-		fill: 'currentColor',
-		stroke: 'none',
-		transform: `translate(${x} ${y}) scale(${r / 7}) translate(-15 -9)`
-	}
+	{ d: STAR, transform: `translate(${x} ${y}) scale(${r / 91}) translate(-117 -144)` }
 ];
 
-/** Shuffle with a sparkle where its top-left stroke starts. The stroke is cut back by a dash (it
- *  runs from the bottom-right arrow and ends at that corner, 26.4 units long) so the two don't
- *  touch, which at 16 px would merge them into one blob. */
+/** Shuffle with a sparkle in its top-left corner. The shuffle is shrunk toward the bottom right so
+ *  the two keep a clear gap, which at 16 px would otherwise merge them into one blob. */
 export const DynamicShuffleIcon: IconSvgElement = [
-	['path', { ...ShuffleIcon[0][1] }],
-	['path', { ...ShuffleIcon[1][1], strokeDasharray: '20.15 40' }],
-	star(4.4, 4.9, 3.9)
+	['path', { ...ShuffleIcon[0][1], transform: 'translate(36 36) scale(0.86)' }],
+	star(42, 42, 36)
 ];
 
 /** The same sparkle on its own, filling the box: what a suggested track is marked with. */
-export const SuggestedIcon: IconSvgElement = [star(12, 12, 10)];
+export const SuggestedIcon: IconSvgElement = [star(128, 128, 112)];

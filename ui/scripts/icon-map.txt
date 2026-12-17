@@ -1,0 +1,216 @@
+Add01Icon plus bold
+Alert02Icon warning
+AlertCircleIcon warning-circle
+ArrowDown01Icon caret-down bold
+ArrowDown02Icon arrow-down bold
+ArrowDownBigIcon arrow-fat-down
+ArrowDownRight01Icon arrow-down-right bold
+ArrowDownWideNarrowIcon sort-descending bold
+ArrowExpand01Icon arrows-out-simple
+ArrowLeft01Icon caret-left bold
+ArrowLeft02Icon arrow-left bold
+ArrowRight01Icon caret-right bold
+ArrowRight02Icon arrow-right bold
+ArrowTurnBackwardIcon arrow-u-up-left bold
+ArrowUp01Icon caret-up bold
+ArrowUpBigIcon arrow-fat-up
+ArrowUpDownIcon arrows-down-up
+ArrowUpNarrowWideIcon sort-ascending bold
+ArrowUpRight01Icon arrow-up-right bold
+AudioWave01Icon waveform bold
+Book02Icon book
+BookOpen01Icon book-open
+BookPlusIcon plus-circle
+Bookmark01Icon bookmark-simple
+Bookmark02Icon bookmark-simple
+BookmarkAdd02Icon plus-circle
+BookmarkCheck02Icon check-circle
+BookmarkMinus02Icon minus-circle
+Calendar03Icon calendar-blank
+CameraVideoIcon video-camera
+Cancel01Icon x bold
+Car01Icon car
+CdIcon disc
+ChampionIcon trophy
+CharacterPhoneticIcon text-aa bold
+Chart02Icon chart-bar
+CheckmarkBadge01Icon seal-check
+CheckmarkCircle01Icon check-circle
+CheckmarkCircle02Icon check-circle
+CheckmarkCircle03Icon check-circle
+ClipboardIcon clipboard-text
+Clock01Icon clock
+CloudIcon cloud
+CloudSyncIcon cloud-check
+CloudUploadIcon cloud-arrow-up
+ColorPickerIcon eyedropper
+Comment01Icon chat-circle
+ComputerIcon desktop
+ComputerPhoneSyncIcon devices
+Copy01Icon copy
+CopyIcon copy
+CrownIcon crown
+CursorMagicSelection04Icon cursor-click
+DashboardSquare02Icon squares-four
+DashboardSquareEditIcon layout
+Database02Icon database
+DatabaseExportIcon file-arrow-up
+DatabaseRestoreIcon clock-counter-clockwise
+Delete02Icon trash
+DiscordIcon discord-logo
+Download04Icon download-simple
+DragDropVerticalIcon dots-six-vertical bold
+DriveIcon google-drive-logo
+Exchange01Icon arrows-left-right
+FavouriteIcon heart
+File01Icon file
+FileImportIcon file-arrow-down
+FireIcon fire
+Flag02Icon flag
+FlashIcon lightning
+FolderOpenIcon folder-open
+FullScreenIcon corners-out
+GithubIcon github-logo
+Globe02Icon globe
+GoBackward15SecIcon arrow-counter-clockwise
+GoForward15SecIcon arrow-clockwise
+GuitarIcon guitar
+HardDriveIcon hard-drive
+HeadphonesIcon headphones
+HistoryIcon clock-counter-clockwise
+Home01Icon house
+HotspotOfflineIcon wifi-slash
+ImageAdd02Icon image
+InfinityIcon infinity bold
+InformationCircleIcon info
+IterationCcwIcon arrow-counter-clockwise
+Key01Icon key
+KeyboardIcon keyboard
+LastFmIcon lastfm-logo
+LayerAddIcon stack-plus
+Layers01Icon stack
+LibraryIcon books
+Link01Icon link bold
+Link04Icon link-simple bold
+LinkSquare02Icon arrow-square-out
+ListRestartIcon arrow-counter-clockwise
+Loading03Icon circle-notch
+Location01Icon map-pin
+LockIcon lock
+Logout01Icon sign-out
+MagicWand01Icon magic-wand
+Maximize01Icon arrows-out
+MaximizeScreenIcon corners-out
+MergeIcon git-merge
+Mic01Icon microphone
+MicVocalIcon microphone-stage
+Minimize01Icon arrows-in
+MinimizeIcon minus bold
+MinimizeScreenIcon corners-in
+MinusSignIcon minus bold
+Moon01Icon moon
+Moon02Icon moon
+MoreHorizontalIcon dots-three bold
+MoreVerticalIcon dots-three-vertical bold
+Mosque01Icon mosque
+MusicNote01Icon music-note
+MusicNoteSquare02Icon music-notes
+NextIcon skip-forward
+NoInternetIcon wifi-slash
+Notification01Icon bell
+PaintBoardIcon palette
+PauseIcon pause
+PencilEdit02Icon pencil-simple
+Pin02Icon push-pin
+PinIcon push-pin
+PinOffIcon push-pin-slash
+PlayCircleIcon play-circle
+PlayIcon play
+PlayListAddIcon list-plus bold
+PlayListIcon playlist bold
+PlayListRemoveIcon minus-circle
+Playlist02Icon playlist bold
+PlaylistIcon playlist bold
+PlusSignIcon plus bold
+PodcastIcon microphone
+PreferenceVerticalIcon sliders
+PreviousIcon skip-back
+Queue01Icon queue bold
+QuoteDownIcon quotes
+Quran01Icon book-open-text
+Radio01Icon radio
+Radio02Icon radio
+Refresh01Icon arrows-clockwise
+Refresh03Icon arrows-clockwise
+RefreshIcon arrows-clockwise
+RepeatIcon repeat
+RepeatOne01Icon repeat-once
+ScissorIcon scissors
+Search01Icon magnifying-glass
+SearchIcon magnifying-glass
+SearchList01Icon list-magnifying-glass bold
+SecurityCheckIcon shield-check
+SentIcon paper-plane-tilt
+ServerStack01Icon hard-drives
+Settings01Icon gear
+Settings02Icon gear-six
+Share08Icon export
+ShuffleIcon shuffle
+SleepingIcon moon-stars
+SmartPhone01Icon device-mobile
+SmileIcon smiley
+Sorting01Icon arrows-down-up
+SparklesIcon sparkle
+SpotifyIcon spotify-logo
+SquareArrowLeft01Icon arrow-square-left
+SquareArrowRight01Icon arrow-square-right
+SquareArrowRightDoubleIcon caret-double-right bold
+SquareIcon square
+SquareStackIcon stack-simple
+StarAward02Icon medal
+StarIcon star
+StopIcon stop
+Sun01Icon sun
+Sun03Icon sun-dim
+SunriseIcon sun-horizon
+SunsetIcon sun-horizon
+Tap01Icon hand-tap
+TasbihIcon hands-praying
+TaskDone01Icon check-square
+TextFontIcon text-aa bold
+TheaterIcon projector-screen
+ThumbsDownIcon thumbs-down
+ThumbsUpIcon thumbs-up
+Tick02Icon check bold
+Timer01Icon timer
+Timer02Icon timer
+TranslateIcon translate bold
+UnfoldMoreIcon caret-up-down bold
+Upload04Icon upload-simple
+UserAdd01Icon user-plus
+UserBlock01Icon prohibit
+UserCheck01Icon user-check
+UserCircleIcon user-circle
+UserGroup02Icon users-three
+UserGroupIcon users-three
+UserIcon user
+UserListIcon user-list
+UserLove02Icon heart
+UserMinus01Icon user-minus
+UserMultiple02Icon users
+UserMultipleIcon users
+UserRemove01Icon user-minus
+UserSharingIcon user-switch
+UserStar01Icon microphone-stage
+Video01Icon video
+VideoOffIcon video-camera-slash
+ViewIcon eye
+ViewOffSlashIcon eye-slash
+VolumeHighIcon speaker-high
+VolumeLowIcon speaker-low
+VolumeMute02Icon speaker-slash
+Vynil02Icon vinyl-record
+Vynil03Icon vinyl-record
+Wifi01Icon wifi-high
+WifiDisconnected01Icon wifi-slash
+YoutubeIcon youtube-logo

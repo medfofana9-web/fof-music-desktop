@@ -36,7 +36,14 @@ export default defineConfig({
 		},
 		tailwindcss(),
 		sveltekit({
-			alias: { '$lib': 'src/lib' },
+			// Every icon is Phosphor Fill (src/lib/icons). The code still imports the HugeIcons
+			// names it was written with, so upstream's files merge untouched; these two lines point
+			// those imports at our set (the HugeIcons packages stay listed only so upstream merges cleanly).
+			alias: {
+				'$lib': 'src/lib',
+				'@hugeicons/core-free-icons': 'src/lib/icons/data.ts',
+				'@hugeicons/svelte': 'src/lib/icons/index.ts'
+			},
 			compilerOptions: {
 				// Force runes mode for the project, except for libraries. Can be removed in svelte 6.
 				runes: ({ filename }) => filename.split(/[/\\]/).includes('node_modules') ? undefined : true
