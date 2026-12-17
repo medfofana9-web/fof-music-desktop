@@ -52,7 +52,7 @@ CopyIcon copy
 CrownIcon crown
 CursorMagicSelection04Icon cursor-click
 DashboardSquare02Icon squares-four
-DashboardSquareEditIcon layout
+DashboardSquareEditIcon squares-four
 Database02Icon database
 DatabaseExportIcon file-arrow-up
 DatabaseRestoreIcon clock-counter-clockwise
@@ -60,7 +60,7 @@ Delete02Icon trash
 DiscordIcon discord-logo
 Download04Icon download-simple
 DragDropVerticalIcon dots-six-vertical bold
-DriveIcon google-drive-logo
+DriveIcon folder-simple
 Exchange01Icon arrows-left-right
 FavouriteIcon heart
 File01Icon file
@@ -93,7 +93,7 @@ LibraryIcon books
 Link01Icon link bold
 Link04Icon link-simple bold
 LinkSquare02Icon arrow-square-out
-ListRestartIcon arrow-counter-clockwise
+ListRestartIcon repeat
 Loading03Icon circle-notch
 Location01Icon map-pin
 LockIcon lock
@@ -146,8 +146,8 @@ RefreshIcon arrows-clockwise
 RepeatIcon repeat
 RepeatOne01Icon repeat-once
 ScissorIcon scissors
-Search01Icon magnifying-glass
-SearchIcon magnifying-glass
+Search01Icon magnifying-glass bold
+SearchIcon magnifying-glass bold
 SearchList01Icon list-magnifying-glass bold
 SecurityCheckIcon shield-check
 SentIcon paper-plane-tilt
@@ -165,7 +165,7 @@ SpotifyIcon spotify-logo
 SquareArrowLeft01Icon arrow-square-left
 SquareArrowRight01Icon arrow-square-right
 SquareArrowRightDoubleIcon caret-double-right bold
-SquareIcon square
+SquareIcon square bold
 SquareStackIcon stack-simple
 StarAward02Icon medal
 StarIcon star
