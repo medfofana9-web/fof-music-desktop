@@ -4,6 +4,10 @@
 name: UI preview
 
 on:
+  # A branch named preview/... or icons/... gets pictures on every push, against master.
+  push:
+    branches: ['preview/**', 'icons/**']
+    paths: ['ui/**', '.github/workflows/ui-preview.yml']
   workflow_dispatch:
     inputs:
       before:
@@ -41,8 +45,8 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Pictures
         env:
-          BEFORE: ${{ inputs.before }}
-          AFTER: ${{ inputs.after }}
+          BEFORE: ${{ inputs.before || 'master' }}
+          AFTER: ${{ inputs.after || github.ref_name }}
         run: |
           set -e
           cp ui/scripts/ui-shots.mjs "$RUNNER_TEMP/pw/ui-shots.mjs"
@@ -67,5 +71,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -qm "UI preview: ${{ inputs.before }} vs ${{ inputs.after }}"
+          git commit -qm "UI preview: ${{ inputs.before || 'master' }} vs ${{ inputs.after || github.ref_name }} at ${{ github.sha }}"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ui-previews
