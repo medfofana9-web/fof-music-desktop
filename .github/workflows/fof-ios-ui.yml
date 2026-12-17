@@ -35,7 +35,9 @@ jobs:
         run: |
           set -euo pipefail
           native=$(scripts/native-api.sh)
-          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30" --jq '[.[] | select(.tag_name | startswith("ios-v")) | select(.draft | not)][0].tag_name // empty')
+          # The newest iPhone build by its build number: GitHub's list order follows tag dates, which
+          # put b15 ahead of b16 once.
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=50" --jq '[.[] | select(.tag_name | test("^ios-v.*-b[0-9]+$")) | select(.draft | not)] | sort_by(.tag_name | capture("-b(?<n>[0-9]+)$").n | tonumber) | last | .tag_name // empty')
           phone=""
           if [ -n "$tag" ]; then
             phone=$(gh release download "$tag" -p native.txt -O - 2>/dev/null | tr -d '[:space:]' || true)
