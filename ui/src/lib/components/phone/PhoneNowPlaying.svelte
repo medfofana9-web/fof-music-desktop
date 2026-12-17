@@ -351,7 +351,7 @@
 						playlistId={playback.queue.sourceId}
 						queueIndex={playback.queue.currentIndex}
 						onAdd={() => openAddToPlaylist(currentSong!)}
-						triggerClass="np-glass flex size-[34px] items-center justify-center rounded-full active:scale-90 transition-transform [&_svg]:size-[18px]"
+						triggerClass="np-glass flex size-[34px] min-h-0! min-w-0! items-center justify-center rounded-full active:scale-90 transition-transform [&_svg]:size-[18px]"
 					/>
 				{/if}
 			</div>
