@@ -5,7 +5,7 @@
 	// sideways skips, the title following the finger.
 	import { fade } from 'svelte/transition';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
-	import { FavouriteIcon } from '@hugeicons/core-free-icons';
+	import { FavouriteIcon, FavouriteFilledIcon } from '@hugeicons/core-free-icons';
 	import TransportGlyph from '../TransportGlyph.svelte';
 	import * as api from '$lib/api';
 	import { np, playback, toggleNowPlayingRating } from '$lib/player.svelte';
@@ -178,8 +178,9 @@
 					<span class="inline-flex" class:animate-heart-pop={justLiked} onanimationend={() => (justLiked = false)}>
 						<HugeiconsIcon
 							icon={FavouriteIcon}
-							strokeWidth={1.8}
-							class="size-[23px] {playback.rating === 'like' ? 'fill-current text-primary' : 'text-foreground/75'}"
+							altIcon={FavouriteFilledIcon}
+							showAlt={playback.rating === 'like'}
+							class="size-[23px] {playback.rating === 'like' ? 'text-primary' : 'text-foreground/75'}"
 						/>
 					</span>
 				</button>

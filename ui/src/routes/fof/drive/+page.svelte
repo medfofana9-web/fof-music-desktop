@@ -2,7 +2,7 @@
 	// Drive mode: one glance, one thumb. Big artwork, big type, three large controls, like, what is
 	// next, and a few favorites to start. Nothing else on screen, and no map.
 	import { HugeiconsIcon } from '@hugeicons/svelte';
-	import { PlayIcon, PauseIcon, NextIcon, PreviousIcon, ThumbsUpIcon, Cancel01Icon, Quran01Icon, FavouriteIcon, Mosque01Icon } from '@hugeicons/core-free-icons';
+	import { PlayIcon, PauseIcon, NextIcon, PreviousIcon, ThumbsUpIcon, Cancel01Icon, Quran01Icon, FavouriteIcon, FavouriteFilledIcon, Mosque01Icon } from '@hugeicons/core-free-icons';
 	import { playback, toggleNowPlayingRating, toast } from '$lib/player.svelte';
 	import { togglePause, nextTrack, prevTrack, playIndex, playPlaylist, isLocalId } from '$lib/api';
 	import { thumb } from '$lib/thumb';
@@ -102,7 +102,7 @@
 		<p class="mt-3 mb-2 text-[13px] font-bold tracking-[0.16em] text-white/50 uppercase">Favorites</p>
 		<div class="grid grid-cols-3 gap-2.5">
 			<button type="button" class="flex h-[68px] flex-col items-center justify-center gap-1 rounded-2xl bg-white/10 text-[14px] font-semibold active:bg-white/20" onclick={() => press(favorites)}>
-				<HugeiconsIcon icon={FavouriteIcon} class="size-6 text-primary" />Liked
+				<HugeiconsIcon icon={FavouriteFilledIcon} class="size-6 text-primary" />Liked
 			</button>
 			<button type="button" disabled={!quran} class="flex h-[68px] flex-col items-center justify-center gap-1 rounded-2xl bg-white/10 text-[14px] font-semibold active:bg-white/20 disabled:opacity-35" onclick={() => press(resumeQuran)}>
 				<HugeiconsIcon icon={Quran01Icon} class="size-6 text-primary" />Quran

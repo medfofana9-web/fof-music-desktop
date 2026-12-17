@@ -15,6 +15,9 @@
 	import {
 		ArrowDown01Icon,
 		FavouriteIcon,
+		FavouriteFilledIcon,
+		LyricsIcon,
+		VolumeNoneIcon,
 		Add01Icon,
 		PreviousIcon,
 		NextIcon,
@@ -22,14 +25,11 @@
 		PauseIcon,
 		RepeatIcon,
 		RepeatOne01Icon,
-		Mic01Icon,
 		Queue01Icon,
 		Comment01Icon,
 		GoBackward15SecIcon,
-GoForward15SecIcon,
-		VolumeLowIcon,
+		GoForward15SecIcon,
 		VolumeHighIcon,
-		QuoteDownIcon,
 		Radio01Icon
 	} from '@hugeicons/core-free-icons';
 	import * as api from '$lib/api';
@@ -340,7 +340,7 @@ GoForward15SecIcon,
 						class="np-glass flex size-[34px] items-center justify-center rounded-full transition-transform duration-150 active:scale-90"
 					>
 						<span class="inline-flex" class:animate-heart-pop={justLiked} onanimationend={() => (justLiked = false)}>
-							<HugeiconsIcon icon={FavouriteIcon} strokeWidth={2} class="size-[18px] {playback.rating === 'like' ? 'fill-current' : ''}" />
+							<HugeiconsIcon icon={FavouriteIcon} altIcon={FavouriteFilledIcon} showAlt={playback.rating === 'like'} class="size-[18px]" />
 						</span>
 					</button>
 				{/if}
@@ -413,20 +413,23 @@ class="range np-range block w-full"
 
 {#snippet transport(big: boolean)}
 	{@const press = 'flex items-center justify-center rounded-full transition-[transform,opacity] duration-150 active:scale-[0.86] active:opacity-60'}
-	<div class="flex items-center {big ? 'justify-center gap-[clamp(28px,13vw,60px)]' : 'justify-between'}">
-		{#if big}
-			<!-- Portrait: shuffle and repeat sit at the top of Up Next, as Apple Music has them. -->
-		{:else if episode}
-			<SpeedPicker class="inline-flex size-11 items-center justify-center rounded-full text-[15px] font-semibold" />
+	{@const side = 'flex size-11 shrink-0 items-center justify-center rounded-full transition-[transform,background-color,color] duration-200 active:scale-90'}
+	<!-- Shuffle on the left and repeat on the right of the controls, always on screen, as Apple Music
+	     has them. On, each sits white on a soft glass disc; off, it stays quiet. Episodes skip them. -->
+	<div class="flex items-center {big && episode ? 'justify-center gap-[clamp(28px,13vw,60px)]' : 'justify-between'}">
+		{#if episode}
+			{#if !big}
+				<SpeedPicker class="inline-flex size-11 items-center justify-center rounded-full text-[15px] font-semibold" />
+			{/if}
 		{:else}
 			<button
 				type="button"
 				onclick={() => (tick(), api.toggleShuffle())}
 				aria-label={t(dynamicOn ? 'player.dynamic_shuffle' : 'player.shuffle')}
 				aria-pressed={shuffleOn}
-				class="flex size-11 items-center justify-center rounded-full active:bg-foreground/10"
+				class="{side} {shuffleOn ? 'np-glass text-foreground' : 'text-foreground/50'}"
 			>
-				<ShuffleMark dynamic={dynamicOn} class="size-[22px] {shuffleOn ? 'text-foreground' : 'text-foreground/50'}" />
+				<ShuffleMark dynamic={dynamicOn} class="size-[22px]" />
 			</button>
 		{/if}
 		<button
@@ -462,15 +465,15 @@ class="range np-range block w-full"
 				{@render glyph('next', big ? 'size-[40px]' : 'size-8')}
 			{/if}
 		</button>
-		{#if !big}
+		{#if !episode}
 			<button
 				type="button"
 				onclick={() => (tick(), cycleRepeat())}
 				aria-label={t('player.repeat_state', { state: repeat === 'off' ? t('player.repeat_off') : repeat === 'one' ? t('player.repeat_one') : t('player.repeat_all') })}
 				aria-pressed={repeat !== 'off'}
-				class="flex size-11 items-center justify-center rounded-full active:bg-foreground/10"
+				class="{side} {repeat !== 'off' ? 'np-glass text-foreground' : 'text-foreground/50'}"
 			>
-				<HugeiconsIcon icon={RepeatIcon} altIcon={RepeatOne01Icon} showAlt={repeat === 'one'} class="size-[22px] {repeat !== 'off' ? 'text-foreground' : 'text-foreground/50'}" />
+				<HugeiconsIcon icon={RepeatIcon} altIcon={RepeatOne01Icon} showAlt={repeat === 'one'} class="size-[22px]" />
 			</button>
 		{/if}
 	</div>
@@ -481,12 +484,12 @@ class="range np-range block w-full"
 	     the open one turns white on a soft glass disc. -->
 	{@const rowBtn = 'flex size-11 items-center justify-center rounded-full transition-[transform,background-color,color] duration-200 active:scale-90'}
 	{@const items = [
-		{ id: 'lyrics' as const, icon: QuoteDownIcon, label: t('player.lyrics') },
+		{ id: 'lyrics' as const, icon: LyricsIcon, label: t('player.lyrics') },
 		{ id: 'queue' as const, icon: Queue01Icon, label: t('player.up_next') },
 		...(currentSong && !episode ? [{ id: 'comments' as const, icon: Comment01Icon, label: 'Comments' }] : [])
 	]}
 	<div class="flex items-center gap-3 px-6 text-foreground/50">
-		<HugeiconsIcon icon={VolumeLowIcon} strokeWidth={2} class="size-[15px] shrink-0" />
+		<HugeiconsIcon icon={VolumeNoneIcon} strokeWidth={2} class="size-[15px] shrink-0" />
 		<div
 			data-scrub
 			class="np-scrub -my-2.5 min-w-0 flex-1 py-2.5"
@@ -531,7 +534,7 @@ class="range np-range block w-full"
 
 {#snippet toggles()}
 	{@const items = [
-		{ id: 'lyrics' as const, icon: Mic01Icon, label: t('player.lyrics') },
+		{ id: 'lyrics' as const, icon: LyricsIcon, label: t('player.lyrics') },
 		{ id: 'queue' as const, icon: Queue01Icon, label: t('player.up_next') }
 	]}
 	<div class="flex items-center justify-between px-6">

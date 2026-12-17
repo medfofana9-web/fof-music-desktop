@@ -3,7 +3,7 @@
 	import type { Snippet } from 'svelte';
 	import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/svelte';
 	import {
-		FavouriteIcon,
+		FavouriteIcon, FavouriteFilledIcon,
 		PauseIcon,
 		PlayIcon,
 		PlayListAddIcon,
@@ -229,7 +229,9 @@
 		<!-- Liked wears the accent; disliked fills plain, since the accent reads as approval. -->
 		<HugeiconsIcon
 			{icon}
-			class="h-4 w-4 {rated === want ? (want === 'like' ? 'fill-current text-[#fa2d48]' : 'fill-current text-foreground') : ''}"
+			altIcon={want === 'like' ? FavouriteFilledIcon : undefined}
+			showAlt={rated === want}
+			class="h-4 w-4 {rated === want ? (want === 'like' ? 'text-[#fa2d48]' : 'text-foreground') : ''}"
 		/>
 	</button>
 {/snippet}
@@ -531,7 +533,9 @@
 			>
 				<HugeiconsIcon
 					icon={FavouriteIcon}
-					class="h-4 w-4 {isLiked(song) ? 'fill-current text-[#fa2d48]' : ''}"
+					altIcon={FavouriteFilledIcon}
+					showAlt={isLiked(song)}
+					class="h-4 w-4 {isLiked(song) ? 'text-[#fa2d48]' : ''}"
 				/>
 			</button>
 		{/if}

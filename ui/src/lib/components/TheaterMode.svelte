@@ -27,11 +27,11 @@
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import {
 		Cancel01Icon,
-		FavouriteIcon,
+		FavouriteIcon, FavouriteFilledIcon,
 		FullScreenIcon,
 		GoBackward15SecIcon,
 		GoForward15SecIcon,
-		Mic01Icon,
+		Mic01Icon, LyricsIcon,
 		MinimizeScreenIcon,
 		NextIcon,
 		PauseIcon,
@@ -878,7 +878,9 @@
 						>
 							<HugeiconsIcon
 								icon={FavouriteIcon}
-								class="h-5 w-5 {playback.rating === 'like' ? 'fill-current text-primary' : ''}"
+								altIcon={FavouriteFilledIcon}
+								showAlt={playback.rating === 'like'}
+								class="h-5 w-5 {playback.rating === 'like' ? 'text-primary' : ''}"
 							/>
 						</span>
 					</button>
@@ -1021,7 +1023,7 @@
 					<!-- Karaoke's switch is in the lyrics footer: with the column closed, the dot says
 					     it's on, and where (as on the player bar's lyrics button). -->
 					{@render sideButton(
-						Mic01Icon,
+						LyricsIcon,
 						t('player.lyrics'),
 						lyricsShown,
 						toggleLyrics,

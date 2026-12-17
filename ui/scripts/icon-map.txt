@@ -44,7 +44,7 @@ CloudIcon cloud
 CloudSyncIcon cloud-check
 CloudUploadIcon cloud-arrow-up
 ColorPickerIcon eyedropper
-Comment01Icon chat-circle
+Comment01Icon chat-circle-dots
 ComputerIcon desktop
 ComputerPhoneSyncIcon devices
 Copy01Icon copy
@@ -62,7 +62,8 @@ Download04Icon download-simple
 DragDropVerticalIcon dots-six-vertical bold
 DriveIcon folder-simple
 Exchange01Icon arrows-left-right
-FavouriteIcon heart
+FavouriteFilledIcon heart
+FavouriteIcon heart bold
 File01Icon file
 FileImportIcon file-arrow-down
 FireIcon fire
@@ -98,6 +99,7 @@ Loading03Icon circle-notch
 Location01Icon map-pin
 LockIcon lock
 Logout01Icon sign-out
+LyricsIcon chat-teardrop
 MagicWand01Icon magic-wand
 Maximize01Icon arrows-out
 MaximizeScreenIcon corners-out
@@ -135,10 +137,10 @@ PlusSignIcon plus bold
 PodcastIcon microphone
 PreferenceVerticalIcon sliders
 PreviousIcon skip-back
-Queue01Icon queue bold
+Queue01Icon list-bullets bold
 QuoteDownIcon quotes
 Quran01Icon book-open-text
-Radio01Icon radio
+Radio01Icon broadcast
 Radio02Icon radio
 Refresh01Icon arrows-clockwise
 Refresh03Icon arrows-clockwise
@@ -209,6 +211,7 @@ ViewOffSlashIcon eye-slash
 VolumeHighIcon speaker-high
 VolumeLowIcon speaker-low
 VolumeMute02Icon speaker-slash
+VolumeNoneIcon speaker-none
 Vynil02Icon vinyl-record
 Vynil03Icon vinyl-record
 Wifi01Icon wifi-high

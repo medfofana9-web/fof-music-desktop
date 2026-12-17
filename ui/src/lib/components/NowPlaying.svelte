@@ -5,12 +5,12 @@
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import {
 		ArrowDown01Icon,
-		FavouriteIcon,
+		FavouriteIcon, FavouriteFilledIcon,
 		Comment01Icon,
 		Maximize01Icon,
 		Minimize01Icon,
 		FullScreenIcon,
-		Mic01Icon,
+		Mic01Icon, LyricsIcon,
 		PlayIcon,
 		PauseIcon,
 		Queue01Icon,
@@ -417,7 +417,7 @@
 						{t('player.queue')}
 					</Tabs.Trigger>
 					<Tabs.Trigger value="lyrics" class={stage ? 'flex-none gap-2 px-0.5' : 'gap-2.5'}>
-						<HugeiconsIcon icon={Mic01Icon} class="h-4 w-4" />
+						<HugeiconsIcon icon={LyricsIcon} class="h-4 w-4" />
 						{t('player.lyrics')}
 					</Tabs.Trigger>
 					{#if !api.isLocalId(playback.now?.videoId)}
@@ -664,9 +664,9 @@
 										>
 											<HugeiconsIcon
 												icon={FavouriteIcon}
-												class="h-5 w-5 {playback.rating === 'like'
-													? 'fill-current text-primary'
-													: ''}"
+												altIcon={FavouriteFilledIcon}
+												showAlt={playback.rating === 'like'}
+												class="h-5 w-5 {playback.rating === 'like' ? 'text-primary' : ''}"
 											/>
 										</span>
 									</button>

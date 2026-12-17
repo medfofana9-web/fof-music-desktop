@@ -28,7 +28,33 @@ const skip = (arrow) => [
 	...paths(arrow).map((d) => ['path', { d }]),
 	['text', { x: 128, y: 133, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': 86, 'font-weight': 700, 'letter-spacing': -4, 'font-family': '-apple-system, system-ui, sans-serif', text: '15' }]
 ];
+// Lyrics, as Apple draws it: a speech bubble with the quote marks cut out of it, both shapes
+// Phosphor's own (chat-teardrop and quotes), the marks scaled into the bubble.
+const fit = (d, s, tx, ty) => {
+	const n = { M: 2, L: 2, H: 1, V: 1, C: 6, S: 4, Q: 4, T: 2, A: 7, Z: 0 };
+	const tok = d.match(/[A-Za-z]|-?\d*\.?\d+(?:e-?\d+)?/g);
+	const f = (v) => +v.toFixed(2);
+	let out = '', cmd = '';
+	for (let i = 0; i < tok.length; ) {
+		if (/[A-Za-z]/.test(tok[i])) (cmd = tok[i++]), (out += cmd);
+		if (/z/i.test(cmd)) continue;
+		const a = tok.slice(i, (i += n[cmd.toUpperCase()])).map(Number);
+		const abs = cmd === cmd.toUpperCase(), U = cmd.toUpperCase();
+		const X = (v) => f(v * s + (abs ? tx : 0)), Y = (v) => f(v * s + (abs ? ty : 0));
+		if (U === 'A') out += [f(a[0] * s), f(a[1] * s), a[2], a[3], a[4], X(a[5]), Y(a[6])].join(' ') + ' ';
+		else if (U === 'H') out += X(a[0]) + ' ';
+		else if (U === 'V') out += Y(a[0]) + ' ';
+		else out += a.map((v, k) => (k % 2 ? Y(v) : X(v))).join(' ') + ' ';
+	}
+	return out.trim();
+};
+const lyrics = () => {
+	const q = 0.48;
+	return [['path', { d: `${paths('chat-teardrop')[0]} ${fit(paths('quotes')[0], q, 132 - 128 * q, 128 - 132 * q)}`, fillRule: 'evenodd' }]];
+};
+
 const special = {
+	LyricsIcon: lyrics(),
 	GoBackward15SecIcon: skip('arrow-counter-clockwise'),
 	GoForward15SecIcon: skip('arrow-clockwise')
 };

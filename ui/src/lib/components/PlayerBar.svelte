@@ -7,10 +7,10 @@
 		Queue01Icon,
 		Radio01Icon,
 		Comment01Icon,
-		Mic01Icon,
+		Mic01Icon, LyricsIcon,
 		VolumeHighIcon,
 		VolumeMute02Icon,
-		FavouriteIcon,
+		FavouriteIcon, FavouriteFilledIcon,
 		Add01Icon,
 		InfinityIcon,
 		ArrowUp01Icon,
@@ -273,7 +273,9 @@
 						>
 							<HugeiconsIcon
 								icon={FavouriteIcon}
-								class="h-4 w-4 {playback.rating === 'like' ? 'fill-current text-primary' : 'text-muted-foreground'}"
+								altIcon={FavouriteFilledIcon}
+								showAlt={playback.rating === 'like'}
+								class="h-4 w-4 {playback.rating === 'like' ? 'text-primary' : 'text-muted-foreground'}"
 							/>
 						</span>
 					</Button>
@@ -499,7 +501,7 @@
 				aria-label={t('player.lyrics')}
 				title={playback.karaoke ? t('karaoke.lyrics_hint') : undefined}
 			>
-				<HugeiconsIcon icon={Mic01Icon} class="h-5 w-5" />
+				<HugeiconsIcon icon={LyricsIcon} class="h-5 w-5" />
 				<!-- Karaoke's switch is in the lyrics footer; the dot says it's on, and where. -->
 				{#if playback.karaoke}
 					<span class="absolute right-1 top-1 size-1.5 rounded-full bg-primary" aria-hidden="true"></span>

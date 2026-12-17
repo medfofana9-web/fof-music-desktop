@@ -10,7 +10,6 @@
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import {
 		MoreHorizontalIcon,
-		MoreVerticalIcon,
 		PlayListAddIcon,
 		PlayListRemoveIcon,
 		BookmarkMinus02Icon,
@@ -229,8 +228,6 @@
 	<!-- icon swap via altIcon/showAlt — `icon` is frozen at mount -->
 	<HugeiconsIcon
 		icon={MoreHorizontalIcon}
-		altIcon={MoreVerticalIcon}
-		showAlt={linksOnly}
 		class="h-4 w-4"
 	/>
 </button>

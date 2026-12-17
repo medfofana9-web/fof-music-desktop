@@ -3,7 +3,7 @@
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import {
 		CheckmarkBadge01Icon,
-		FavouriteIcon,
+		FavouriteIcon, FavouriteFilledIcon,
 		ArrowTurnBackwardIcon,
 		Delete02Icon,
 		PencilEdit02Icon,
@@ -200,7 +200,7 @@
 			{/if}
 			{#if comment.hearted}
 				<span class="flex items-center gap-1" title={t('comments.hearted')}>
-					<HugeiconsIcon icon={FavouriteIcon} class="h-3.5 w-3.5 text-primary" />
+					<HugeiconsIcon icon={FavouriteFilledIcon} class="h-3.5 w-3.5 text-primary" />
 					<span class="sr-only">{t('comments.hearted')}</span>
 				</span>
 			{/if}

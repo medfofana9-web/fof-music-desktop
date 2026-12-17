@@ -21,7 +21,7 @@
 		ThumbsUpIcon,
 		ThumbsDownIcon,
 		MaximizeScreenIcon,
-		Mic01Icon,
+		Mic01Icon, LyricsIcon,
 		VolumeHighIcon,
 		VolumeMute02Icon,
 		MinimizeIcon,
@@ -515,7 +515,7 @@
 					aria-label={tab === 'lyrics' ? t('player.queue') : t('player.lyrics')}
 					aria-pressed={tab === 'lyrics'}
 				>
-					<HugeiconsIcon icon={Mic01Icon} class="h-4 w-4" />
+					<HugeiconsIcon icon={LyricsIcon} class="h-4 w-4" />
 				</button>
 			</div>
 		</div>

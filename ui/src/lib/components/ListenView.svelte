@@ -5,7 +5,7 @@
 	import { fade, fly } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
-	import { PlayIcon, FavouriteIcon, Radio01Icon, Cancel01Icon, AudioWave01Icon } from '@hugeicons/core-free-icons';
+	import { PlayIcon, FavouriteIcon, FavouriteFilledIcon, Radio01Icon, Cancel01Icon, AudioWave01Icon } from '@hugeicons/core-free-icons';
 	import { platform, reducedMotion } from '$lib/platform.svelte';
 	import { cancelListening, closeListen, likeFind, listen, playFind, radioFind, startListening } from '$lib/listen.svelte';
 
@@ -42,7 +42,7 @@
 					<HugeiconsIcon icon={PlayIcon} class="size-4 fill-current" />
 				</button>
 				<button type="button" class="{btn} size-9 rounded-full bg-foreground/10 hover:bg-foreground/15" onclick={() => likeFind(f)} aria-label="Like" title="Like">
-					<HugeiconsIcon icon={FavouriteIcon} class="size-4" />
+					<HugeiconsIcon icon={FavouriteFilledIcon} class="size-4" />
 				</button>
 				<button type="button" class="{btn} size-9 rounded-full bg-foreground/10 hover:bg-foreground/15" onclick={() => radioFind(f)} aria-label="Start artist radio" title="Start artist radio">
 					<HugeiconsIcon icon={Radio01Icon} class="size-4" />
@@ -66,7 +66,7 @@
 				<HugeiconsIcon icon={PlayIcon} class="size-[18px] fill-current" />Play
 			</button>
 			<button type="button" class="{btn} h-12 bg-white/15 text-[16px] text-white" onclick={() => likeFind(f)}>
-				<HugeiconsIcon icon={FavouriteIcon} strokeWidth={2} class="size-[18px]" />Like
+				<HugeiconsIcon icon={FavouriteFilledIcon} strokeWidth={2} class="size-[18px]" />Like
 			</button>
 		</div>
 		<button type="button" class="{btn} mt-2.5 h-12 w-full bg-white/15 text-[16px] text-white" onclick={() => radioFind(f)}>
