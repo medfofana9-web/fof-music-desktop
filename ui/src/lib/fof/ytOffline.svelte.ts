@@ -231,7 +231,8 @@ export async function syncLibrary(force = false) {
 	const account = auth.account.channelId ?? auth.account.handle ?? auth.account.email;
 	if (!account) return;
 	const key = `${LAST}:${account}:recovery-v2`;
-	const sameAccount = () => !!auth.account?.signedIn && account === (auth.account.channelId ?? auth.account.handle ?? auth.account.email);
+	const epoch = auth.epoch;
+	const sameAccount = () => auth.epoch === epoch && !!auth.account?.signedIn && account === (auth.account.channelId ?? auth.account.handle ?? auth.account.email);
 	const last = Number(localStorage.getItem(key) || 0);
 	if (!force && Date.now() - last < DAY) return;
 	yt.syncing = true;
@@ -244,6 +245,7 @@ export async function syncLibrary(force = false) {
 			await keep({ id: 'LM', kind: 'liked', title: 'Liked songs', thumbnail: liked.items[0]?.thumbnail, auto: true }, liked.items);
 			seen.push('LM');
 			// Requeue previous failures once per completed repair; keep all existing files.
+			if (!sameAccount()) return;
 			if (liked.items.length) await retryFailed(liked.items.map(s => s.video_id));
 		} else complete = false;
 		if (!yt.prefs.keepLibrary) {

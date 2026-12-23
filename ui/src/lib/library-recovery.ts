@@ -7,3 +7,8 @@ export function mergeSongRows<T extends {video_id: string}>(...groups: readonly 
 export function nextPage(seen: Set<string>, token: string | undefined): boolean {
  return !!token && !seen.has(token);
 }
+
+/** A partial or account-switched crawl must never replace a complete cloud mirror. */
+export function mirrorWriteAllowed(skipped: number, sameAccount: boolean): boolean {
+ return skipped === 0 && sameAccount;
+}
