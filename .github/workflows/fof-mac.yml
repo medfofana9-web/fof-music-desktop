@@ -7,7 +7,7 @@ on:
         description: Runner label for this run (default macos-15, or the FOF_MAC_RUNNER variable)
         required: false
   push:
-    branches: [master]
+    branches: [master, 'fix/phone-resume-library-recovery-*']
 permissions:
   contents: read
 concurrency:

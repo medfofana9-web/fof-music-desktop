@@ -369,7 +369,7 @@
 				{/if}
 				<!-- iPhone: kept on the device ("Keep library downloaded"), so it plays with no connection.
 				     The Mac never keeps YouTube songs, so this never shows there. -->
-				{#if platform.isPhone && isDownloaded(song.video_id)}
+				{#if isDownloaded(song.video_id)}
 					<span class="mr-0.5 flex size-3.5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground" title="Downloaded">
 						<svg viewBox="0 0 12 12" class="size-2.5" aria-hidden="true"><path d="M6 2.2v5.2M3.6 5.2 6 7.6l2.4-2.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
 						<span class="sr-only">Downloaded</span>
