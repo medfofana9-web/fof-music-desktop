@@ -135,6 +135,8 @@ jobs:
           set -euo pipefail
           cd ui
           pnpm install --frozen-lockfile
+          pnpm test
+          pnpm check
           VITE_FOF_BUILD="$GITHUB_RUN_NUMBER" pnpm build
           # The app compares this with the screens it can download (src-tauri/src/ui_ota.rs).
           printf '{"version":%s,"native":%s}\n' "$(date +%s)" "$FOF_NATIVE" > build/fof-ui.json

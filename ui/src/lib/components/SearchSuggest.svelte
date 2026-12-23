@@ -57,7 +57,7 @@
 		loading = true;
 		try {
 			const next = await searchSuggestions(q);
-			if (loadedFor === q) ({ items, queries } = next);
+			if (loadedFor === q && value.trim() === q && open) ({ items, queries } = next);
 		} catch {
 			if (loadedFor === q) [items, queries] = [[], []];
 		} finally {
@@ -70,6 +70,8 @@
 	function onType(e: Event & { currentTarget: HTMLInputElement }) {
 		clearTimeout(debounce);
 		const q = e.currentTarget.value.trim();
+		// Invalidate immediately, not after the debounce: an older answer must never win.
+		if (q !== loadedFor) { loadedFor = ''; active = -1; }
 		if (q.length < 2) {
 			close();
 			return;

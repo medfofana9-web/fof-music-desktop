@@ -151,7 +151,10 @@ async function readPlaylist(id: string): Promise<{ page: api.PlaylistPage; items
 		const page = await api.getPlaylist(id);
 		const items = [...page.items];
 		let token = page.continuation;
-		for (let n = 0; token && n < 50; n++) {
+		const seen = new Set<string>();
+		while (token) {
+			if (seen.has(token) || seen.size >= 1000) return null;
+			seen.add(token);
 			await gap();
 			const more = await api.getPlaylistMore(token);
 			items.push(...more.items);
@@ -224,27 +227,39 @@ const DAY = 24 * 3600 * 1000;
 
 /** The library pass. `force`: the switch was just turned on, so no waiting for tomorrow. */
 export async function syncLibrary(force = false) {
-	if (!yt.prefs.keepLibrary || yt.syncing || !auth.account?.signedIn) return;
-	const last = Number(localStorage.getItem(LAST) || 0);
+	if (yt.syncing || !auth.account?.signedIn) return;
+	const account = auth.account.channelId ?? auth.account.handle ?? auth.account.email;
+	if (!account) return;
+	const key = `${LAST}:${account}:recovery-v2`;
+	const sameAccount = () => !!auth.account?.signedIn && account === (auth.account.channelId ?? auth.account.handle ?? auth.account.email);
+	const last = Number(localStorage.getItem(key) || 0);
 	if (!force && Date.now() - last < DAY) return;
 	yt.syncing = true;
 	let complete = true;
 	const seen: string[] = [];
 	try {
 		const liked = await readPlaylist(api.LIKED_MUSIC_ID);
+		if (!sameAccount()) return;
 		if (liked) {
 			await keep({ id: 'LM', kind: 'liked', title: 'Liked songs', thumbnail: liked.items[0]?.thumbnail, auto: true }, liked.items);
 			seen.push('LM');
+			// Requeue previous failures once per completed repair; keep all existing files.
+			if (liked.items.length) await retryFailed(liked.items.map(s => s.video_id));
 		} else complete = false;
+		if (!yt.prefs.keepLibrary) {
+			if (complete && sameAccount()) localStorage.setItem(key, String(Date.now()));
+			return;
+		}
 		await gap();
 		const lists = await api.getLibrary().catch(() => null);
 		if (!lists) complete = false;
 		for (const p of lists ?? []) {
 			const key = listKey(p.id);
 			if (p.kind !== 'playlist' || key === 'LM' || key === 'SE' || p.id === api.ON_REPEAT_ID || seen.includes(key)) continue;
-			if (!yt.prefs.keepLibrary) return;
+			if (!yt.prefs.keepLibrary || !sameAccount()) return;
 			await gap();
 			const r = await readPlaylist(p.id);
+			if (!sameAccount()) return;
 			if (!r) {
 				complete = false;
 				continue;
@@ -255,7 +270,7 @@ export async function syncLibrary(force = false) {
 		const albums = await api.getLibraryAlbums().catch(() => null);
 		if (!albums) complete = false;
 		for (const a of albums ?? []) {
-			if (!yt.prefs.keepLibrary) return;
+			if (!yt.prefs.keepLibrary || !sameAccount()) return;
 			// An album's songs never change: one already kept is not read again.
 			const pid = albumIds()[a.id];
 			const kept = yt.collections.find((c) => c.id === (pid ?? a.id));
@@ -266,6 +281,7 @@ export async function syncLibrary(force = false) {
 			await gap();
 			try {
 				const page = await api.getAlbum(a.id);
+				if (!sameAccount()) return;
 				noteAlbum(a.id, page.playlistId);
 				const id = page.playlistId ?? a.id;
 				await keep({ id, kind: 'album', title: page.title ?? a.title, subtitle: page.artist ?? a.subtitle, thumbnail: page.thumbnail ?? a.thumbnail, auto: true }, page.items);
@@ -274,11 +290,8 @@ export async function syncLibrary(force = false) {
 				complete = false;
 			}
 		}
-		// Only a pass that read everything may decide what left the library.
-		if (complete) {
-			await invoke('yt_offline_prune', { keep: seen });
-			localStorage.setItem(LAST, String(Date.now()));
-		}
+		// Recovery is additive. Only an explicit Remove Download action may delete files.
+		if (complete && sameAccount()) localStorage.setItem(key, String(Date.now()));
 	} finally {
 		yt.syncing = false;
 		soon();
@@ -291,6 +304,9 @@ export function startYtOffline() {
 	if (started) return;
 	started = true;
 	void refreshYt().then(() => syncLibrary());
+	// Startup can precede account hydration; retry the additive pass after auth and reconnect.
+	void api.onAuthChanged(() => { setTimeout(() => void syncLibrary(), 1500); });
+	window.addEventListener('online', () => void syncLibrary());
 	void listen('yt-offline-changed', soon).catch(() => {});
 	void listen<{ videoId: string; done: number; total: number }>('yt-offline-progress', (e) => {
 		const { videoId, done, total } = e.payload;
@@ -301,12 +317,9 @@ export function startYtOffline() {
 	api.libraryHooks.added = (listId, song) => {
 		if (!isVideoId(song.video_id)) return;
 		const key = listKey(listId);
-		if (key === 'LM' && !collectionOf('LM')) {
-			// A like always downloads, whether or not the whole library is kept offline.
-			void keep({ id: 'LM', kind: 'liked', title: 'Liked songs', auto: true }, [song]).then(soon);
-			return;
-		}
+		// Rust atomically creates/appends LM; no race with UI's stale collection snapshot.
 		void invoke('yt_offline_added', { id: key, tracks: songs([song]) }).then(soon).catch(() => {});
+		if (key === 'LM') void retryFailed([song.video_id]).catch(() => {});
 	};
 	api.libraryHooks.saved = (playlistId) => {
 		if (!yt.prefs.keepLibrary) return;

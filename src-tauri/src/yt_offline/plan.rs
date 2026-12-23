@@ -127,6 +127,10 @@ impl Index {
         let mut seen = HashSet::new();
         c.tracks.retain(|v| seen.insert(v.clone()));
         if let Some(old) = self.collections.get(&c.id) {
+            // Automatic repair is additive even if a provider returned a truncated snapshot.
+            if c.auto {
+                c.tracks.extend(old.tracks.iter().filter(|id| seen.insert((*id).clone())).cloned());
+            }
             c.added = old.added;
             // A collection the user kept by hand stays theirs when the library pass meets it too.
             c.auto &= old.auto;
@@ -323,6 +327,17 @@ mod tests {
         ix.want(&[m(C)], true, 3);
         assert!(ix.drop_collection("PL2").iter().all(|v| v != C));
         assert!(ix.tracks.contains_key(C));
+    }
+
+    #[test]
+    fn automatic_repair_keeps_old_memberships_and_downloads() {
+        let mut ix = Index::default();
+        ix.keep_collection(coll("LM", true), &[m(A), m(B)], 1);
+        ix.tracks.get_mut(A).unwrap().status = Status::Done;
+        ix.keep_collection(coll("LM", true), &[m(C), m(B)], 2);
+        assert_eq!(ix.collections["LM"].tracks, [C, B, A]);
+        assert_eq!(ix.tracks[A].status, Status::Done);
+        assert_eq!(ix.tracks.len(), 3);
     }
 
     #[test]

@@ -36,6 +36,7 @@ pub const MAX_ATTEMPTS: u32 = 5;
 
 static DIR: OnceLock<PathBuf> = OnceLock::new();
 static INDEX: Mutex<Option<Index>> = Mutex::new(None);
+static BAD_COPIES: Mutex<Option<HashSet<String>>> = Mutex::new(None);
 static ACTIVE: Mutex<Option<HashSet<String>>> = Mutex::new(None);
 static WAKE: OnceLock<tokio::sync::Notify> = OnceLock::new();
 static WAITING: Mutex<&'static str> = Mutex::new("");
@@ -67,11 +68,25 @@ const EXTS: [&str; 3] = ["m4a", "mp3", "aac"];
 
 /// The verified file for `video_id`, when there is one. Cheap: at most three `stat`s, no index.
 pub fn local_copy(video_id: &str) -> Option<PathBuf> {
+    if BAD_COPIES.lock().ok().is_some_and(|m| m.as_ref().is_some_and(|ids| ids.contains(video_id))) { return None; }
     if !is_video_id(video_id) {
         return None;
     }
     let d = dir()?;
     EXTS.iter().map(|e| d.join(format!("{video_id}.{e}"))).find(|p| file_len(p) > 0)
+}
+
+/// Bypass a rejected local file for this session without deleting or replacing it.
+pub fn reject_local_copy(video_id: &str, app: &AppHandle) {
+    if let Ok(mut bad) = BAD_COPIES.lock() { bad.get_or_insert_with(HashSet::new).insert(video_id.to_owned()); }
+    with(|ix| {
+        if let Some(t) = ix.tracks.get_mut(video_id) {
+            t.status = Status::Failed;
+            t.error = "Local copy could not play; retry download".into();
+        }
+    });
+    save();
+    changed(app);
 }
 
 /// The song's length in seconds as YouTube stated it when it was downloaded ("341"), for a play from
@@ -398,7 +413,14 @@ async fn fetch(app: &AppHandle, id: &str) -> Result<Done, Fail> {
         let _ = tokio::fs::remove_file(&part).await;
         return Err(Fail::Gone);
     }
-    tokio::fs::rename(&part, d.join(format!("{id}.{ext}"))).await.map_err(|e| Fail::Hard(e.to_string()))?;
+    let target = d.join(format!("{id}.{ext}"));
+    // Retain the prior bytes before replacing a rejected download.
+    if file_len(&target) > 0 {
+        let backup = d.join(format!("{id}.{ext}.recovery-{}", now()));
+        tokio::fs::copy(&target, &backup).await.map_err(|e| Fail::Hard(e.to_string()))?;
+    }
+    tokio::fs::rename(&part, &target).await.map_err(|e| Fail::Hard(e.to_string()))?;
+    if let Ok(mut bad) = BAD_COPIES.lock() { if let Some(ids) = bad.as_mut() { ids.remove(id); } }
     let _ = app.emit("yt-offline-progress", serde_json::json!({ "videoId": id, "done": total, "total": total }));
     // Artwork, best effort: the index's thumbnail (the list it came from) or the player's.
     let thumb = with(|ix| ix.tracks.get(id).map(|t| t.meta.thumbnail.clone())).filter(|s| !s.is_empty()).unwrap_or_else(|| meta.thumbnail.clone());
@@ -555,7 +577,13 @@ pub async fn yt_offline_keep(
 /// Returns false when the list is not kept.
 #[tauri::command]
 pub async fn yt_offline_added(app: AppHandle, id: String, tracks: Vec<TrackMeta>) -> Result<bool, String> {
-    let kept = with(|ix| ix.add_to_collection(&id, &tracks, now())).is_some();
+    let kept = with(|ix| {
+        if id == "LM" && !ix.collections.contains_key(&id) {
+            let collection = Collection { id: id.clone(), kind: "liked".into(), title: "Liked songs".into(), auto: true, ..Default::default() };
+            ix.keep_collection(collection, &tracks, now());
+            true
+        } else { ix.add_to_collection(&id, &tracks, now()).is_some() }
+    });
     if kept {
         after_change(&app);
     }

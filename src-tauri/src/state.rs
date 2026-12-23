@@ -2619,6 +2619,9 @@ impl AppState {
         if let (Some(vid), Some(c)) = (video_id, client) {
             // Whatever served it, the URL is dead — evict so the retry can't replay it from cache.
             self.db.evict_stream(&vid);
+            if c == "yt-offline" {
+                crate::yt_offline::reject_local_copy(&vid, &self.app);
+            }
             if c == MAIN_CLIENT {
                 tracing::warn!(video_id = %vid, "WEB_REMIX stream failed on GET — marking + evicting");
                 self.orchestrator.mark_web_remix_failed(&vid).await;

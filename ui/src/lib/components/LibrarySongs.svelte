@@ -19,13 +19,15 @@
 	import ErrorState from './ErrorState.svelte';
 	import * as api from '$lib/api';
 	import type { SongItem } from '$lib/api';
+	import { mergeSongRows, nextPage } from '$lib/library-recovery';
 	import { getCached, putCached, LIBRARY_SONGS_KEY } from '$lib/pagecache';
 	import {
 		openAddToPlaylist,
 		openPlayer,
 		playback,
 		removeSongFromLibrary,
-		songLibraryRemoval
+		songLibraryRemoval,
+		libraryLikeChanges
 	} from '$lib/player.svelte';
 	import { t } from '$lib/i18n.svelte';
 
@@ -54,6 +56,8 @@
 	// that isn't liked, each song once. Liked Music opens here too. `phase` is which of the two the
 	// pager is walking; Uploads stays its own list.
 	let phase = $state<'liked' | 'saved'>('liked');
+	const pendingSaved = $derived(!uploads && phase === 'liked' && !token);
+	const incomplete = $derived(!!token || pendingSaved);
 	type Sort = 'recent' | 'title' | 'artist';
 	let sort = $state<Sort>('recent');
 	let loading = $state(true);
@@ -76,22 +80,11 @@
 	const filtering = $derived(!!query.trim());
 	// The walk below starts when the box takes focus, not on the first keystroke, so it runs while
 	// the query is still being typed (#316).
-	let searchOpened = $state(false);
-	// One row per song: the same song liked twice (the album track and its music video, or a
-	// remaster) shows once, the first copy kept.
-	const songKey = (s: SongItem) =>
-		`${s.title.toLowerCase().replace(/\s*[([](official|music video|audio|lyric|lyrics|visualizer|remaster(ed)?)[^)\]]*[)\]]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()}|${s.artists.toLowerCase().split(/[,&]| feat/)[0].trim()}`;
-	const unique = (list: SongItem[]) => {
-		const seen = new Set<string>();
-		return list.filter((s) => {
-			const k = songKey(s);
-			if (seen.has(k)) return false;
-			seen.add(k);
-			return true;
-		});
-	};
+	// Different recordings (even identically titled ones) are different songs. Never discard them.
+	const distinct = $derived(uploads ? songs : mergeSongRows(
+		Object.values(libraryLikeChanges).filter((row): row is SongItem => row !== null).reverse().map(row => ({...row, ...songs.find(s => s.video_id === row.video_id), rating: 'like' as const})), songs
+	));
 	const byKey = (s: SongItem) => (sort === 'artist' ? s.artists : s.title).trim().toLowerCase();
-	const distinct = $derived(uploads ? songs : unique(songs));
 	const sorted = $derived(
 		sort === 'recent' ? distinct : [...distinct].sort((a, b) => byKey(a).localeCompare(byKey(b)))
 	);
@@ -121,7 +114,7 @@
 	// filter walks every page), and say so while that walk is still running.
 	const line = $derived(
 		filtering
-			? token && !moreError
+			? incomplete || moreError
 				? t('library.matching_songs_so_far', { count: shownSongs.length.toLocaleString() })
 				: t('library.matching_songs', { count: shownSongs.length.toLocaleString() })
 			: uploads
@@ -134,6 +127,7 @@
 	// library", so it has no business landing in recents or the sidebar's last-played order.
 	const SOURCE = $derived(uploads ? 'Your uploads' : 'Your songs');
 
+	let alive = true;
 	onMount(() => {
 		const cached = getCached<Cached>(KEY);
 		if (cached) {
@@ -141,13 +135,12 @@
 			token = cached.continuation;
 			phase = cached.phase ?? 'liked';
 			loading = false;
-			return;
-		}
-		load();
+		} else load();
+		return () => { alive = false; };
 	});
 
 	function cache() {
-		putCached(KEY, { items: songs, continuation: token, phase } satisfies Cached);
+		if (alive) putCached(KEY, { items: songs, continuation: token, phase } satisfies Cached);
 	}
 
 	async function load() {
@@ -156,10 +149,14 @@
 		moreError = false;
 		try {
 			phase = 'liked';
+			visited.clear();
 			const page = await api.getPlaylist(uploads ? BROWSE_ID : api.LIKED_MUSIC_ID);
-			songs = page.items;
+			if (!alive) return;
+			songs = mergeSongRows(page.items);
 			token = page.continuation;
-			if (!uploads && !token) await savedTail();
+			if (!uploads && !token) {
+				try { await savedTail(); } catch { moreError = true; }
+			}
 			cache();
 		} catch (e) {
 			error = String(e);
@@ -173,16 +170,18 @@
 	// no new rows land and give up with pages still unread.
 	// Liked has run out: open the library's saved songs and keep only the ones not already here.
 	async function savedTail() {
-		phase = 'saved';
 		const page = await api.getPlaylist(api.LIBRARY_SONGS_ID);
-		const have = new Set(songs.map((s) => s.video_id));
-		songs = [...songs, ...page.items.filter((s) => !have.has(s.video_id))];
+		if (!alive) return;
+		songs = mergeSongRows(songs, page.items);
+		phase = 'saved';
+		visited.clear();
 		token = page.continuation;
 	}
 
+	const visited = new Set<string>();
 	let inflight: Promise<void> | null = null;
 	function loadMore(): Promise<void> {
-		if (moreError || !token) return Promise.resolve();
+		if (moreError || !incomplete) return Promise.resolve();
 		inflight ??= fetchMore().finally(() => (inflight = null));
 		return inflight;
 	}
@@ -191,12 +190,14 @@
 		const t = token;
 		loadingMore = true;
 		try {
-			const more = await api.getPlaylistMore(t!);
-			if (token !== t) return; // reloaded under us
-			const have = new Set(songs.map((s) => s.video_id));
-			songs = [...songs, ...more.items.filter((s) => !have.has(s.video_id))];
-			// An empty page would leave the sentinel in view with nothing left to show: that's the end.
-			token = more.items.length ? more.continuation : undefined;
+			if (t) {
+				if (!nextPage(visited, t)) throw Error('Repeated library continuation');
+				const more = await api.getPlaylistMore(t);
+				if (!alive || token !== t) return;
+				visited.add(t);
+				songs = mergeSongRows(songs, more.items);
+				token = more.continuation;
+			}
 			if (!token && !uploads && phase === 'liked') await savedTail();
 			cache();
 		} catch {
@@ -213,13 +214,15 @@
 	// it guards the effect, it shouldn't re-run it).
 	let walking = false;
 	$effect(() => {
-		if ((!filtering && !searchOpened && sort === 'recent') || !token || moreError || walking) return;
+		if (loading || error || limit || !incomplete || moreError || walking) return;
 		walking = true;
 		(async () => {
-			while (token && !moreError) {
-				const before = songs.length;
+			while (alive && incomplete && !moreError) {
+				const before = token;
+				const beforePhase = phase;
 				await loadMore();
-				if (songs.length === before) break; // no progress, and nothing left to try
+				if (alive && before === token && beforePhase === phase && incomplete) { moreError = true; break; }
+				await new Promise((resolve) => setTimeout(resolve, 0)); // yield to typing/painting
 			}
 			walking = false;
 		})();
@@ -259,10 +262,9 @@
 	}
 
 	function play(start: number | null, shuffle = false) {
-		if (!songs.length) return;
+		if (!sorted.length) return;
 		openPlayer();
-		// Only the newest-first order has the rest of the list behind it as pages; a sorted view is
-		// already the whole list.
+		// Keep the requested track index consistent even while background pages arrive.
 		api.playPlaylist(sorted, start, undefined, SOURCE, shuffle, sort === 'recent' ? token : undefined);
 	}
 </script>
@@ -282,19 +284,19 @@
 			{uploads ? t('library.uploads_tab') : t('common.songs')}
 		</h2>
 		<p class="mt-0.5 text-[13px] text-muted-foreground">
-			{filtering ? line : token ? (uploads ? t('library.every_upload') : 'Every song you like or save') : `${distinct.length.toLocaleString()} songs`}
+			{filtering ? line : incomplete ? (uploads ? t('library.every_upload') : 'Every song you like or save') : `${distinct.length.toLocaleString()} songs`}
 		</p>
 		<div class="mt-4 grid max-w-md grid-cols-2 gap-2.5">
 			<button
 				class="flex h-11 items-center justify-center gap-2 rounded-xl bg-foreground/[0.07] text-[15px] font-semibold text-[#fa2d48] transition-[transform,opacity] duration-150 active:scale-[0.97] active:opacity-70 disabled:opacity-40 hover:bg-foreground/[0.1]"
-				disabled={!songs.length}
+				disabled={!sorted.length}
 				onclick={() => play(null)}
 			>
 				<TransportGlyph kind="play" class="size-[15px]" /> {t('player.play')}
 			</button>
 			<button
 				class="flex h-11 items-center justify-center gap-2 rounded-xl bg-foreground/[0.07] text-[15px] font-semibold text-[#fa2d48] transition-[transform,opacity] duration-150 active:scale-[0.97] active:opacity-70 disabled:opacity-40 hover:bg-foreground/[0.1]"
-				disabled={!songs.length}
+				disabled={!sorted.length}
 				onclick={() => play(null, true)}
 			>
 				<HugeiconsIcon icon={ShuffleIcon} strokeWidth={2.2} class="size-[17px]" /> {t('player.shuffle')}
@@ -304,7 +306,6 @@
 			<TrackFilter
 				bind:value={query}
 				placeholder={t('common.search_your_songs')}
-				onfocus={() => (searchOpened = true)}
 			/>
 		</div>
 		<div class="mt-3 flex gap-2">
@@ -357,7 +358,7 @@
 		<p class="text-sm text-muted-foreground">
 			{t('library.no_tracks_match_loading', {
 				query: query.trim(),
-				loading: token && !moreError ? t('library.still_loading') : ''
+				loading: incomplete && !moreError ? t('library.still_loading') : ''
 			})}
 		</p>
 	{:else}
@@ -374,11 +375,11 @@
 		{/if}
 	{:else if moreError}
 		<div class="p-3 text-center">
-			<Button variant="outline" size="sm" onclick={() => ((moreError = false), loadMore())}>
+			<Button variant="outline" size="sm" onclick={() => ((moreError = false), visited.clear(), loadMore())}>
 				{loadingMore ? t('common.loading') : t('common.try_again')}
 			</Button>
 		</div>
-	{:else if shown < shownSongs.length || token}
+	{:else if shown < shownSongs.length || incomplete}
 		<div aria-busy={loadingMore}>
 			<div {@attach sentinel}></div>
 			{#if loadingMore}

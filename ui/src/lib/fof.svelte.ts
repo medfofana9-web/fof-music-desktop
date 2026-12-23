@@ -145,6 +145,12 @@ export async function stopPhone(){
  }catch{phone.status='Sync off. Could not remove cloud copy. Try again.';}
  finally{phone.busy=false;}
 }
+let mirrorTimer: ReturnType<typeof setTimeout> | undefined;
+export function schedulePhoneSync(){
+ if (!phone.auto || !library.owner) return;
+ clearTimeout(mirrorTimer);
+ mirrorTimer=setTimeout(()=>{ if(phone.auto && library.owner) void syncPhone(true); }, 8000);
+}
 function resumePhone(){
  const owner=library.owner;if(!owner)return;
  phone.auto=!!localStorage.getItem(phoneKey(owner));

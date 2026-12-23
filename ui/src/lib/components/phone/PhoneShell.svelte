@@ -27,7 +27,24 @@
 		scroller = $bindable(null)
 	}: { children: Snippet; scroller?: HTMLElement | null } = $props();
 
-	onMount(() => installLongPress(document));
+	let viewportTop = $state(0);
+	let viewportHeight = $state<number | undefined>(undefined);
+	onMount(() => {
+		const dispose = installLongPress(document);
+		const viewport = window.visualViewport;
+		const update = () => {
+			viewportTop = viewport?.offsetTop ?? 0;
+			viewportHeight = viewport?.height;
+		};
+		update();
+		viewport?.addEventListener('resize', update);
+		viewport?.addEventListener('scroll', update);
+		return () => {
+			dispose?.();
+			viewport?.removeEventListener('resize', update);
+			viewport?.removeEventListener('scroll', update);
+		};
+	});
 
 	const root = $derived(isRootPath(page.url.pathname));
 	const TITLES: Record<string, () => string> = {
@@ -103,7 +120,9 @@
 <div
 	data-app-shell
 	data-phone-shell
-	class="fixed inset-0 overflow-hidden bg-background text-foreground"
+	class="fixed inset-x-0 top-0 overflow-hidden bg-background text-foreground"
+	style:top={`${viewportTop}px`}
+	style:height={viewportHeight ? `${viewportHeight}px` : "100dvh"}
 	ontouchstart={edgeStart}
 	ontouchmove={edgeMove}
 	ontouchend={edgeEnd}
