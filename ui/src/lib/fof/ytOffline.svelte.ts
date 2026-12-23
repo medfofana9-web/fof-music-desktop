@@ -144,11 +144,19 @@ export async function retryFailed(ids: string[] = []) {
 
 const gap = () => new Promise((r) => setTimeout(r, 1000));
 
-/** Every song of a playlist, 50 pages at most, a second between pages. `null` when a page failed:
- *  a short list would release songs the playlist still has. */
-async function readPlaylist(id: string): Promise<{ page: api.PlaylistPage; items: SongItem[] } | null> {
+/** A generation check also catches switching away and back while a request is pending. */
+function accountGuard() {
+	const epoch=auth.epoch;
+	const account=auth.account?.channelId ?? auth.account?.handle ?? auth.account?.email;
+	return ()=>auth.epoch===epoch && account===(auth.account?.channelId ?? auth.account?.handle ?? auth.account?.email);
+}
+/** Every song of a playlist, with bounded token-cycle detection. `null` on an incomplete
+ * crawl or an account change; never mark a truncated crawl as complete. */
+async function readPlaylist(id: string, valid=accountGuard()): Promise<{ page: api.PlaylistPage; items: SongItem[] } | null> {
 	try {
+		if (!valid()) return null;
 		const page = await api.getPlaylist(id);
+		if (!valid() || page.items.some(s=>!isVideoId(s.video_id))) return null;
 		const items = [...page.items];
 		let token = page.continuation;
 		const seen = new Set<string>();
@@ -156,7 +164,9 @@ async function readPlaylist(id: string): Promise<{ page: api.PlaylistPage; items
 			if (seen.has(token) || seen.size >= 1000) return null;
 			seen.add(token);
 			await gap();
-			const more = await api.getPlaylistMore(token);
+			if (!valid()) return null;
+			const more = await api.getPlaylistMore(token,items.length);
+			if (!valid() || more.items.some(s=>!isVideoId(s.video_id))) return null;
 			items.push(...more.items);
 			token = more.continuation;
 		}
@@ -174,14 +184,16 @@ async function keep(h: Head, items: SongItem[]) {
 
 /** A playlist's or album's own Download button (or its long-press "Download"). */
 export async function downloadList(item: { id: string; kind: 'playlist' | 'album'; title: string; subtitle?: string; thumbnail?: string }) {
+	const valid=accountGuard();
 	yt.fetching[item.id] = true;
 	try {
 		if (item.kind === 'album') {
 			const a = await api.getAlbum(item.id);
+			if(!valid())throw Error('Account changed');
 			noteAlbum(item.id, a.playlistId);
 			await keep({ id: a.playlistId ?? item.id, kind: 'album', title: a.title ?? item.title, subtitle: a.artist ?? item.subtitle, thumbnail: a.thumbnail ?? item.thumbnail, auto: false }, a.items);
 		} else {
-			const r = await readPlaylist(item.id);
+			const r = await readPlaylist(item.id,valid);
 			if (!r) throw new Error('read');
 			const liked = listKey(item.id) === 'LM';
 			await keep({ id: item.id, kind: liked ? 'liked' : 'playlist', title: r.page.title ?? item.title, subtitle: r.page.subtitle ?? item.subtitle, thumbnail: r.page.thumbnail ?? item.thumbnail, auto: false }, r.items);
@@ -239,7 +251,7 @@ export async function syncLibrary(force = false) {
 	let complete = true;
 	const seen: string[] = [];
 	try {
-		const liked = await readPlaylist(api.LIKED_MUSIC_ID);
+		const liked = await readPlaylist(api.LIKED_MUSIC_ID,sameAccount);
 		if (!sameAccount()) return;
 		if (liked) {
 			await keep({ id: 'LM', kind: 'liked', title: 'Liked songs', thumbnail: liked.items[0]?.thumbnail, auto: true }, liked.items);
@@ -260,7 +272,7 @@ export async function syncLibrary(force = false) {
 			if (p.kind !== 'playlist' || key === 'LM' || key === 'SE' || p.id === api.ON_REPEAT_ID || seen.includes(key)) continue;
 			if (!yt.prefs.keepLibrary || !sameAccount()) return;
 			await gap();
-			const r = await readPlaylist(p.id);
+			const r = await readPlaylist(p.id,sameAccount);
 			if (!sameAccount()) return;
 			if (!r) {
 				complete = false;
@@ -323,13 +335,16 @@ export function startYtOffline() {
 		void invoke('yt_offline_added', { id: key, tracks: songs([song]) }).then(soon).catch(() => {});
 		if (key === 'LM') void retryFailed([song.video_id]).catch(() => {});
 	};
+	api.libraryHooks.generation = () => auth.epoch;
 	api.libraryHooks.saved = (playlistId) => {
-		if (!yt.prefs.keepLibrary) return;
+		if (!yt.prefs.keepLibrary || !auth.account?.signedIn) return;
+		const valid=accountGuard();
 		// Saved from an album page or a card: read it as a playlist, which is what an album's
 		// audio playlist (OLAK…) is to YouTube Music.
 		setTimeout(() => {
-			void readPlaylist(playlistId).then((r) => {
-				if (!r) return;
+			if(!valid())return;
+			void readPlaylist(playlistId,valid).then((r) => {
+				if (!r || !valid()) return;
 				const album = playlistId.startsWith('OLAK');
 				return keep({ id: playlistId, kind: album ? 'album' : 'playlist', title: r.page.title ?? '', subtitle: r.page.subtitle, thumbnail: r.page.thumbnail, auto: true }, r.items).then(soon);
 			});
