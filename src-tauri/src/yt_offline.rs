@@ -36,6 +36,7 @@ pub const MAX_ATTEMPTS: u32 = 5;
 
 static DIR: OnceLock<PathBuf> = OnceLock::new();
 static INDEX: Mutex<Option<Index>> = Mutex::new(None);
+static SAVE_LOCK: Mutex<()> = Mutex::new(());
 static BAD_COPIES: Mutex<Option<HashSet<String>>> = Mutex::new(None);
 static ACTIVE: Mutex<Option<HashSet<String>>> = Mutex::new(None);
 static WAKE: OnceLock<tokio::sync::Notify> = OnceLock::new();
@@ -105,9 +106,8 @@ fn now() -> i64 {
 
 fn load() -> Index {
     let Some(d) = dir() else { return Index::default() };
-    let mut ix: Index = std::fs::read_to_string(d.join("index.json"))
-        .ok()
-        .and_then(|s| serde_json::from_str(&s).ok())
+    let mut ix: Index = ["index.json", "index.pre-recovery.json"].iter()
+        .find_map(|name| std::fs::read_to_string(d.join(name)).ok().and_then(|s| serde_json::from_str(&s).ok()))
         .unwrap_or_default();
     // The files are the truth: a song whose file went missing is queued again, a file the index
     // never recorded as done (the app quit between rename and save) is done.
@@ -137,13 +137,23 @@ fn with<R>(f: impl FnOnce(&mut Index) -> R) -> R {
 
 fn save() {
     let Some(d) = dir() else { return };
-    let json = with(|ix| serde_json::to_vec(ix).unwrap_or_default());
-    if std::fs::create_dir_all(d).is_err() {
-        return;
+    // Every writer shares the same temp file. Serialize the complete save, not just the snapshot.
+    let _guard = SAVE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let Ok(json) = with(|ix| serde_json::to_vec(ix)) else { return };
+    if std::fs::create_dir_all(d).is_err() { return; }
+    let current = d.join("index.json");
+    let backup = d.join("index.pre-recovery.json");
+    // Keep the first valid pre-repair index; a later partial sync cannot overwrite it.
+    if !backup.exists() {
+        if let Ok(previous) = std::fs::read(&current) {
+            if serde_json::from_slice::<Index>(&previous).is_ok() {
+                if std::fs::write(&backup, previous).is_err() { return; }
+            }
+        }
     }
     let tmp = d.join("index.json.tmp");
     if std::fs::write(&tmp, json).is_ok() {
-        let _ = std::fs::rename(tmp, d.join("index.json"));
+        let _ = std::fs::rename(tmp, current);
     }
 }
 
