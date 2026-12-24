@@ -104,7 +104,7 @@
 			<HugeiconsIcon icon={ArrowLeft01Icon} class="size-5" /> For You
 		</button>
 		<div class="flex items-end gap-4">
-			<DesignedCover title={m.title} art={m.art[0]} class="size-28 shrink-0 rounded-[14px] sm:size-40" />
+			<DesignedCover title={m.title} art={m.art} class="size-28 shrink-0 rounded-[14px] sm:size-40" />
 			<div class="min-w-0">
 				<h1 class="font-heading text-[26px] leading-tight font-bold tracking-tight sm:text-4xl">{m.title}</h1>
 				<p class="mt-1 text-[14px] text-muted-foreground">{m.why}</p>
@@ -137,7 +137,7 @@
 
 		{#if mixes === null}
 			<div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-				{#each Array(4) as _, i (i)}<div class="aspect-square rounded-[14px] bg-foreground/[0.05]"></div>{/each}
+				{#each Array(4) as _, i (i)}<div class="aspect-[1/1.27] rounded-[14px] bg-foreground/[0.05]"></div>{/each}
 			</div>
 		{:else if !mixes.length}
 			<p class="rounded-2xl bg-foreground/[0.05] p-4 text-[14px] text-muted-foreground">
@@ -147,7 +147,7 @@
 			<div class="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 lg:grid-cols-5">
 				{#each mixes as m (m.id)}
 					<button class="press text-left" onclick={() => (open = m)}>
-						<DesignedCover title={m.title} art={m.art[0]} class="aspect-square w-full rounded-[14px]" />
+						<DesignedCover title={m.title} art={m.art} card sub={`${m.songs.length} songs`} class="w-full rounded-[14px]" />
 						<p class="mt-2 line-clamp-2 text-[13px] leading-snug text-muted-foreground">{m.why}</p>
 					</button>
 				{/each}

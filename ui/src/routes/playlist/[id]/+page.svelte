@@ -44,7 +44,7 @@
 	import { trackSelection } from '$lib/selection.svelte';
 	import { subtitleCount, withSubtitleCount } from '$lib/trackcount';
 	import EditPlaylistDialog from '$lib/components/EditPlaylistDialog.svelte';
-	import DesignedCover, { isDesigned, markOf } from '$lib/components/DesignedCover.svelte';
+	import DesignedCover, { markOf } from '$lib/components/DesignedCover.svelte';
 	import TrackFilter, { filterTracks } from '$lib/components/TrackFilter.svelte';
 	import PlaylistSuggestions from '$lib/components/PlaylistSuggestions.svelte';
 	import ErrorState from '$lib/components/ErrorState.svelte';
@@ -253,11 +253,8 @@
 	});
 
 	const id = $derived(page.params.id ?? '');
-	// Yours (or Liked, or On Repeat): the designed cover. Asked through Liked's id so that a cover you
-	// picked yourself still wins, whatever the list.
-	const designed = $derived(
-		!!pl && (pl.owned || !!markOf(id) || api.isLocalPlaylist(id)) && isDesigned({ kind: 'playlist', id: api.LIKED_MUSIC_ID, title: '', thumbnail: pl.thumbnail } as BrowseItem)
-	);
+	// Yours (or Liked, or On Repeat): picture first and centred, on the list's own colour.
+	const designed = $derived(!!pl && (pl.owned || !!markOf(id) || api.isLocalPlaylist(id)));
 	const nowId = $derived(playback.now?.videoId);
 	// The liked-music auto-playlist isn't a user playlist — no rename/delete, but shuffle is fine.
 	const isLiked = $derived(id === api.LIKED_MUSIC_ID);
@@ -1272,7 +1269,7 @@
 				<!-- The backdrop and its fade share one layer (`art-wash` on the wrapper): see HomeHero. -->
 				<div class="art-wash pointer-events-none absolute inset-0 overflow-hidden">
 					{#if designed}
-						<DesignedCover title="" art={pl.thumbnail} mark={undefined} label={false} class="absolute inset-0 h-full w-full" />
+						<DesignedCover title="" art={pl.thumbnail} wash class="!absolute inset-0 h-full w-full" />
 					{:else if backdrop}
 						<img
 							src={backdrop}
@@ -1333,7 +1330,7 @@
 							</button>
 						{/if}
 					</div>
-					<h1 class="mt-1 font-heading font-bold tracking-tight drop-shadow-lg {platform.isPhone ? (designed ? 'sr-only' : 'text-[30px] leading-[1.1]') : 'text-4xl'}">
+					<h1 class="mt-1 font-heading font-bold tracking-tight drop-shadow-lg {platform.isPhone ? (designed ? 'text-center text-[26px] leading-[1.15]' : 'text-[30px] leading-[1.1]') : 'text-4xl'}">
 						{pl.title ?? t('common.playlist_singular')}
 					</h1>
 					{#if subtitle}<p class="mt-2 text-sm text-muted-foreground {platform.isPhone && designed ? 'text-center' : ''}">{platform.isPhone && designed ? `${pl.items.length.toLocaleString()}${pl.continuation ? '+' : ''} songs` : subtitle}</p>{/if}

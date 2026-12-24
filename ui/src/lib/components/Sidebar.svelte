@@ -300,7 +300,7 @@
 									: 'rounded-md'}"
 							>
 								{#if isDesigned(pl)}
-									<DesignedCover title={pl.title} art={pl.thumbnail} mark={markOf(pl.id)} label={false} class="h-full w-full" />
+									<DesignedCover title={pl.title} art={pl.thumbnail} mark={markOf(pl.id)} class="h-full w-full" />
 								{:else if pl.thumbnail && pl.id !== ON_REPEAT_ID}
 									<img
 										src={thumb(pl.thumbnail, 96)}

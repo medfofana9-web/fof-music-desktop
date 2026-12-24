@@ -28,6 +28,7 @@ import { parseScrobbleConfig } from './scrobble';
 import { platform } from './platform.svelte';
 import { report } from './report';
 import { noteTrackChange, noteRating } from './taste.svelte';
+import { ranOut, realLength, secs } from './songlength';
 
 export const playback = $state({
 	now: null as NowPlaying | null,
@@ -1246,6 +1247,59 @@ export function seekTo(secs: number) {
 	api.seek(to);
 }
 
+// --- the playing song's real length, on iPhone (songlength.ts) ---
+/** What the player itself last said, right or wrong. */
+let reported = 0;
+/** Lengths asked of YouTube, for songs whose row came without one. 0 while asking. */
+const asked = new Map<string, number>();
+/** The play already ended here, so a slow answer can't make it skip twice. */
+let endedFor = '';
+/** The song heard inside its own length. A last tick of the song before, landing after the change,
+ *  must not end the new one. */
+let insideOf = '';
+
+function listedLength(): number {
+	const now = playback.now;
+	if (!now) return 0;
+	const row = playback.queue.items[playback.queue.currentIndex];
+	return secs(now.duration) || (row?.video_id === now.videoId ? secs(row.duration) : 0) || asked.get(now.videoId) || 0;
+}
+
+function settleLength() {
+	const now = playback.now;
+	if (!platform.isPhone || !now || now.live) {
+		playback.duration = reported;
+		return;
+	}
+	const listed = listedLength();
+	playback.duration = realLength(reported, listed);
+	const id = now.videoId;
+	if (listed || !(reported > 0) || asked.has(id) || !/^[\w-]{11}$/.test(id)) return;
+	if (asked.size > 300) asked.clear();
+	asked.set(id, 0);
+	api.song(id)
+		.then((s) => {
+			asked.set(id, secs(s.duration));
+			if (playback.now?.videoId === id) settleLength();
+		})
+		.catch(() => asked.delete(id)); // offline: asked again at the next change
+}
+
+function endIfRanOut(position: number) {
+	const now = playback.now;
+	if (!platform.isPhone || !now || now.live) return;
+	const listed = listedLength();
+	if (listed > 1 && position < listed) {
+		insideOf = now.videoId;
+		endedFor = '';
+	}
+	if (playback.paused || insideOf !== now.videoId || endedFor === now.videoId) return;
+	if (!ranOut(position, reported, listed)) return;
+	if (playback.queue.repeat === 'one') return seekTo(0);
+	endedFor = now.videoId;
+	api.nextTrack().catch(() => (endedFor = ''));
+}
+
 function isUnavailableReason(k: string): k is api.KaraokeUnavailableReason {
 	return ['not_installed', 'corrupt', 'vc_runtime', 'load_failed', 'proxy', 'stopped'].includes(k);
 }
@@ -2049,6 +2103,7 @@ export function initApp(mini = false): () => void {
 			if (before && n && before.videoId !== n.videoId)
 				noteTrackChange({ videoId: before.videoId, artists: before.artists }, playback.position, playback.duration);
 			playback.now = n;
+			settleLength();
 			// Nothing of its own to show after a linked device's playback (devicelink).
 			if (!n) return;
 			playback.rating = ratings[n.videoId] ?? n.rating ?? (savedIn.map[n.videoId]?.includes(api.LIKED_MUSIC_ID) ? 'like' : 'indifferent'); // the track's real rating when known
@@ -2096,6 +2151,7 @@ export function initApp(mini = false): () => void {
 				prevTrack: q.prevTrack,
 				autoplay: q.autoplay
 			};
+			settleLength(); // the playing row may just have learned its length
 			landRecent(q.sourceId);
 		}),
 		api.onQueueAppended((q) => {
@@ -2116,8 +2172,12 @@ export function initApp(mini = false): () => void {
 		api.onPosition((p) => {
 			playback.position = p;
 			playback.positionAt = performance.now();
+			endIfRanOut(p);
 		}),
-		api.onDuration((d) => (playback.duration = d)),
+		api.onDuration((d) => {
+			reported = d;
+			settleLength();
+		}),
 		api.onPlaybackState((s) => (playback.paused = s === 'paused')),
 		api.onVolume((v) => {
 			// Not while our own drag is in flight: the echo is a value the pointer has already
@@ -2332,7 +2392,8 @@ export function initApp(mini = false): () => void {
 			playback.paused = s.paused;
 			playback.position = s.position;
 			playback.positionAt = performance.now();
-			playback.duration = s.duration;
+			reported = s.duration;
+			settleLength();
 		})
 		.catch(() => {});
 	if (mini) return teardown;

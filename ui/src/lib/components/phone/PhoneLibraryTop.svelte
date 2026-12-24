@@ -19,7 +19,7 @@
 	import { yt } from '$lib/fof/ytOffline.svelte';
 	import { t } from '$lib/i18n.svelte';
 	import Cover from './Cover.svelte';
-	import { isDesigned } from '../DesignedCover.svelte';
+	import { isDesigned, songCount } from '../DesignedCover.svelte';
 	import { tick } from './phone.svelte';
 	import { platform } from '$lib/platform.svelte';
 
@@ -101,8 +101,8 @@
 		<div class="grid {platform.isPhone ? 'grid-cols-2 gap-x-4' : 'grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-x-5'} gap-y-5">
 			{#each recent as item (item.kind + item.id)}
 				<button type="button" class="lib-tile" onclick={() => openItem(item)}>
-					<span class="lib-tile-cover {item.kind === 'artist' ? 'rounded-full' : ''}">
-						<Cover {item} class="h-full w-full" />
+					<span class="lib-tile-cover {item.kind === 'artist' ? 'rounded-full' : ''}" class:own={isDesigned(item)}>
+						<Cover {item} sub={songCount(item)} class="w-full" />
 					</span>
 					{#if !isDesigned(item)}
 						<span class="lib-tile-title">{item.title}</span>
@@ -186,6 +186,10 @@
 		overflow: hidden;
 		background: var(--muted);
 		box-shadow: 0 8px 22px -14px rgb(0 0 0 / 0.7);
+	}
+	/* The user's own playlist brings its own shape: picture, then the base with its name. */
+	.lib-tile-cover.own {
+		aspect-ratio: auto;
 	}
 	.lib-tile-title {
 		margin-top: 8px;
