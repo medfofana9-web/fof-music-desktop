@@ -1579,6 +1579,7 @@ impl AppState {
                 Some(k) => self.orchestrator.headers_for(k, false),
                 None => Default::default(),
             };
+            let duration = crate::songlength::from_url(&c.url).map(|s| s.round().to_string());
             return Ok(PlaybackData {
                 video_id: video_id.to_owned(),
                 stream_url: c.url,
@@ -1599,7 +1600,8 @@ impl AppState {
                 title: None,
                 // Cached too: it repairs a queue row that came without an artist (#779).
                 artists: c.artists,
-                duration: None,
+                // The one thing the URL itself still tells (songlength.rs).
+                duration,
                 thumbnail: None,
                 // Cached alongside the URL: a hit skips `/player`, so without it a replay inside
                 // the cache window (hours, and every track you just listened to) would fall back
@@ -4745,16 +4747,23 @@ impl AppState {
         });
     }
 
-    /// Latest mpv-reported track duration (secs), feeding the history-ping threshold + OS scrubber.
-    /// On iPhone, AVPlayer can time an HE-AAC stream at twice its real length. When the queue row
-    /// states its own length and the player's is off by more than a third, the row wins, so the
-    /// scrubber, time left and lock screen agree with the song.
+    /// On iPhone, AVPlayer can time a YouTube song at twice its real length (songlength.rs). What is
+    /// playing states its own length, in its URL or its file; the queue row is asked after that.
     #[cfg(target_os = "ios")]
     pub async fn trusted_duration(&self, secs: f64) -> f64 {
+        use crate::songlength;
+        let exact = self.player.current_path().and_then(|p| {
+            songlength::from_url(&p).or_else(|| (!p.starts_with("http")).then(|| songlength::from_file(&p))?)
+        });
         let row = self.current_item().await.map(|i| row_secs(&i)).unwrap_or(0.0);
-        sane_duration(secs, row)
+        let real = songlength::real(secs, exact, row);
+        if real != secs {
+            tracing::info!(player = secs, ?exact, row, real, "AVPlayer's length is wrong, using the song's");
+        }
+        real
     }
 
+    /// Latest mpv-reported track duration (secs), feeding the history-ping threshold + OS scrubber.
     pub async fn on_duration(&self, secs: f64) {
         #[cfg(target_os = "ios")]
         let secs = self.trusted_duration(secs).await;
@@ -7536,23 +7545,6 @@ pub(crate) fn parse_duration_ms(s: Option<&str>) -> i64 {
     secs * 1000
 }
 
-/// The player's length unless the row's own length says it is plainly wrong (see `trusted_duration`).
-#[cfg_attr(not(target_os = "ios"), allow(dead_code))]
-fn sane_duration(player: f64, row: f64) -> f64 {
-    if row > 1.0 && player.is_finite() && player > 0.0 && ((player - row).abs() / row) > 0.34 {
-        row
-    } else {
-        player
-    }
-}
-
-#[test]
-fn sane_duration_prefers_the_row_when_the_player_doubles() {
-    assert_eq!(sane_duration(728.0, 364.0), 364.0);
-    assert_eq!(sane_duration(365.2, 364.0), 365.2);
-    assert_eq!(sane_duration(200.0, 0.0), 200.0);
-}
-
 /// A queue row's own length in seconds (0 when it states none).
 fn row_secs(item: &SongItem) -> f64 {
     parse_duration_ms(item.duration.as_deref()) as f64 / 1000.0
@@ -7695,8 +7687,9 @@ fn backfill_metadata(
     is_episode: Option<bool>,
 ) {
     if item.duration.is_none() {
-        if let Some(secs) = length_seconds.and_then(|s| s.trim().parse::<i64>().ok()) {
-            item.duration = Some(format_duration(secs * 1000));
+        // "185" from YouTube, "3:05" from a download the library queued.
+        if let Some(secs) = length_seconds.and_then(crate::songlength::parse) {
+            item.duration = Some(format_duration((secs * 1000.0) as i64));
         }
     }
     // YouTube's own `musicVideoType` outranks whatever the row was parsed with: a card played

@@ -54,6 +54,8 @@ mod potoken;
 mod preview;
 mod romanize;
 mod session;
+#[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+mod songlength;
 mod spotify;
 mod state;
 mod stats;
@@ -2134,7 +2136,7 @@ fn spawn_event_pump(
                     #[cfg(target_os = "ios")]
                     {
                         let (real, player, done) = early_end;
-                        if !done && real > 1.0 && player > real * 1.3 && p >= real + 0.75 {
+                        if !done && real > 1.0 && player > real + 3.0 && p >= real + 0.75 {
                             early_end.2 = true;
                             tracing::info!(real, player, "AVPlayer ran long, ending the song at its real length");
                             // Swift moves the player on and answers with Advanced / TrackEnded,
