@@ -41,7 +41,7 @@
 	{/if}
 	{#each list as shelf, i (shelf.key)}
 		<Section title={shelf.title} icon={ICONS[shelf.key] ?? Mosque01Icon} sub={shelf.sub} class={i === 0 && !cont.length ? 'mt-7' : 'mt-9'}>
-			<div class="rail -mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
+			<div class="rail -mx-5 flex gap-3 overflow-x-auto px-5 pb-1">
 				{#each shelf.series as x (x.id)}
 					{@const secs = x.episodes.reduce((a, e) => a + (e.duration || 0), 0)}
 					<a href="/fof/lectures/{x.id}" data-tap class="w-[140px] shrink-0 active:scale-[0.97]">

@@ -28,6 +28,7 @@
 		songLibraryRemoval
 	} from '$lib/player.svelte';
 	import { t } from '$lib/i18n.svelte';
+	import { platform } from '$lib/platform.svelte';
 
 	// The same tab, pointed at a different browse id: Library ▸ Songs by default, or the tracks the
 	// user uploaded to YouTube Music themselves. Both browse like a headerless playlist and page the
@@ -292,22 +293,22 @@
 	<!-- Songs, laid out the way Apple Music lays out a library list: the name, how many, two big
 	     buttons, a search field and the order. No banner, no mosaic: the songs are the page. -->
 	<div class="mb-3">
-		<h2 class="font-heading text-[30px] leading-tight font-bold tracking-[-0.02em]">
+		{#if !platform.isPhone || uploads}<h2 class="font-heading text-[30px] leading-tight font-bold tracking-[-0.02em]">
 			{uploads ? t('library.uploads_tab') : t('common.songs')}
-		</h2>
+		</h2>{/if}
 		<p class="mt-0.5 text-[13px] text-muted-foreground">
 			{filtering ? line : incomplete ? (uploads ? t('library.every_upload') : 'Every song you like or save') : `${distinct.length.toLocaleString()} songs`}
 		</p>
-		<div class="mt-4 grid max-w-md grid-cols-2 gap-2.5">
+		<div class="mt-4 grid {platform.isPhone ? '' : 'max-w-md'} grid-cols-2 gap-2.5">
 			<button
-				class="flex h-11 items-center justify-center gap-2 rounded-xl bg-foreground/[0.07] text-[15px] font-semibold text-[#fa2d48] transition-[transform,opacity] duration-150 active:scale-[0.97] active:opacity-70 disabled:opacity-40 hover:bg-foreground/[0.1]"
+				class="flex h-11 items-center justify-center gap-2 {platform.isPhone ? 'h-12! rounded-full bg-primary text-[16px]! text-primary-foreground' : 'rounded-xl bg-foreground/[0.07] text-[#fa2d48]'} text-[15px] font-semibold transition-[transform,opacity] duration-150 active:scale-[0.97] active:opacity-70 disabled:opacity-40 hover:bg-foreground/[0.1]"
 				disabled={!songs.length}
 				onclick={() => play(null)}
 			>
 				<TransportGlyph kind="play" class="size-[15px]" /> {t('player.play')}
 			</button>
 			<button
-				class="flex h-11 items-center justify-center gap-2 rounded-xl bg-foreground/[0.07] text-[15px] font-semibold text-[#fa2d48] transition-[transform,opacity] duration-150 active:scale-[0.97] active:opacity-70 disabled:opacity-40 hover:bg-foreground/[0.1]"
+				class="flex h-11 items-center justify-center gap-2 {platform.isPhone ? 'h-12! rounded-full bg-foreground/[0.1] text-[16px]!' : 'rounded-xl bg-foreground/[0.07] text-[#fa2d48]'} text-[15px] font-semibold transition-[transform,opacity] duration-150 active:scale-[0.97] active:opacity-70 disabled:opacity-40 hover:bg-foreground/[0.1]"
 				disabled={!songs.length}
 				onclick={() => play(null, true)}
 			>

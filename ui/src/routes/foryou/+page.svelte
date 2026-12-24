@@ -8,10 +8,21 @@
 	import { toast } from '$lib/player.svelte';
 	import { platform } from '$lib/platform.svelte';
 	import { thumb } from '$lib/thumb';
+	import DesignedCover from '$lib/components/DesignedCover.svelte';
 	import TrackRow from '$lib/components/TrackRow.svelte';
 	import { buildMixes, makePlaylist, savePlaylist, hideSuggestion, profile, MOOD_WORDS, type Mix } from '$lib/taste.svelte';
 
-	let mixes = $state<Mix[] | null>(null);
+	// The last visit's mixes are on screen at once and the new ones take their place when they are built.
+	const LAST_MIXES = 'fof-last-mixes';
+	function lastMixes(): Mix[] | null {
+		try {
+			const m = JSON.parse(localStorage.getItem(LAST_MIXES) ?? 'null');
+			return Array.isArray(m) && m.length ? m : null;
+		} catch {
+			return null;
+		}
+	}
+	let mixes = $state<Mix[] | null>(lastMixes());
 	let failed = $state('');
 	let artists = $state<TopArtist[]>([]);
 	let open = $state<Mix | null>(null);
@@ -30,9 +41,15 @@
 			const p = await profile(true);
 			artists = p.artists.slice(0, 14);
 			mixes = await buildMixes();
+			try {
+				const json = JSON.stringify(mixes);
+				if (json.length < 600_000) localStorage.setItem(LAST_MIXES, json);
+			} catch {
+				/* storage full: next visit builds from nothing, as before */
+			}
 		} catch (e) {
 			failed = String(e);
-			mixes = [];
+			mixes ??= [];
 		}
 	}
 	onMount(load);
@@ -80,14 +97,6 @@
 		`h-9 shrink-0 rounded-full px-4 text-[14px] font-medium transition-[transform,background-color] active:scale-95 ${on ? 'bg-primary text-primary-foreground' : 'bg-foreground/[0.07] text-foreground/85'}`;
 </script>
 
-{#snippet cover(urls: string[], cls: string)}
-	<div class="grid grid-cols-2 grid-rows-2 overflow-hidden bg-muted {cls}">
-		{#each [0, 1, 2, 3] as i (i)}
-			{#if urls[i]}<img src={thumb(urls[i], 200)} alt="" class="h-full w-full object-cover" />{:else}<div class="bg-foreground/[0.06]"></div>{/if}
-		{/each}
-	</div>
-{/snippet}
-
 <div class={platform.isPhone ? 'px-4 pt-2 pb-10' : 'mx-auto max-w-6xl px-6 pt-10 pb-16 lg:px-9'}>
 	{#if open}
 		{@const m = open}
@@ -95,7 +104,7 @@
 			<HugeiconsIcon icon={ArrowLeft01Icon} class="size-5" /> For You
 		</button>
 		<div class="flex items-end gap-4">
-			{@render cover(m.art, 'size-28 shrink-0 rounded-xl sm:size-40')}
+			<DesignedCover title={m.title} art={m.art[0]} class="size-28 shrink-0 rounded-[14px] sm:size-40" />
 			<div class="min-w-0">
 				<h1 class="font-heading text-[26px] leading-tight font-bold tracking-tight sm:text-4xl">{m.title}</h1>
 				<p class="mt-1 text-[14px] text-muted-foreground">{m.why}</p>
@@ -124,11 +133,11 @@
 		{/each}
 	{:else}
 		<h1 class="mb-1 font-heading font-bold tracking-tight {platform.isPhone ? 'text-[32px] leading-tight' : 'text-4xl'}">For You</h1>
-		<p class="mb-5 text-[14px] text-muted-foreground">Made from what you play, skip, like and dislike. The more you listen, the better it gets.</p>
+		<p class="mb-5 text-[15px] text-muted-foreground">Made from what you play.</p>
 
 		{#if mixes === null}
 			<div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-				{#each Array(4) as _, i (i)}<div class="aspect-square animate-pulse rounded-xl bg-foreground/[0.06]"></div>{/each}
+				{#each Array(4) as _, i (i)}<div class="aspect-square rounded-[14px] bg-foreground/[0.05]"></div>{/each}
 			</div>
 		{:else if !mixes.length}
 			<p class="rounded-2xl bg-foreground/[0.05] p-4 text-[14px] text-muted-foreground">
@@ -137,10 +146,9 @@
 		{:else}
 			<div class="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 lg:grid-cols-5">
 				{#each mixes as m (m.id)}
-					<button class="text-left active:opacity-75" onclick={() => (open = m)}>
-						{@render cover(m.art, 'aspect-square w-full rounded-xl')}
-						<p class="mt-2 truncate text-[15px] font-semibold">{m.title}</p>
-						<p class="line-clamp-2 text-[13px] leading-snug text-muted-foreground">{m.why}</p>
+					<button class="press text-left" onclick={() => (open = m)}>
+						<DesignedCover title={m.title} art={m.art[0]} class="aspect-square w-full rounded-[14px]" />
+						<p class="mt-2 line-clamp-2 text-[13px] leading-snug text-muted-foreground">{m.why}</p>
 					</button>
 				{/each}
 			</div>
@@ -153,7 +161,7 @@
 			<p class="mb-4 text-[14px] text-muted-foreground">Pick a mood, some artists, or both.</p>
 
 			<p class="mb-2 text-[13px] font-semibold text-foreground/70">Mood</p>
-			<div class="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
+			<div class="-mx-5 mb-4 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
 				{#each MOOD_WORDS as w (w)}
 					<button class={chip(mood === w)} onclick={() => (mood = mood === w ? '' : w)}>{w}</button>
 				{/each}
@@ -161,7 +169,7 @@
 
 			{#if artists.length}
 				<p class="mb-2 text-[13px] font-semibold text-foreground/70">Artists you play</p>
-				<div class="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
+				<div class="-mx-5 mb-4 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
 					{#each artists as a (a.name)}
 						<button class="{chip(!!chosen[a.name])} flex items-center gap-2 pl-1.5" onclick={() => (chosen[a.name] ? delete chosen[a.name] : (chosen[a.name] = true))}>
 							{#if a.thumbnail}<img src={thumb(a.thumbnail, 64)} alt="" class="size-6 rounded-full object-cover" />{/if}

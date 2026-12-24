@@ -12,7 +12,7 @@
 		PlayIcon,
 		PencilEdit02Icon,
 		Delete02Icon,
-		MoreVerticalIcon,
+		MoreHorizontalIcon,
 		Radio02Icon,
 		ArrowUpNarrowWideIcon,
 		ArrowDownWideNarrowIcon,
@@ -44,6 +44,7 @@
 	import { trackSelection } from '$lib/selection.svelte';
 	import { subtitleCount, withSubtitleCount } from '$lib/trackcount';
 	import EditPlaylistDialog from '$lib/components/EditPlaylistDialog.svelte';
+	import DesignedCover, { isDesigned, markOf } from '$lib/components/DesignedCover.svelte';
 	import TrackFilter, { filterTracks } from '$lib/components/TrackFilter.svelte';
 	import PlaylistSuggestions from '$lib/components/PlaylistSuggestions.svelte';
 	import ErrorState from '$lib/components/ErrorState.svelte';
@@ -237,6 +238,7 @@
 	// Set when the box takes focus, so the walk below starts while the query is still being typed
 	// rather than after it: on a 4,000-track playlist that walk is 40 chained requests (#316).
 	let searchOpened = $state(false);
+	let finding = $state(false); // the phone's search field, out only when asked for
 	$effect(() => {
 		const q = query;
 		// Clearing the box is instant: there is nothing to compute and nothing to fetch, and a
@@ -251,6 +253,11 @@
 	});
 
 	const id = $derived(page.params.id ?? '');
+	// Yours (or Liked, or On Repeat): the designed cover. Asked through Liked's id so that a cover you
+	// picked yourself still wins, whatever the list.
+	const designed = $derived(
+		!!pl && (pl.owned || !!markOf(id) || api.isLocalPlaylist(id)) && isDesigned({ kind: 'playlist', id: api.LIKED_MUSIC_ID, title: '', thumbnail: pl.thumbnail } as BrowseItem)
+	);
 	const nowId = $derived(playback.now?.videoId);
 	// The liked-music auto-playlist isn't a user playlist — no rename/delete, but shuffle is fine.
 	const isLiked = $derived(id === api.LIKED_MUSIC_ID);
@@ -580,6 +587,7 @@
 		query = '';
 		applied = '';
 		searchOpened = false;
+		finding = false;
 		scrollingToEnd = false;
 		clearTimeout(filterTimer);
 		// A page that failed on the last playlist would otherwise keep this one's retry state
@@ -1258,12 +1266,14 @@
 			<!-- iPhone: one centred column, cover first, as the album page does there. -->
 			<div
 				class="relative flex shrink-0 overflow-hidden {platform.isPhone
-					? 'phone-pl-hero flex-col gap-3 px-4 pb-2'
+					? `${designed ? 'phone-pl-designed' : 'phone-pl-hero'} flex-col gap-3 px-5 pb-1`
 					: 'min-h-[38vh] items-end gap-6 p-6'}"
 			>
 				<!-- The backdrop and its fade share one layer (`art-wash` on the wrapper): see HomeHero. -->
 				<div class="art-wash pointer-events-none absolute inset-0 overflow-hidden">
-					{#if backdrop}
+					{#if designed}
+						<DesignedCover title="" art={pl.thumbnail} mark={undefined} label={false} class="absolute inset-0 h-full w-full" />
+					{:else if backdrop}
 						<img
 							src={backdrop}
 							alt=""
@@ -1279,7 +1289,9 @@
 					></div>
 					<div class="absolute inset-0 bg-gradient-to-r from-background via-background/50 to-transparent"></div>
 				</div>
-				{#if isOnRepeat}
+				{#if designed}
+					<DesignedCover title={pl.title ?? ''} art={pl.thumbnail} mark={markOf(id)} class="relative shrink-0 rounded-[18px] shadow-2xl {platform.isPhone ? 'mx-auto aspect-square w-[min(68vw,300px)]' : 'h-40 w-40'}" />
+				{:else if isOnRepeat}
 					<div
 						class="relative flex h-40 w-40 items-center justify-center rounded-xl bg-primary/10 text-primary shadow-lg {platform.isPhone ? 'phone-cover' : ''}"
 					>
@@ -1321,13 +1333,13 @@
 							</button>
 						{/if}
 					</div>
-					<h1 class="mt-1 font-heading font-bold tracking-tight drop-shadow-lg {platform.isPhone ? 'text-[30px] leading-[1.1]' : 'text-4xl'}">
+					<h1 class="mt-1 font-heading font-bold tracking-tight drop-shadow-lg {platform.isPhone ? (designed ? 'sr-only' : 'text-[30px] leading-[1.1]') : 'text-4xl'}">
 						{pl.title ?? t('common.playlist_singular')}
 					</h1>
-					{#if subtitle}<p class="mt-2 text-sm text-muted-foreground">{subtitle}</p>{/if}
+					{#if subtitle}<p class="mt-2 text-sm text-muted-foreground {platform.isPhone && designed ? 'text-center' : ''}">{platform.isPhone && designed ? `${pl.items.length.toLocaleString()}${pl.continuation ? '+' : ''} songs` : subtitle}</p>{/if}
 					{#if pl.description}
 						<!-- Two lines, then More/Less, same as the album page. -->
-						<div class="mt-2 max-w-2xl">
+						<div class="mt-2 max-w-2xl {platform.isPhone && designed ? 'text-center' : ''}">
 							<p class="whitespace-pre-line text-sm text-foreground/80 {expanded ? '' : 'line-clamp-2'}">
 								{pl.description}
 							</p>
@@ -1377,7 +1389,7 @@
 								aria-label={t('a11y.playlist_options')}
 								onclick={openMenu}
 							>
-								<HugeiconsIcon icon={MoreVerticalIcon} class="h-5 w-5" />
+								<HugeiconsIcon icon={MoreHorizontalIcon} class="h-5 w-5" />
 							</Button>
 							{#if platform.isPhone && !isOnRepeat && !api.isLocalId(id) && pl.items.length}
 								<DownloadListButton {id} kind="playlist" title={pl.title ?? ''} subtitle={pl.subtitle ?? ''} thumbnail={pl.thumbnail ?? ''} />
@@ -1395,7 +1407,19 @@
 						{#if platform.isPhone && !isOnRepeat && !api.isLocalId(id)}
 							<div class="w-full"><DownloadListButton caption {id} kind="playlist" title={pl.title ?? ''} /></div>
 						{/if}
-						<div class="ml-auto flex items-center">
+						<!-- The phone keeps finding and sorting one tap away instead of two rows of controls. -->
+						{#if platform.isPhone}
+							<div class="mt-1 flex w-full items-center justify-end gap-1 text-foreground/55">
+								<button type="button" class="press flex size-10 items-center justify-center rounded-full" aria-label={t('common.search_this_playlist')} aria-pressed={finding} onclick={() => ((finding = !finding), finding ? (searchOpened = true) : (query = ''))}>
+									<HugeiconsIcon icon={Search01Icon} class="size-[20px]" />
+								</button>
+								<button type="button" class="press flex h-10 items-center justify-center gap-1.5 rounded-full px-2 text-[14px] font-medium" onclick={openSort} disabled={!pl.items.length}>
+									{#if sort !== 'default'}{sortLabel}{/if}
+									<HugeiconsIcon icon={Sorting01Icon} class="size-[20px]" />
+								</button>
+							</div>
+						{/if}
+						<div class="ml-auto flex items-center {platform.isPhone ? 'hidden' : ''}">
 							<Button
 								variant="ghost"
 								size="sm"
@@ -1433,7 +1457,7 @@
 						</div>
 					</div>
 				</div>
-				<div class={platform.isPhone ? 'relative w-full' : 'absolute right-6 top-6'}>
+				<div class={platform.isPhone ? `relative w-full ${finding || query ? '' : 'hidden'}` : 'absolute right-6 top-6'}>
 					<TrackFilter
 						bind:value={query}
 						placeholder={t('common.search_this_playlist')}
@@ -1447,7 +1471,7 @@
 				onRemove={isLiked || editable ? removeSelected : undefined}
 			/>
 			<div
-				class="{platform.isPhone ? 'px-2 pt-1 pb-4' : 'p-4'} transition-opacity {resorting ? 'opacity-50' : ''}"
+				class="{platform.isPhone ? 'px-5 pt-1 pb-4' : 'p-4'} transition-opacity {resorting ? 'opacity-50' : ''}"
 				aria-busy={resorting}
 			>
 				{#if shown.length}

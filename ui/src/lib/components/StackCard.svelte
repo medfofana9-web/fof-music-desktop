@@ -9,6 +9,7 @@
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { PlayIcon, ListRestartIcon } from '@hugeicons/core-free-icons';
 	import LogoMark from './LogoMark.svelte';
+	import DesignedCover, { isDesigned, markOf, songCount } from './DesignedCover.svelte';
 	import LimusicLoader from './LimusicLoader.svelte';
 	import { ON_REPEAT_ID } from '$lib/api';
 	import type { BrowseItem } from '$lib/api';
@@ -21,6 +22,7 @@
 	let { item }: { item: BrowseItem } = $props();
 
 	const onRepeat = $derived(item.id === ON_REPEAT_ID);
+	const designed = $derived(isDesigned(item));
 
 	let attempt = $state(0);
 	$effect(() => {
@@ -75,7 +77,9 @@
 			<!-- No resting shadow: see MediaCard. The sheet edges above are what gives the card
 			     its depth, and they cost a transform instead of a gaussian blur per card. -->
 			<div class="relative h-full w-full overflow-hidden rounded-xl bg-muted">
-				{#if hasArt}
+				{#if designed}
+					<DesignedCover title={item.title} art={item.thumbnail} mark={markOf(item.id)} class="h-full w-full" />
+				{:else if hasArt}
 					<img
 						{src}
 						alt=""
@@ -116,9 +120,9 @@
 			</div>
 		</div>
 		<div class="mt-2.5 min-w-0">
-			<div class="truncate text-sm font-medium">{item.title}</div>
+			{#if !designed}<div class="truncate text-sm font-medium">{item.title}</div>{/if}
 			{#if item.subtitle}
-				<div class="truncate text-xs text-muted-foreground">{item.subtitle}</div>
+				<div class="truncate text-xs text-muted-foreground">{designed ? songCount(item) || 'Playlist' : item.subtitle}</div>
 			{/if}
 		</div>
 	</div>

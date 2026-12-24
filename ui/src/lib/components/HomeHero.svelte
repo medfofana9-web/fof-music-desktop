@@ -88,18 +88,6 @@
 
 	<div class="flex items-center justify-between gap-6 px-6 pb-4 {platform.isPhone ? 'phone-home-head pt-0' : 'pt-10'}">
 		<div class="flex min-w-0 items-center {platform.isPhone ? 'gap-3' : 'gap-4'}">
-			<!-- Not on the iPhone: the header's avatar is already the account, a step above. -->
-			{#if auth.account?.signedIn && auth.account.thumbnail && !platform.isPhone}
-				<!-- max-width:none defeats Tailwind Preflight's `img{max-width:100%}`, which in a tight box
-				     clamps width to the content-box while height stays fixed → a vertical oval. Inline so
-				     it's immune to Preflight and to stale dev CSS. -->
-				<img
-					src={thumb(auth.account.thumbnail, 128)}
-					alt=""
-					style="width:3rem;height:3rem;max-width:none"
-					class="shrink-0 rounded-full object-cover shadow-md"
-				/>
-			{/if}
 			<h1 class="truncate font-heading {platform.isPhone ? 'text-[32px] leading-tight tracking-[-0.03em]' : 'text-4xl tracking-tight drop-shadow-sm'} font-bold">
 {platform.isPhone ? daypart : t('nav.home')}
 			</h1>

@@ -9,12 +9,14 @@ html[data-phone] {
 	--safe-bottom: env(safe-area-inset-bottom, 0px);
 	--safe-left: env(safe-area-inset-left, 0px);
 	--safe-right: env(safe-area-inset-right, 0px);
-	/* The bottom chrome, stacked: tab bar, then the mini player floating 6px over it. */
-	--tabbar-h: 50px;
-	--mini-h: 58px;
-	--mini-gap: 6px;
+	/* The bottom chrome, floating: the tab capsule, then the mini player over it. */
+	--tabbar-h: 58px;
+	--mini-h: 54px;
+	--mini-gap: 8px;
+	--dock-x: 16px;
+	--dock-b: max(12px, calc(var(--safe-bottom) - 10px));
 	/* Page content stops above all of it, so nothing ever sits under the mini player. */
-	--phone-bottom: calc(var(--tabbar-h) + var(--safe-bottom));
+	--phone-bottom: calc(var(--tabbar-h) + var(--dock-b));
 	--phone-header-h: 44px;
 	-webkit-text-size-adjust: 100%;
 	-webkit-tap-highlight-color: transparent;
@@ -204,7 +206,7 @@ html[data-phone] input[type='range'].range::-webkit-slider-thumb {
 /* Horizontal shelves snap card by card under the thumb. */
 html[data-phone] [data-app-main] .rail {
 	scroll-snap-type: x mandatory;
-	scroll-padding-inline: 16px;
+	scroll-padding-inline: 20px;
 	-webkit-overflow-scrolling: touch;
 }
 html[data-phone] [data-app-main] .rail > * {
@@ -340,7 +342,7 @@ html[data-phone] [data-app-main] .phone-actions > :is(button, [data-slot]):nth-c
 	justify-content: center;
 	min-height: 46px;
 	font-size: 16px;
-	border-radius: 14px;
+	border-radius: 999px;
 	padding-left: 8px;
 	padding-right: 8px;
 	background: color-mix(in oklab, var(--foreground) 9%, transparent);
@@ -527,8 +529,8 @@ html[data-phone] .phone-home-head {
 /* --- Search's browse page, as LiMusic's phone lays it out: recent searches one scrolling line of
    chips, For you a row of wide cards, then Moods & moments and Genres two to a row. */
 html[data-phone] [data-app-main] .phone-chip-row {
-	margin-inline: -16px;
-	padding-inline: 16px;
+	margin-inline: -20px;
+	padding-inline: 20px;
 	scrollbar-width: none;
 }
 html[data-phone] [data-app-main] .phone-chip-row::-webkit-scrollbar {
@@ -540,10 +542,10 @@ html[data-phone] [data-app-main] .mood-grid {
 html[data-phone] [data-app-main] .mood-grid.for-you {
 	display: flex;
 	overflow-x: auto;
-	margin-inline: -16px;
-	padding-inline: 16px;
+	margin-inline: -20px;
+	padding-inline: 20px;
 	scroll-snap-type: x mandatory;
-	scroll-padding-inline: 16px;
+	scroll-padding-inline: 20px;
 	scrollbar-width: none;
 }
 html[data-phone] [data-app-main] .mood-grid.for-you::-webkit-scrollbar {
@@ -596,8 +598,8 @@ html[data-phone] [data-app-main] .phone-artist-actions > button {
 	align-items: center;
 	justify-content: center;
 	gap: 7px;
-	height: 42px;
-	border-radius: 12px;
+	height: 46px;
+	border-radius: 999px;
 	font-size: 15px;
 	font-weight: 600;
 	white-space: nowrap;
@@ -609,7 +611,7 @@ html[data-phone] [data-app-main] .phone-artist-actions > button.on {
 }
 html[data-phone] [data-app-main] .phone-artist-actions > button.round {
 	flex: none;
-	width: 42px;
+	width: 46px;
 	border-radius: 999px;
 }
 html[data-phone] [data-app-main] .phone-artist-actions > button:active {
@@ -695,4 +697,115 @@ html[data-fof-ios-hidden] *::after {
 }
 html[data-fof-ios-hidden] .np-drift {
 	display: none !important;
+}
+
+/* --- The calm phone (Dec 24 2026) -----------------------------------------------------------------
+   One margin (20px), one section title, one kind of rail, glass for whatever floats. */
+html[data-phone] .phone-glass {
+	background: color-mix(in oklab, color-mix(in oklab, var(--tint, var(--card)) 16%, #26262a) 84%, transparent);
+	-webkit-backdrop-filter: blur(24px) saturate(1.7);
+	backdrop-filter: blur(24px) saturate(1.7);
+	box-shadow:
+		inset 0 0 0 0.5px rgb(255 255 255 / 0.15),
+		0 10px 30px -6px rgb(0 0 0 / 0.5);
+	transition: background-color 0.6s ease;
+}
+html[data-phone]:not(.dark) .phone-glass {
+	background: color-mix(in oklab, var(--card) 86%, transparent);
+	box-shadow:
+		inset 0 0 0 0.5px rgb(0 0 0 / 0.08),
+		0 10px 30px -10px rgb(0 0 0 / 0.25);
+}
+html[data-phone] [data-app-main] :is(.px-6, .lg\:px-9, .p-6, .px-4.pt-2) {
+	padding-left: 20px;
+	padding-right: 20px;
+}
+/* A tab's own page: its large title sits on the avatar's line, as Apple's do. */
+html[data-phone] [data-app-main][data-root] > :first-child {
+	margin-top: calc(-1 * var(--phone-header-h));
+}
+html[data-phone] [data-app-main][data-root] > .p-6:first-child,
+html[data-phone] [data-app-main][data-root] > .px-4.pt-2:first-child {
+	padding-top: 0;
+}
+html[data-phone] [data-app-main][data-root] h1.font-heading {
+	min-height: var(--phone-header-h);
+	padding-right: 56px;
+	font-size: 34px;
+	line-height: 44px;
+	letter-spacing: -0.03em;
+}
+html[data-phone] [data-app-main] .phone-h2,
+html[data-phone] [data-app-main] h2.font-heading {
+	font-size: 22px;
+	font-weight: 700;
+	line-height: 1.2;
+	letter-spacing: -0.025em;
+}
+html[data-phone] [data-app-main] .phone-h2 {
+	margin-bottom: 13px;
+	padding-inline: 20px;
+}
+html[data-phone] [data-app-main] .phone-rail {
+	display: flex;
+	overflow-x: auto;
+	padding-inline: 20px;
+	scroll-snap-type: x mandatory;
+	scroll-padding-inline: 20px;
+	scrollbar-width: none;
+}
+html[data-phone] [data-app-main] .phone-rail > * {
+	scroll-snap-align: start;
+}
+html[data-phone] .press {
+	transition:
+		transform 0.18s cubic-bezier(0.2, 0, 0, 1),
+		opacity 0.18s ease;
+}
+html[data-phone] .press:active {
+	transform: scale(0.97);
+	opacity: 0.75;
+}
+/* Shelves run to the screen's edge and line up with their title. */
+html[data-phone] [data-app-main] .group\/shelf > .rail {
+	margin-inline: -20px;
+	padding-inline: 20px;
+	gap: 12px;
+	scroll-padding-inline: 20px;
+}
+html[data-phone] [data-app-main] .group\/shelf > :not(.rail) {
+	display: none;
+}
+html[data-phone] [data-app-main] .group\/shelf [data-ctx] > [role='button'].p-2 {
+	padding: 0;
+}
+html[data-phone] [data-app-main] [data-ctx].group {
+	padding-left: 0;
+}
+/* The ... beside a row is there when you want it and quiet when you don't. */
+html[data-phone] [data-app-main] [data-track-menu] {
+	color: color-mix(in oklab, var(--foreground) 38%, transparent);
+}
+html[data-phone] [data-app-main] .phone-pl-designed {
+	padding-top: calc(var(--safe-top) + var(--phone-header-h) + 6px);
+}
+html[data-phone] [data-app-main] .phone-pl-designed .phone-kicker {
+	display: none;
+}
+/* A playlist scrolls inside itself; let it run under the floating bars like every other page. */
+html[data-phone] [data-app-main]:has(> .phone-pl-page) {
+	padding-bottom: 0 !important;
+}
+html[data-phone] [data-app-main] .phone-pl-page > .content-in {
+	padding-bottom: calc(var(--phone-bottom) + var(--mini-h) + var(--mini-gap) + 28px);
+}
+html[data-phone] [data-app-main]:not([data-root]) > .p-6:first-child {
+	padding-top: 4px;
+}
+html[data-phone] [data-app-main][data-root] h1.pt-2 {
+	padding-top: 0;
+}
+/* A picture that never arrives leaves its quiet ground, not the browser's torn-page icon. */
+html[data-phone] img[data-dead] {
+	visibility: hidden;
 }

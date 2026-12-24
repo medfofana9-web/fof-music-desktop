@@ -90,14 +90,14 @@ const artistCard = (i: number) => ({
 	thumbnail: cover(i + 40)
 });
 const PLAYLISTS = [
-	['Late Night Drive', 52], ['Sunday Reset', 31], ['Gym Rotation', 77], ['Focus Flow', 120],
-	['Throwbacks', 64], ['Road Trip 2026', 48], ['Soul Kitchen', 29], ['Rainy Days', 40]
+	['Gouyad After Dark', 36], ['Heavy Thoughts', 80], ['African Gold', 100], ['Island Energy', 38],
+	['Motherland', 100], ['Pressure', 80], ['After Hours', 60], ['Locked In', 50]
 ] as const;
 const playlistCard = (i: number) => ({
 	kind: 'playlist',
 	id: `VLPLmock${i}`,
 	title: PLAYLISTS[i][0],
-	subtitle: `Playlist • You • ${PLAYLISTS[i][1]} tracks`,
+	subtitle: `FOF Listener • ${PLAYLISTS[i][1]} tracks`,
 	thumbnail: cover(i + 20, PLAYLISTS[i][0])
 });
 
@@ -288,7 +288,7 @@ export async function mockInvoke(cmd: string, args: Record<string, Any>): Promis
 		case 'get_upload_albums':
 		case 'get_library_subscriptions':
 		case 'top_artists':
-			return [];
+			return [0, 1, 2, 3, 4, 5].map((i) => ({ id: `UCartist${i}`, name: ARTISTS[i], plays: 40 - i * 5 }));
 		case 'play_counts':
 		case 'playlist_index':
 		case 'sync_playlist_index':

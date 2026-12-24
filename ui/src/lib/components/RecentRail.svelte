@@ -14,6 +14,7 @@
 		ArrowTurnBackwardIcon
 	} from '@hugeicons/core-free-icons';
 	import LogoMark from './LogoMark.svelte';
+	import DesignedCover, { isDesigned, markOf } from './DesignedCover.svelte';
 	import LimusicLoader from './LimusicLoader.svelte';
 	import SectionHeading from './SectionHeading.svelte';
 	import { ON_REPEAT_ID } from '$lib/api';
@@ -75,7 +76,9 @@
 						? 'rounded-full'
 						: 'rounded-md'}"
 				>
-					{#if item.thumbnail && !failed[item.thumbnail]}
+					{#if isDesigned(item)}
+						<DesignedCover title={item.title} art={item.thumbnail} mark={markOf(item.id)} label={false} class="h-full w-full" />
+					{:else if item.thumbnail && !failed[item.thumbnail]}
 						<!-- 400 for a 40px slot: it's the size every card on the page already asked for, so
 						     it comes straight out of the webview's cache. -->
 						<img

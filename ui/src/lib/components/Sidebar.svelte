@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DesignedCover, { isDesigned, markOf } from './DesignedCover.svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { scale } from 'svelte/transition';
@@ -298,7 +299,9 @@
 									? 'rounded-full'
 									: 'rounded-md'}"
 							>
-								{#if pl.thumbnail && pl.id !== ON_REPEAT_ID}
+								{#if isDesigned(pl)}
+									<DesignedCover title={pl.title} art={pl.thumbnail} mark={markOf(pl.id)} label={false} class="h-full w-full" />
+								{:else if pl.thumbnail && pl.id !== ON_REPEAT_ID}
 									<img
 										src={thumb(pl.thumbnail, 96)}
 										alt=""

@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { SparklesIcon, Quran01Icon, Mosque01Icon, Mic01Icon, SleepingIcon } from '@hugeicons/core-free-icons';
 	import OfflineView from '$lib/components/OfflineView.svelte';
 	import { isNetworkError } from '$lib/fof/ytOffline.svelte';
 	import { platform } from '$lib/platform.svelte';
@@ -19,9 +18,9 @@
 	import { Button } from '$lib/components/ui/button';
 	import MediaCardSkeleton from '$lib/components/MediaCardSkeleton.svelte';
 	import ErrorState from '$lib/components/ErrorState.svelte';
+	import PhoneHome from '$lib/components/phone/PhoneHome.svelte';
 	import HomeHero from '$lib/components/HomeHero.svelte';
 	import Shortcuts from '$lib/components/Shortcuts.svelte';
-	import RecentRail from '$lib/components/RecentRail.svelte';
 	import Shelf from '$lib/components/Shelf.svelte';
 	import ForgottenFavourites from '$lib/components/ForgottenFavourites.svelte';
 	import FamiliarArtists from '$lib/components/FamiliarArtists.svelte';
@@ -141,8 +140,8 @@
 	const hidden = $derived(hiddenSections(personal));
 	/** Ours above the feed, in the order they sit on a home nobody has arranged. */
 	const local = $derived<Block[]>([
-		{ id: SHORTCUTS, key: SHORTCUTS, title: t('home.shortcuts') },
 		{ id: RECENT, key: RECENT, title: t('home.jump_back_in') },
+		{ id: SHORTCUTS, key: SHORTCUTS, title: t('home.shortcuts') },
 		{ id: FAMILIAR, key: FAMILIAR, title: t('home.familiar_artists') },
 		{ id: FORGOTTEN, key: FORGOTTEN, title: t('home.forgotten_favourites') }
 	]);
@@ -166,7 +165,11 @@
 		}));
 		return selected ? shelves : arrangeSections([...local, ...shelves, live], personal);
 	});
-	const visible = $derived(selected ? blocks : blocks.filter((b) => !hidden.has(b.key)));
+	// The phone draws these at the top of the page itself (PhoneHome).
+	const PHONE_TOP = new Set([SHORTCUTS, RECENT, FAMILIAR]);
+	const visible = $derived(
+		selected ? blocks : blocks.filter((b) => !hidden.has(b.key) && !(platform.isPhone && PHONE_TOP.has(b.key)))
+	);
 	/**
 	 * What Edit home lists: ours and every kind home knows, whether or not the feed has sent it yet
 	 * (it arrives a page at a time, and a section can be hidden or moved before the page gets to it).
@@ -393,34 +396,11 @@
      window's background rather than behind it. -->
 <div class="relative isolate">
 	<div class="pointer-events-none absolute inset-x-0 top-0 h-[400px]" {@attach watchScroll}></div>
-	<HomeHero />
 	{#if platform.isPhone}
-		<!-- FOF's own corner, a tap from Home: For You has its own tab on the phone. Each tile wears
-		     its own deep colour with a lighter ink of the same hue, like the system's app tiles. -->
-		<div class="mx-6 mb-2 mt-1 flex justify-between">
-			{#each [{ href: '/fof/quran', label: 'Quran', icon: Quran01Icon, tile: '#16352b', ink: '#8fd6b4' }, { href: '/fof/prayers', label: 'Prayer', icon: Mosque01Icon, tile: '#3a2c14', ink: '#e9c27a' }, { href: '/fof/podcasts', label: 'Podcasts', icon: Mic01Icon, tile: '#3b1d2e', ink: '#f0a3c4' }, { href: '/fof/sleep', label: 'Sleep', icon: SleepingIcon, tile: '#1a2445', ink: '#9fb4f2' }] as tile (tile.href)}
-				<a href={tile.href} class="flex w-[66px] flex-col items-center gap-[7px] transition-[transform,opacity] duration-150 active:scale-95 active:opacity-70">
-					<span class="fof-tile flex size-[62px] items-center justify-center rounded-[18px]" style="--tile:{tile.tile};--ink:{tile.ink}">
-						<HugeiconsIcon icon={tile.icon} class="size-[28px]" />
-					</span>
-					<span class="text-[12px] font-medium text-foreground/80">{tile.label}</span>
-				</a>
-			{/each}
-		</div>
+		<h1 class="flex items-center px-5 font-heading font-bold">{t('nav.home')}</h1>
+		{#if !selected}<PhoneHome recents={!hidden.has(RECENT)} familiar={!hidden.has(FAMILIAR)} />{/if}
 	{:else}
-		<!-- FOF's taste engine: one quiet row into For You (routes/foryou). -->
-		<a
-			href="/foryou"
-			class="mx-4 mb-3 flex items-center gap-3 rounded-2xl bg-foreground/[0.05] px-4 py-3 transition-colors hover:bg-foreground/[0.08] sm:mx-6 lg:mx-9"
-		>
-			<span class="fof-tile flex size-9 shrink-0 items-center justify-center rounded-[10px]" style="--tile:#2e1a3d;--ink:#d3a8f5">
-				<HugeiconsIcon icon={SparklesIcon} class="size-[19px]" />
-			</span>
-			<span class="min-w-0 flex-1">
-				<span class="block text-[15px] font-semibold">For You</span>
-				<span class="block truncate text-[13px] text-muted-foreground">Mixes and playlists made from what you play</span>
-			</span>
-		</a>
+		<HomeHero />
 	{/if}
 	<!-- The feed's control row: Edit Home, then the mood chips. Sticky, so both
 	     stay reachable while the feed scrolls under them instead of leaving with the header.
@@ -516,7 +496,7 @@
 				{:else if block.key === SHORTCUTS}
 					<Shortcuts />
 				{:else if block.key === RECENT}
-					{#if recent.length}<RecentRail items={recent} />{/if}
+					{#if recent.length}<PhoneHome wide />{/if}
 				{:else if block.key === FAMILIAR}
 					<FamiliarArtists />
 				{:else if block.key === LIVE}
@@ -607,7 +587,7 @@
 
 <RecapPopup bind:open={recapPopup} />
 
-{#if scrolled && !recapPopup}
+{#if scrolled && !recapPopup && !platform.isPhone}
 	<!-- Clears the player bar when there is one. z-10 keeps it under the queue/lyrics overlays. -->
 	<button
 		transition:fade={{ duration: 150 }}
@@ -622,19 +602,3 @@
 {/if}
 
 <HomeLayoutDialog bind:open={editing} sections={known} />
-
-<style>
-	/* Home's shortcut tiles: deep colour, lighter ink of the same hue, a faint light from above. */
-	.fof-tile {
-		background: color-mix(in oklab, var(--ink) 34%, white);
-		color: color-mix(in oklab, var(--ink) 40%, var(--tile));
-		box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.05);
-	}
-	:global(.dark) .fof-tile {
-		background:
-			linear-gradient(180deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0) 55%),
-			var(--tile);
-		color: var(--ink);
-		box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.07);
-	}
-</style>

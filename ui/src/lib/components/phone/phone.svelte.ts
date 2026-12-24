@@ -5,6 +5,11 @@ import { page } from '$app/state';
 export const phone = $state({
 	/** The slide-out drawer with the Mac sidebar's contents. */
 	drawer: false,
+	/** Scrolling down: the tabs fold and the player sits between them (TabBar, MiniBar). */
+	compact: false,
+	/** A page inside a tab (Library ▸ Songs): its own way back, and its name for the header. */
+	back: null as null | (() => void),
+	title: '',
 	/** What covers the artwork in Now Playing, or null for the artwork itself. */
 	panel: null as null | 'lyrics' | 'queue' | 'artist' | 'comments'
 });
@@ -17,7 +22,7 @@ export const TAB_ROOTS = ['/', '/foryou', '/library', '/search'] as const;
 /** Top-level pages: the header shows the drawer button, and a left-edge swipe opens the drawer.
  *  Everything else is a pushed page: a back button, and the edge swipe goes back. */
 /** The webview can open the app at /index.html (or with a trailing slash); that is Home. */
-const normal = (path: string) => (path === '/index.html' || path === '' ? '/' : path.length > 1 ? path.replace(/\/$/, '') : path);
+export const normal = (path: string) => (path === '/index.html' || path === '' ? '/' : path.length > 1 ? path.replace(/\/$/, '') : path);
 
 export const isRootPath = (path: string) =>
 	(TAB_ROOTS as readonly string[]).includes(normal(path)) || normal(path) === '/stats' || normal(path) === '/personal';
