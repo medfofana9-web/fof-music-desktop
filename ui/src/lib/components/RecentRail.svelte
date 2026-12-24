@@ -77,7 +77,7 @@
 						: 'rounded-md'}"
 				>
 					{#if isDesigned(item)}
-						<DesignedCover title={item.title} art={item.thumbnail} mark={markOf(item.id)} label={false} class="h-full w-full" />
+						<DesignedCover title={item.title} art={item.thumbnail} mark={markOf(item.id)} class="h-full w-full" />
 					{:else if item.thumbnail && !failed[item.thumbnail]}
 						<!-- 400 for a 40px slot: it's the size every card on the page already asked for, so
 						     it comes straight out of the webview's cache. -->

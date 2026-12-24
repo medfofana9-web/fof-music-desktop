@@ -9,7 +9,7 @@
 	import { freshen, recentItems, type RecentEntry } from '$lib/personal';
 	import { openItem } from '$lib/browse';
 	import Cover from './Cover.svelte';
-	import { isDesigned, isLikedList } from '../DesignedCover.svelte';
+	import { isDesigned, isLikedList, songCount } from '../DesignedCover.svelte';
 	import FamiliarArtists from '../FamiliarArtists.svelte';
 
 	let { recents = true, familiar = true, wide = false }: { recents?: boolean; familiar?: boolean; wide?: boolean } = $props();
@@ -50,10 +50,8 @@
 			<div class="grid grid-cols-3 gap-5 xl:grid-cols-4">
 				{#each lead as item, i (item.id)}
 					<button type="button" class="wide min-w-0 cursor-pointer text-left {i === 3 ? 'hidden xl:block' : ''}" onclick={() => openItem(item)}>
-						<Cover {item} size={600} class="aspect-[1/0.82] w-full rounded-2xl" />
-						<span class="mt-2.5 block truncate text-sm text-muted-foreground">
-							{isDesigned(item) ? why(item) : `${item.title} · ${why(item)}`}
-						</span>
+						<Cover {item} size={600} sub={why(item)} class="w-full rounded-2xl" />
+						{#if !isDesigned(item)}<span class="mt-2.5 block truncate text-sm text-muted-foreground">{item.title} · {why(item)}</span>{/if}
 					</button>
 				{/each}
 			</div>
@@ -62,7 +60,7 @@
 				<div class="grid grid-cols-6 gap-4 xl:grid-cols-8">
 					{#each rest.slice(0, 8) as item, i (item.id)}
 						<button type="button" class="wide min-w-0 cursor-pointer text-left {i > 5 ? 'hidden xl:block' : ''}" onclick={() => openItem(item)}>
-							<Cover {item} class="aspect-square w-full rounded-xl" />
+							<Cover {item} sub={songCount(item)} class="w-full rounded-xl" />
 							{#if !isDesigned(item)}<span class="mt-2 block truncate text-[13px]">{item.title}</span>{/if}
 						</button>
 					{/each}
@@ -76,10 +74,8 @@
 		<div class="phone-rail gap-3 pt-3">
 			{#each lead as item (item.id)}
 				<button type="button" class="press w-[80vw] max-w-[360px] shrink-0 text-left" onclick={() => openItem(item)}>
-					<Cover {item} size={600} class="aspect-[1/0.92] w-full rounded-[18px]" />
-					<span class="mt-2.5 block truncate text-[15px] text-foreground/55">
-						{isDesigned(item) ? why(item) : `${item.title} · ${why(item)}`}
-					</span>
+					<Cover {item} size={600} sub={why(item)} class="w-full rounded-[18px]" />
+					{#if !isDesigned(item)}<span class="mt-2.5 block truncate text-[15px] text-foreground/55">{item.title} · {why(item)}</span>{/if}
 				</button>
 			{/each}
 		</div>
@@ -88,7 +84,7 @@
 			<div class="phone-rail gap-3">
 				{#each rest as item (item.id)}
 					<button type="button" class="press w-[37vw] max-w-[168px] shrink-0 text-left" onclick={() => openItem(item)}>
-						<Cover {item} class="aspect-square w-full rounded-[12px]" />
+						<Cover {item} sub={songCount(item)} class="w-full rounded-[12px]" />
 						{#if !isDesigned(item)}<span class="mt-2 block truncate text-[14px]">{item.title}</span>{/if}
 					</button>
 				{/each}
