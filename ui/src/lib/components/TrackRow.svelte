@@ -36,6 +36,7 @@
 		hideHeart = false,
 		active = false,
 		hideThumb = false,
+		hideArtist = false,
 		compact = false,
 		showPlayCount = false,
 		columns,
@@ -60,6 +61,8 @@
 		active?: boolean;
 		/** Hide the leading thumbnail (album track lists show a number, not a cover). */
 		hideThumb?: boolean;
+		/** An album's rows by the album's own artist: the header has said it (phone). */
+		hideArtist?: boolean;
 		/**
 		 * Grid variant (home's Forgotten favourites): the duration joins the artist line instead of
 		 * claiming its own column, and a like heart sits next to the ⋯ — narrow columns have no room
@@ -302,6 +305,10 @@
 	<div class="flex min-w-0 items-center gap-3 {columns ? TITLE : 'flex-1'}">
 		<div class="flex min-w-0 shrink-0 items-center gap-3">
 			<!-- No rank numbers on the phone: the cover already marks each row. -->
+			{#if index !== undefined && platform.isPhone && hideThumb}
+				<!-- An album's rows have no covers: the track number holds the column, as on the sleeve. -->
+				<span class="w-6 shrink-0 text-center text-[15px] tabular-nums {active ? 'text-primary' : 'text-foreground/40'}">{index + 1}</span>
+			{/if}
 			{#if index !== undefined && !platform.isPhone}
 				<span
 					class="relative w-5 shrink-0 text-center text-xs {active
@@ -363,14 +370,14 @@
 					</span>
 				{/if}
 			</div>
+			{#if !hideArtist || isDownloaded(song.video_id) || suggestedMark || (columns && song.explicit)}
 			<div class="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
 				{#if columns && song.explicit}
 					<ExplicitIcon class="mr-0.5 h-3.5 w-3.5 shrink-0" />
 				{/if}
-				<!-- iPhone: kept on the device ("Keep library downloaded"), so it plays with no connection.
-				     The Mac never keeps YouTube songs, so this never shows there. -->
+				<!-- Stored-file status from the device index, independent of heart or artist visibility. -->
 				{#if isDownloaded(song.video_id)}
-					<span class="mr-0.5 flex size-3.5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground" title="Downloaded">
+					<span class="mr-0.5 flex size-3.5 shrink-0 items-center justify-center rounded-full bg-foreground/[0.16] text-foreground/70" title="Downloaded">
 						<svg viewBox="0 0 12 12" class="size-2.5" aria-hidden="true"><path d="M6 2.2v5.2M3.6 5.2 6 7.6l2.4-2.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
 						<span class="sr-only">Downloaded</span>
 					</span>
@@ -383,14 +390,15 @@
 						<span id={suggestedId} class="sr-only">{t('player.suggested')}</span>
 					</span>
 				{/if}
-				<ArtistLine runs={song.artist_runs} text={song.artists} />
-				{#if compact && duration}
+				{#if !hideArtist}<ArtistLine runs={song.artist_runs} text={song.artists} />{/if}
+				{#if !hideArtist && compact && duration}
 					<!-- No leading dot with nothing before it: a search row can come back artist-less
 					     (YouTube drops the name when the query is the artist), leaving the length alone
 					     on the line. -->
 					<span class="shrink-0">{song.artists.trim() ? '· ' : ''}{duration}</span>
 				{/if}
 			</div>
+			{/if}
 		</div>
 	</div>
 

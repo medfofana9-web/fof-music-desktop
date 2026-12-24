@@ -18,6 +18,7 @@
 	import { thumb } from '$lib/thumb';
 	import { auth, openAddToPlaylist, openPlayer, playback } from '$lib/player.svelte';
 	import { t } from '$lib/i18n.svelte';
+	import { platform } from '$lib/platform.svelte';
 
 	const KEY = 'history';
 
@@ -120,6 +121,20 @@
 	{:else if error}
 		<ErrorState message={error} onRetry={load} />
 	{:else}
+		{#if platform.isPhone}
+			<h1 class="font-heading text-[34px] leading-tight font-bold tracking-[-0.03em]">{t('history.title')}</h1>
+			{#if flat.length}
+				<div class="mt-4 grid grid-cols-2 gap-2.5">
+					<button class="press flex h-12 items-center justify-center gap-2 rounded-full bg-primary text-[16px] font-semibold text-primary-foreground" onclick={() => play(0)}>
+						<HugeiconsIcon icon={PlayIcon} class="size-4" /> {t('player.play')}
+					</button>
+					<button class="press flex h-12 items-center justify-center gap-2 rounded-full bg-foreground/[0.1] text-[16px] font-semibold" onclick={() => play(null, true)}>
+						<HugeiconsIcon icon={ShuffleIcon} class="size-4" /> {t('common.shuffle')}
+					</button>
+				</div>
+				<div class="mt-4 mb-5"><TrackFilter bind:value={query} placeholder={t('history.search')} /></div>
+			{/if}
+		{:else}
 		<!-- The same rounded band the Library ▸ Songs tab wears, tinted by the last thing played. -->
 		<div class="relative mb-6 overflow-hidden rounded-2xl border">
 			<!-- The wash and its fade share one layer (`art-wash` on the wrapper): see HomeHero. -->
@@ -184,6 +199,7 @@
 				{/if}
 			</div>
 		</div>
+		{/if}
 
 		{#if visible.length}
 			<div class="content-in">
@@ -194,10 +210,12 @@
 						class="sticky top-0 z-10 mb-1 flex items-baseline gap-3 bg-background/85 py-2 backdrop-blur"
 					>
 						<span class="font-heading text-lg font-bold tracking-tight">{group.title}</span>
-						<span class="h-px flex-1 bg-border"></span>
-						<span class="text-xs text-muted-foreground">
-							{t('history.songs_count', { count: group.items.length.toLocaleString() })}
-						</span>
+						{#if !platform.isPhone}
+							<span class="h-px flex-1 bg-border"></span>
+							<span class="text-xs text-muted-foreground">
+								{t('history.songs_count', { count: group.items.length.toLocaleString() })}
+							</span>
+						{/if}
 					</h2>
 					<!-- Keyed on the id *and* the position: the same song can be played twice in a day. -->
 					{#each group.items as song, i (song.video_id + i)}

@@ -16,6 +16,15 @@
 	let busy = $state(false);
 	let topic = $state('');
 	const subs = subscriptions();
+	// Nothing followed yet: a few shows from the first topics instead of an empty page.
+	let ideas = $state<{ name: string; shows: Show[] }[]>([]);
+	$effect(() => {
+		if (subs.length || ideas.length) return;
+		for (const tp of TOPICS.slice(0, 3))
+			void search(tp.term)
+				.then((shows) => shows.length && (ideas = [...ideas, { name: tp.name, shows: shows.slice(0, 8) }]))
+				.catch(() => {});
+	});
 	const cont = $derived(continuing(['podcast']).slice(0, 5));
 	let gen = 0;
 	$effect(() => {
@@ -40,7 +49,7 @@
 		<input bind:value={q} type="search" placeholder="Search podcasts" class="h-full min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-muted-foreground" oninput={() => (topic = '')} />
 		{#if q}<button type="button" aria-label="Clear" class="text-muted-foreground" onclick={() => (q = '')}><HugeiconsIcon icon={Cancel01Icon} class="size-[18px]" /></button>{/if}
 	</label>
-	<div class="rail -mx-4 mt-3 flex gap-2 overflow-x-auto px-4">
+	<div class="rail -mx-5 mt-3 flex gap-2 overflow-x-auto px-5">
 		{#each TOPICS as t (t.key)}
 			<button
 				type="button"
@@ -75,8 +84,8 @@
 				</div>
 			</Section>
 		{/if}
+		{#if subs.length}
 		<Section title="Your shows" icon={PodcastIcon} class="mt-8">
-			{#if subs.length}
 				<div class="grid grid-cols-3 gap-3">
 					{#each subs as s (s.id)}
 						<a href="/fof/podcasts/{s.id}" data-tap class="min-w-0 active:scale-[0.97]">
@@ -85,9 +94,22 @@
 						</a>
 					{/each}
 				</div>
-			{:else}
-				<p class="text-[15px] text-muted-foreground">Search for a show and follow it to keep it here.</p>
-			{/if}
 		</Section>
+		{:else}
+			{#each ideas as idea (idea.name)}
+				<Section title={idea.name} class="mt-8">
+					<div class="phone-rail -mx-5 flex gap-3 overflow-x-auto px-5">
+						{#each idea.shows as s (s.id)}
+							<a href="/fof/podcasts/{s.id}" class="press w-[37vw] max-w-[168px] shrink-0">
+								<img src={s.art} alt="" loading="lazy" class="aspect-square w-full rounded-[12px] bg-muted object-cover" />
+								<span class="mt-2 block truncate text-[14px]">{s.title}</span>
+							</a>
+						{/each}
+					</div>
+				</Section>
+			{:else}
+				<p class="mt-8 text-[15px] text-muted-foreground">Search for a show and follow it to keep it here.</p>
+			{/each}
+		{/if}
 	{/if}
 </FofPage>

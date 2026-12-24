@@ -5,7 +5,15 @@ import { invoke } from '@tauri-apps/api/core';
 import { playback } from './player.svelte';
 
 export function startUiOta() {
-	setTimeout(() => void invoke('fof_ui_ok').catch(() => {}), 8000);
+	// Confirm as soon as the page is really on screen. This used to wait eight seconds, and closing the
+	// app before that twice in a row made it throw a perfectly good update away for good (Dec 24 2026).
+	let tries = 0;
+	const confirm = () => {
+		const drawn = (document.querySelector<HTMLElement>('[data-app-main]')?.innerText.trim().length ?? 0) > 10;
+		if (drawn) void invoke('fof_ui_ok').catch(() => {});
+		else if (++tries < 60) setTimeout(confirm, 500);
+	};
+	setTimeout(confirm, 700);
 	document.addEventListener('visibilitychange', async () => {
 		if (document.visibilityState !== 'visible') return;
 		if (playback.now && !playback.paused) return;

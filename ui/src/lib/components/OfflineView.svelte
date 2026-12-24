@@ -7,8 +7,9 @@
 	import { goto } from '$app/navigation';
 	import { playPlaylist } from '$lib/api';
 	import { toast } from '$lib/player.svelte';
-	import { yt, offlineSongs, offlineCollection, refreshYt } from '$lib/fof/ytOffline.svelte';
+	import { yt, offlineSongs, offlineCollection, refreshYt, visibleCollections, hrefOf } from '$lib/fof/ytOffline.svelte';
 	import TrackRow from './TrackRow.svelte';
+	import { offlineCollectionRows } from '$lib/library-recovery';
 	import { thumb } from '$lib/thumb';
 	import { onMount } from 'svelte';
 
@@ -19,8 +20,8 @@
 	});
 
 	const kept = $derived(collection ? offlineCollection(collection) : null);
-	const songs = $derived(kept ? kept.songs : offlineSongs());
-	const lists = $derived(collection ? [] : yt.collections.filter((c) => c.done > 0));
+	const songs = $derived(offlineCollectionRows(!!collection, kept?.songs, collection ? [] : offlineSongs()));
+	const lists = $derived(collection ? [] : visibleCollections().filter((c) => c.done > 0));
 	const title = $derived(kept ? kept.c.title : 'Downloaded');
 
 	function play(i: number | null, shuffle = false) {
@@ -33,7 +34,7 @@
 	<div class="mb-4 flex items-center gap-3 rounded-2xl bg-foreground/[0.05] px-4 py-3">
 		<HugeiconsIcon icon={WifiDisconnected01Icon} class="size-5 shrink-0 text-muted-foreground" />
 		<p class="min-w-0 flex-1 text-[14px] leading-snug text-muted-foreground">
-			You're offline. {songs.length ? 'Showing the music on this device.' : 'Nothing is downloaded yet.'}
+			You're offline. {songs.length ? 'Showing the music on this device.' : collection ? 'No verified downloaded songs for this collection.' : 'Nothing is downloaded yet.'}
 		</p>
 		{#if onRetry}
 			<button class="flex size-9 shrink-0 items-center justify-center rounded-full active:bg-foreground/10" aria-label="Try again" onclick={onRetry}>
@@ -46,7 +47,7 @@
 		<h2 class="mb-3 font-heading text-[20px] font-bold tracking-tight">Playlists and albums</h2>
 		<div class="-mx-4 mb-6 flex gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:-mx-6 sm:px-6">
 			{#each lists as c (c.id)}
-				<a href={c.kind === 'album' ? `/playlist/${c.id}` : `/playlist/${c.id.startsWith('VL') ? c.id : 'VL' + c.id}`} class="w-[132px] shrink-0 active:opacity-70">
+				<a href={hrefOf(c)} class="w-[132px] shrink-0 active:opacity-70">
 					<div class="aspect-square overflow-hidden rounded-xl bg-muted">
 						{#if c.thumbnail}<img src={thumb(c.thumbnail, 300)} alt="" class="h-full w-full object-cover" />{/if}
 					</div>
@@ -77,7 +78,9 @@
 				<TrackRow {song} index={i} hideRating onplay={() => play(i)} />
 			{/each}
 		</div>
-	{:else if !collection}
+	{:else if collection}
+		<button class="text-[14px] text-primary" onclick={() => goto('/fof/downloads/songs')}>View all songs stored on this device</button>
+	{:else}
 		<button class="text-[14px] text-primary" onclick={() => goto('/fof/downloads')}>Set up downloads</button>
 	{/if}
 </div>

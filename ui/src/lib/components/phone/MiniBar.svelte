@@ -4,33 +4,32 @@
 	// colour, like the Mac's "adapt colours to artwork". Tap or swipe up opens Now Playing; swipe
 	// sideways skips, the title following the finger.
 	import { fade } from 'svelte/transition';
-	import { HugeiconsIcon } from '@hugeicons/svelte';
-	import { FavouriteIcon, FavouriteFilledIcon } from '@hugeicons/core-free-icons';
 	import TransportGlyph from '../TransportGlyph.svelte';
 	import * as api from '$lib/api';
-	import { np, playback, toggleNowPlayingRating } from '$lib/player.svelte';
+	import { np, playback } from '$lib/player.svelte';
 	import { thumb } from '$lib/thumb';
 	import { artworkAccent } from '$lib/artcolor';
 	import { t } from '$lib/i18n.svelte';
 	import { reducedMotion } from '$lib/platform.svelte';
 	import LogoMark from '../LogoMark.svelte';
-	import ExplicitIcon from '../ExplicitIcon.svelte';
-	import { tick } from './phone.svelte';
+	import { phone, tick } from './phone.svelte';
 
 	const art = $derived(thumb(playback.now?.thumbnail, 120));
-	const current = $derived.by(() => {
-		const cur = playback.queue.items[playback.queue.currentIndex];
-		return cur?.video_id === playback.now?.videoId ? cur : null;
-	});
+	// YouTube puts "7K views" where a video's artist should be; nobody's name is better than that one.
+	const by = $derived(/^[\d.,]+\s*[KMB]?\s+views$/i.test(playback.now?.artists ?? '') ? '' : (playback.now?.artists ?? ''));
 
-	// The heart: the same rating the Mac's player bar toggles. Pops once on a like.
-	let justLiked = $state(false);
-	function toggleLike() {
-		if (playback.rating !== 'like') justLiked = true;
-		tick();
-		toggleNowPlayingRating();
+	function marquee(node: HTMLElement) {
+		const span = node.firstElementChild as HTMLElement;
+		const fit = () => {
+			const over = span.scrollWidth - node.clientWidth;
+			node.toggleAttribute('data-over', over > 4);
+			node.style.setProperty('--shift', `${-over - 14}px`);
+			node.style.setProperty('--drift', `${Math.max(5, over / 16)}s`);
+		};
+		const ro = new ResizeObserver(fit);
+		ro.observe(node);
+		return () => ro.disconnect();
 	}
-	const likeable = $derived(!!playback.now && !api.isLocalId(playback.now.videoId));
 
 	// The cover's colour, for the tint. Cached by artcolor, so the player and this share one read.
 	let tint = $state<string | null>(null);
@@ -40,30 +39,6 @@
 		let alive = true;
 		artworkAccent(url).then((hex) => alive && (tint = hex));
 		return () => (alive = false);
-	});
-
-	// Progress, extrapolated between the backend's ~4 Hz ticks so the line moves every frame rather
-	// than in steps. One rAF loop, only while playing and on screen; transform only.
-	let bar = $state<HTMLElement | null>(null);
-	$effect(() => {
-		const el = bar;
-		if (!el) return;
-		const paused = playback.paused;
-		const draw = () => {
-			const d = playback.duration;
-			const extra = paused ? 0 : ((performance.now() - playback.positionAt) / 1000) * playback.speed;
-			const p = d > 0 ? Math.min(1, Math.max(0, (playback.position + (playback.positionAt ? extra : 0)) / d)) : 0;
-			el.style.transform = `scaleX(${p})`;
-		};
-		draw();
-		if (paused) return;
-		let raf = 0;
-		const loop = () => {
-			draw();
-			raf = requestAnimationFrame(loop);
-		};
-		raf = requestAnimationFrame(loop);
-		return () => cancelAnimationFrame(raf);
 	});
 
 	// --- gestures ------------------------------------------------------------------------------
@@ -130,8 +105,7 @@
 	     the surface's tap is the same as the Now Playing button for assistive tech below. -->
 	<div
 		data-phone-mini
-		class="absolute z-30 touch-none select-none"
-		style="left:calc(8px + var(--safe-left));right:calc(8px + var(--safe-right));bottom:calc(var(--phone-bottom) + var(--mini-gap));height:var(--mini-h)"
+		class="absolute z-30 touch-none select-none {phone.compact ? 'folded' : ''}"
 		onpointerdown={down}
 		onpointermove={move}
 		onpointerup={up}
@@ -139,17 +113,15 @@
 		transition:fade={{ duration: 180 }}
 	>
 		<div
-			class="relative flex h-full items-center gap-3 overflow-hidden rounded-[14px] pr-1.5 pl-2 shadow-[0_6px_24px_-8px_rgb(0_0_0/0.45)] ring-1 ring-foreground/[0.08]"
-			style="background:{tint
-				? `color-mix(in oklab, ${tint} 30%, var(--card))`
-				: 'var(--card)'};transition:background-color .6s ease"
+			class="phone-glass relative flex h-full items-center gap-2.5 overflow-hidden rounded-full pr-2 pl-2"
+			style={tint ? `--tint:${tint}` : undefined}
 		>
 			<div
-				class="flex min-w-0 flex-1 items-center gap-3 {settling ? 'transition-transform duration-200 ease-out' : ''}"
+				class="flex min-w-0 flex-1 items-center gap-2.5 {settling ? 'transition-transform duration-200 ease-out' : ''}"
 				style="transform:translateX({dx}px);opacity:{1 - Math.min(0.6, Math.abs(dx) / 400)}"
 			>
 				{#key playback.now.videoId}
-					<div class="size-[42px] shrink-0 overflow-hidden rounded-[8px] bg-muted" in:fade={{ duration: 220 }}>
+					<div class="size-[38px] shrink-0 overflow-hidden rounded-full bg-muted" in:fade={{ duration: 220 }}>
 						{#if art}
 							<img src={art} alt="" class="h-full w-full object-cover" draggable="false" />
 						{:else}
@@ -159,53 +131,82 @@
 						{/if}
 					</div>
 					<div class="min-w-0 flex-1" in:fade={{ duration: 220 }}>
-						<div class="flex min-w-0 items-center gap-1.5">
-							<span class="truncate text-[15px] leading-tight font-semibold">{playback.now.title}</span>
-							{#if current?.explicit}<ExplicitIcon class="size-3.5 shrink-0 text-muted-foreground" />{/if}
-						</div>
-						<div class="truncate text-[13.5px] leading-tight text-foreground/60">{playback.now.artists}</div>
+						<div class="marquee text-[14.5px] leading-tight font-semibold" {@attach marquee}><span>{playback.now.title}</span></div>
+						{#if !phone.compact && by}<div class="truncate text-[12.5px] leading-tight text-foreground/55">{by}</div>{/if}
 					</div>
 				{/key}
 			</div>
-			{#if likeable}
-				<button
-					type="button"
-					class="-mr-1.5 flex size-11 shrink-0 items-center justify-center transition-transform duration-150 active:scale-90 active:opacity-60"
-					onclick={toggleLike}
-					aria-label={t('common.like')}
-					aria-pressed={playback.rating === 'like'}
-				>
-					<span class="inline-flex" class:animate-heart-pop={justLiked} onanimationend={() => (justLiked = false)}>
-						<HugeiconsIcon
-							icon={FavouriteIcon}
-							altIcon={FavouriteFilledIcon}
-							showAlt={playback.rating === 'like'}
-							class="size-[23px] {playback.rating === 'like' ? 'text-primary' : 'text-foreground/75'}"
-						/>
-					</span>
-				</button>
-			{/if}
 			<button
 				type="button"
-				class="flex size-11 shrink-0 items-center justify-center transition-transform duration-150 active:scale-90 active:opacity-60"
+				class="flex size-11 shrink-0 items-center justify-center transition-transform duration-150 active:scale-90 active:opacity-60 {phone.compact ? '-mr-1' : ''}"
 				onclick={() => (tick(), api.togglePause())}
 				aria-label={playback.paused ? t('player.play') : t('player.pause')}
 			>
-				<TransportGlyph kind={playback.paused ? 'play' : 'pause'} class="size-[25px]" />
+				<TransportGlyph kind={playback.paused ? 'play' : 'pause'} class="size-[23px]" />
 			</button>
-			<button
-				type="button"
-				class="-ml-1.5 flex size-11 shrink-0 items-center justify-center transition-transform duration-150 active:scale-90 active:opacity-60"
-				onclick={() => (tick(), api.nextTrack())}
-				aria-label={t('player.next')}
-			>
-				<TransportGlyph kind="next" class="size-[27px]" />
-			</button>
+			{#if !phone.compact}
+				<button
+					type="button"
+					class="-ml-2 flex size-11 shrink-0 items-center justify-center transition-transform duration-150 active:scale-90 active:opacity-60"
+					onclick={() => (tick(), api.nextTrack())}
+					aria-label={t('player.next')}
+				>
+					<TransportGlyph kind="next" class="size-[26px]" />
+				</button>
+			{/if}
 			<button type="button" class="sr-only" onclick={() => (np.open = true)}>{t('player.open_player')}</button>
-			<!-- Progress: a hairline along the bottom edge, the accent over a faint track. -->
-			<div class="pointer-events-none absolute inset-x-3 bottom-0 h-[2px] overflow-hidden rounded-full bg-foreground/10">
-				<div bind:this={bar} class="h-full origin-left bg-primary will-change-transform" style="transform:scaleX(0)"></div>
-			</div>
 		</div>
 	</div>
 {/if}
+
+<style>
+	[data-phone-mini] {
+		left: calc(var(--dock-x) + var(--safe-left));
+		right: calc(var(--dock-x) + var(--safe-right));
+		bottom: calc(var(--phone-bottom) + var(--mini-gap));
+		height: var(--mini-h);
+		transition:
+			left 0.42s cubic-bezier(0.3, 0.9, 0.25, 1),
+			right 0.42s cubic-bezier(0.3, 0.9, 0.25, 1),
+			bottom 0.42s cubic-bezier(0.3, 0.9, 0.25, 1);
+	}
+	[data-phone-mini].folded {
+		left: calc(var(--dock-x) + var(--safe-left) + var(--tabbar-h) + 9px);
+		right: calc(var(--dock-x) + var(--safe-right) + var(--tabbar-h) + 9px);
+		bottom: calc(var(--dock-b) + (var(--tabbar-h) - var(--mini-h)) / 2);
+	}
+	/* A long title drifts to its end and back, slowly; a short one never moves. */
+	.marquee {
+		overflow: hidden;
+		white-space: nowrap;
+	}
+	.marquee > span {
+		display: inline-block;
+		will-change: auto;
+	}
+	.marquee:global([data-over]) {
+		mask-image: linear-gradient(90deg, #000 calc(100% - 14px), transparent);
+		-webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 14px), transparent);
+	}
+	.marquee:global([data-over]) > span {
+		animation: drift var(--drift, 9s) ease-in-out 1.5s infinite alternate;
+	}
+	@keyframes drift {
+		0%,
+		12% {
+			transform: none;
+		}
+		88%,
+		100% {
+			transform: translateX(var(--shift, 0));
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		[data-phone-mini] {
+			transition: none;
+		}
+		.marquee:global([data-over]) > span {
+			animation: none;
+		}
+	}
+</style>

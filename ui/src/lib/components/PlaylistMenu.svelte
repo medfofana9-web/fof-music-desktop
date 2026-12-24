@@ -5,7 +5,6 @@
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import {
 		MoreHorizontalIcon,
-		MoreVerticalIcon,
 		PinIcon,
 		PinOffIcon,
 		Radio02Icon,
@@ -210,7 +209,7 @@
 	<!-- icon swap via altIcon/showAlt — `icon` is frozen at mount -->
 	<HugeiconsIcon
 		icon={MoreHorizontalIcon}
-		altIcon={MoreVerticalIcon}
+		altIcon={MoreHorizontalIcon}
 		showAlt={vertical}
 		class={iconClass}
 	/>

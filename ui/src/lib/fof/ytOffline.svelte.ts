@@ -7,16 +7,17 @@
 //   - The library is Liked songs, every playlist in the library (not Episodes for later, not On
 //     Repeat) and every saved album. With the switch on, each becomes a kept collection.
 //   - A pass reads the lists at most once a day (or right away when the switch is turned on), one
-//     request a second, 50 pages at most per list. Albums never change, so a kept album is not read
+//     request a second, a bounded continuation walk per list. Albums never change, so a kept album is not read
 //     again. A pass cut short (no connection, a refusal) tries again at the next launch.
 //   - New additions download too: a like, a song added to a kept playlist, an album saved.
-//   - Removing a collection removes the songs nothing else holds.
+//   - Only an explicit Remove download action may remove files; automatic recovery is additive.
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import * as api from '$lib/api';
 import type { SongItem } from '$lib/api';
 import { isUnreachable } from '$lib/neterr';
 import { auth } from '$lib/player.svelte';
+import { offlineLikedKey, offlineCollectionKey } from '$lib/library-recovery';
 
 export type YtStatus = 'queued' | 'done' | 'failed';
 export type YtTrack = {
@@ -67,11 +68,20 @@ export const yt = $state({
 });
 
 export const isDownloaded = (videoId: string | undefined | null) => !!videoId && !!yt.done[videoId];
+// Device files remain device-local. A liked collection is account membership, not a file list.
+const currentAccount = () => {
+	const a = auth.account;
+	if (!a?.signedIn || a.selectionRequired) return null;
+	// One Google email can own several channels; it does not prove which one liked the song.
+	return a.channelId ? 'channel:' + a.channelId : a.handle ? 'handle:' + a.handle : null;
+};
+const currentLikedKey = () => offlineLikedKey(currentAccount());
+export const visibleCollections = () => yt.collections.filter(c => c.kind !== 'liked' || c.id === currentLikedKey());
 /** The kept collection behind a playlist or album page (an album's page id is its MPRE browseId). */
 export const collectionOf = (id: string | undefined | null) => {
 	if (!id) return undefined;
-	const key = listKey(albumIds()[id] ?? id);
-	return yt.collections.find((c) => c.id === key);
+	const key = offlineCollectionKey(albumIds()[id] ?? id, currentAccount());
+	return key ? yt.collections.find((c) => c.id === key) : undefined;
 };
 
 /** One key per list: `VL` dropped (Rust's `set_album_saved` takes the bare id too). */
@@ -147,8 +157,8 @@ const gap = () => new Promise((r) => setTimeout(r, 1000));
 /** A generation check also catches switching away and back while a request is pending. */
 function accountGuard() {
 	const epoch=auth.epoch;
-	const account=auth.account?.channelId ?? auth.account?.handle ?? auth.account?.email;
-	return ()=>auth.epoch===epoch && account===(auth.account?.channelId ?? auth.account?.handle ?? auth.account?.email);
+	const account=currentAccount();
+	return ()=>auth.epoch===epoch && account===currentAccount();
 }
 /** Every song of a playlist, with bounded token-cycle detection. `null` on an incomplete
  * crawl or an account change; never mark a truncated crawl as complete. */
@@ -178,7 +188,9 @@ async function readPlaylist(id: string, valid=accountGuard()): Promise<{ page: a
 
 type Head = { id: string; kind: YtCollection['kind']; title: string; subtitle?: string; thumbnail?: string; auto: boolean };
 async function keep(h: Head, items: SongItem[]) {
-	const collection = { id: listKey(h.id), kind: h.kind, title: h.title, subtitle: h.subtitle ?? '', thumbnail: h.thumbnail ?? '', tracks: [], auto: h.auto, added: 0 };
+	const id = offlineCollectionKey(h.id, currentAccount());
+	if (!id) throw Error('Account not verified');
+	const collection = { id, kind: h.kind, title: h.title, subtitle: h.subtitle ?? '', thumbnail: h.thumbnail ?? '', tracks: [], auto: h.auto, added: 0 };
 	await invoke('yt_offline_keep', { collection, tracks: songs(items) });
 }
 
@@ -196,7 +208,8 @@ export async function downloadList(item: { id: string; kind: 'playlist' | 'album
 			const r = await readPlaylist(item.id,valid);
 			if (!r) throw new Error('read');
 			const liked = listKey(item.id) === 'LM';
-			await keep({ id: item.id, kind: liked ? 'liked' : 'playlist', title: r.page.title ?? item.title, subtitle: r.page.subtitle ?? item.subtitle, thumbnail: r.page.thumbnail ?? item.thumbnail, auto: false }, r.items);
+			if (!valid()) throw Error('Account changed');
+			await keep({ id: item.id, kind: liked ? 'liked' : 'playlist', title: liked ? 'Downloaded likes' : r.page.title ?? item.title, subtitle: r.page.subtitle ?? item.subtitle, thumbnail: r.page.thumbnail ?? item.thumbnail, auto: false }, r.items);
 		}
 	} finally {
 		delete yt.fetching[item.id];
@@ -205,12 +218,15 @@ export async function downloadList(item: { id: string; kind: 'playlist' | 'album
 }
 
 export async function removeList(id: string) {
-	await invoke('yt_offline_drop', { id: listKey(id) });
+	const key=offlineCollectionKey(id, currentAccount());
+	if (!key) throw Error('Account not verified');
+	await invoke('yt_offline_drop', { id: key });
 	soon();
 }
 
 /** Where a kept collection's tile opens. */
 export function hrefOf(c: YtCollection) {
+	if (c.kind === 'liked') return c.id === currentLikedKey() ? '/playlist/' + api.LIKED_MUSIC_ID : '/fof/downloads/songs';
 	if (c.kind === 'album') {
 		const browse = Object.entries(albumIds()).find(([, pid]) => pid === c.id)?.[0];
 		if (browse) return `/album/${encodeURIComponent(browse)}`;
@@ -239,12 +255,12 @@ const DAY = 24 * 3600 * 1000;
 
 /** The library pass. `force`: the switch was just turned on, so no waiting for tomorrow. */
 export async function syncLibrary(force = false) {
-	if (yt.syncing || !auth.account?.signedIn) return;
-	const account = auth.account.channelId ?? auth.account.handle ?? auth.account.email;
-	if (!account) return;
-	const key = `${LAST}:${account}:recovery-v2`;
+	if (yt.syncing) return;
+	const account = currentAccount();
+	if (!account || !offlineLikedKey(account)) return;
+	const key = `${LAST}:${account}:recovery-v3`;
 	const epoch = auth.epoch;
-	const sameAccount = () => auth.epoch === epoch && !!auth.account?.signedIn && account === (auth.account.channelId ?? auth.account.handle ?? auth.account.email);
+	const sameAccount = () => auth.epoch === epoch && account === currentAccount();
 	const last = Number(localStorage.getItem(key) || 0);
 	if (!force && Date.now() - last < DAY) return;
 	yt.syncing = true;
@@ -254,7 +270,7 @@ export async function syncLibrary(force = false) {
 		const liked = await readPlaylist(api.LIKED_MUSIC_ID,sameAccount);
 		if (!sameAccount()) return;
 		if (liked) {
-			await keep({ id: 'LM', kind: 'liked', title: 'Liked songs', thumbnail: liked.items[0]?.thumbnail, auto: true }, liked.items);
+			await keep({ id: 'LM', kind: 'liked', title: 'Downloaded likes', thumbnail: liked.items[0]?.thumbnail, auto: true }, liked.items);
 			seen.push('LM');
 			// Requeue previous failures once per completed repair; keep all existing files.
 			if (!sameAccount()) return;
@@ -309,6 +325,8 @@ export async function syncLibrary(force = false) {
 	} finally {
 		yt.syncing = false;
 		soon();
+		// An account switch may have happened during the old crawl; the new one was not read.
+		if (currentAccount() && (auth.epoch !== epoch || currentAccount() !== account)) setTimeout(() => void syncLibrary(), 1500);
 	}
 }
 
@@ -331,9 +349,15 @@ export function startYtOffline() {
 	api.libraryHooks.added = (listId, song) => {
 		if (!isVideoId(song.video_id)) return;
 		const key = listKey(listId);
-		// Rust atomically creates/appends LM; no race with UI's stale collection snapshot.
-		void invoke('yt_offline_added', { id: key, tracks: songs([song]) }).then(soon).catch(() => {});
-		if (key === 'LM') void retryFailed([song.video_id]).catch(() => {});
+		if (key === 'LM') {
+			if (!currentLikedKey()) return;
+			// Keep atomically prepends the new song and retains all prior scoped membership.
+			// The old, unscoped LM remains untouched, and downloaded files are reused by videoId.
+			void keep({ id: 'LM', kind: 'liked', title: 'Downloaded likes', auto: true }, [song])
+				.then(() => retryFailed([song.video_id])).then(soon).catch(() => {});
+		} else {
+			void invoke('yt_offline_added', { id: key, tracks: songs([song]) }).then(soon).catch(() => {});
+		}
 	};
 	api.libraryHooks.generation = () => auth.epoch;
 	api.libraryHooks.saved = (playlistId) => {

@@ -12,3 +12,24 @@ export function nextPage(seen: Set<string>, token: string | undefined): boolean 
 export function mirrorWriteAllowed(skipped: number, sameAccount: boolean): boolean {
  return skipped === 0 && sameAccount;
 }
+
+/** Legacy "LM" is device-wide and cannot prove which account liked its tracks.
+ * Scope new downloaded liked memberships, without touching the legacy index or audio. */
+const LIKED_SCOPE = 'LM:account:';
+export function offlineLikedKey(account: string | null | undefined): string | null {
+ if (!account) return null;
+ const key = LIKED_SCOPE + encodeURIComponent(account);
+ return key.length <= 200 ? key : null;
+}
+export function offlineCollectionKey(raw: string, account: string | null | undefined): string | null {
+ const id = raw.startsWith('VL') ? raw.slice(2) : raw;
+ const liked = offlineLikedKey(account);
+ if (id === 'LM') return liked;
+ if (id.startsWith(LIKED_SCOPE)) return id === liked ? id : null;
+ return id;
+}
+
+/** A missing kept collection isn't evidence that every file belongs to that collection. */
+export function offlineCollectionRows<T>(requested: boolean, kept: T[] | undefined, device: T[]): T[] {
+ return requested ? (kept ?? []) : device;
+}

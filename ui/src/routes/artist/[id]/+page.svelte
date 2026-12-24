@@ -8,7 +8,7 @@
 		Radio02Icon,
 		Add01Icon,
 		Tick02Icon,
-		MoreVerticalIcon,
+		MoreHorizontalIcon,
 		DashboardSquare02Icon,
 		Share08Icon,
 		UserBlock01Icon,
@@ -244,7 +244,7 @@
 		{/if}
 		<div class="absolute inset-0 bg-gradient-to-t from-background via-background/25 to-background/0"></div>
 		<div class="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-background/50 to-transparent"></div>
-		<div class="relative mt-auto flex items-end gap-3 px-4 pb-2">
+		<div class="relative mt-auto flex items-end gap-3 px-5 pb-2">
 			<div class="min-w-0 flex-1">
 				<h1 class="font-heading text-[38px] leading-[1.05] font-bold tracking-tight drop-shadow-lg">{artist.name}</h1>
 				{#if artist.subscribers || artist.monthlyListeners}
@@ -265,11 +265,11 @@
 			</button>
 		</div>
 	</div>
-	<div class="content-in px-4">
+	<div class="content-in px-5">
 		{#if artist.description}
 			<button class="mt-2 block w-full text-left" onclick={() => (expanded = !expanded)}>
 				<p class="text-[14px] leading-snug text-foreground/65 {expanded ? '' : 'line-clamp-2'}">{artist.description}</p>
-				<span class="mt-0.5 block text-right text-[13px] font-semibold text-foreground/80">{expanded ? t('common.less') : t('common.more')}</span>
+				{#if artist.description.length > 110}<span class="mt-0.5 block text-right text-[13px] font-semibold text-foreground/80">{expanded ? t('common.less') : t('common.more')}</span>{/if}
 			</button>
 		{/if}
 		<div class="phone-artist-actions mt-3 flex items-center gap-2.5">
@@ -291,7 +291,7 @@
 				</button>
 			{/if}
 			<button class="round" onclick={openMenu} aria-label={t('common.more')}>
-				<HugeiconsIcon icon={MoreVerticalIcon} class="h-5 w-5" />
+				<HugeiconsIcon icon={MoreHorizontalIcon} class="h-5 w-5" />
 			</button>
 		</div>
 	</div>
@@ -378,7 +378,7 @@
 					onclick={openMenu}
 					aria-label={t('common.more')}
 				>
-					<HugeiconsIcon icon={MoreVerticalIcon} class="h-5 w-5" />
+					<HugeiconsIcon icon={MoreHorizontalIcon} class="h-5 w-5" />
 				</button>
 			</div>
 		</div>

@@ -16,11 +16,10 @@
 	} from '@hugeicons/core-free-icons';
 	import { LIKED_MUSIC_ID, ON_REPEAT_ID, type BrowseItem } from '$lib/api';
 	import { openItem } from '$lib/browse';
-	import { openNewPlaylist } from '$lib/player.svelte';
 	import { yt } from '$lib/fof/ytOffline.svelte';
-	import { thumb } from '$lib/thumb';
 	import { t } from '$lib/i18n.svelte';
-	import LogoMark from '../LogoMark.svelte';
+	import Cover from './Cover.svelte';
+	import { isDesigned } from '../DesignedCover.svelte';
 	import { tick } from './phone.svelte';
 	import { platform } from '$lib/platform.svelte';
 
@@ -48,9 +47,9 @@
 	const downloaded = $derived(Object.keys(yt.done).length);
 	const rows = $derived<Row[]>([
 		{
-			// Everything you like is downloaded, so this one list is your songs.
+			// Songs combines liked and saved. The count from the liked playlist is only the likes.
 			label: t('library.songs_tab'),
-			sub: countOf(liked),
+			sub: countOf(liked) ? `${countOf(liked)} liked` : '',
 			icon: MusicNote01Icon,
 			go: () => onTab('songs')
 		},
@@ -87,9 +86,9 @@
 	<div class="lib-rows {platform.isPhone ? '' : 'max-w-2xl'}">
 		{#each rows as row (row.label)}
 			<button type="button" class="lib-row-btn" onclick={() => (tick(), row.go())}>
-				<HugeiconsIcon icon={row.icon} strokeWidth={1.8} class="size-[22px] shrink-0 text-foreground/80" />
+				{#if !platform.isPhone}<HugeiconsIcon icon={row.icon} strokeWidth={1.8} class="size-[22px] shrink-0 text-foreground/80" />{/if}
 				<span class="lib-row-label">{row.label}</span>
-				{#if row.sub}<span class="text-[15px] text-foreground/40 tabular-nums">{row.sub}</span>{/if}
+				{#if row.sub && !platform.isPhone}<span class="text-[15px] text-foreground/40 tabular-nums">{row.sub}</span>{/if}
 				<HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={2} class="size-[17px] shrink-0 text-foreground/25" />
 			</button>
 		{/each}
@@ -97,24 +96,18 @@
 
 	<div class="lib-head">
 		<h2>Recently added</h2>
-		{#if platform.isPhone}
-			<!-- The Mac has New Playlist at the top of the page already. -->
-			<button type="button" class="text-[15px] text-foreground/50 active:opacity-50" onclick={() => (tick(), openNewPlaylist())}>{t('nav.new_playlist')}</button>
-		{/if}
 	</div>
 	{#if recent.length}
 		<div class="grid {platform.isPhone ? 'grid-cols-2 gap-x-4' : 'grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-x-5'} gap-y-5">
 			{#each recent as item (item.kind + item.id)}
 				<button type="button" class="lib-tile" onclick={() => openItem(item)}>
 					<span class="lib-tile-cover {item.kind === 'artist' ? 'rounded-full' : ''}">
-						{#if item.thumbnail}
-							<img src={thumb(item.thumbnail, 400)} alt="" draggable="false" />
-						{:else}
-							<span class="flex h-full w-full items-center justify-center text-foreground/25"><LogoMark class="size-1/2" /></span>
-						{/if}
+						<Cover {item} class="h-full w-full" />
 					</span>
-					<span class="lib-tile-title">{item.title}</span>
-					{#if item.subtitle}<span class="lib-tile-sub">{item.subtitle}</span>{/if}
+					{#if !isDesigned(item)}
+						<span class="lib-tile-title">{item.title}</span>
+						{#if item.subtitle}<span class="lib-tile-sub">{item.subtitle}</span>{/if}
+					{/if}
 				</button>
 			{/each}
 		</div>
@@ -193,11 +186,6 @@
 		overflow: hidden;
 		background: var(--muted);
 		box-shadow: 0 8px 22px -14px rgb(0 0 0 / 0.7);
-	}
-	.lib-tile-cover img {
-		width: 100%;
-		height: 100%;
-		object-fit: cover;
 	}
 	.lib-tile-title {
 		margin-top: 8px;

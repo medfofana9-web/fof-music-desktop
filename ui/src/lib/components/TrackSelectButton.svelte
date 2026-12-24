@@ -2,6 +2,7 @@
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { CursorMagicSelection04Icon } from '@hugeicons/core-free-icons';
 	import { t } from '$lib/i18n.svelte';
+	import { platform } from '$lib/platform.svelte';
 	import type { TrackSelection } from '$lib/selection.svelte';
 
 	// Lives in each list's own header row, so `class` covers the pages whose controls aren't the
@@ -13,7 +14,8 @@
 	}: { selection: TrackSelection; class?: string } = $props();
 </script>
 
-<button
+<!-- A pointer's tool: the phone has no use for a cursor button beside every heading. -->
+{#if !platform.isPhone || selection.active}<button
 	class="{className} {selection.active ? 'text-primary' : 'text-muted-foreground'}"
 	aria-pressed={selection.active}
 	title={selection.active ? t('selection.exit') : t('selection.enter')}
@@ -21,4 +23,4 @@
 	onclick={() => (selection.active ? selection.exit() : selection.enter())}
 >
 	<HugeiconsIcon icon={CursorMagicSelection04Icon} class="h-5 w-5" />
-</button>
+</button>{/if}

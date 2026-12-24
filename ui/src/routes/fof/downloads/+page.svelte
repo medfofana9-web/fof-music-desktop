@@ -24,7 +24,7 @@
 	import { portal } from '$lib/components/phone/fof/portal';
 	import { ArrowRight01Icon, Wifi01Icon } from '@hugeicons/core-free-icons';
 	import { thumb } from '$lib/thumb';
-	import { yt, startYtOffline, refreshYt, setYtPrefs, retryFailed, removeList, hrefOf, fmtGB, type YtCollection } from '$lib/fof/ytOffline.svelte';
+	import { yt, startYtOffline, refreshYt, setYtPrefs, retryFailed, removeList, hrefOf, fmtGB, visibleCollections, type YtCollection } from '$lib/fof/ytOffline.svelte';
 
 	onMount(() => {
 		startYtOffline();
@@ -36,6 +36,8 @@
 
 	// --- YouTube Music ----------------------------------------------------------------------------
 	const ytDone = $derived(yt.tracks.filter((t) => t.status === 'done'));
+	const collections = $derived(visibleCollections());
+	const hasUnverifiedLikes = $derived(yt.collections.some(c => c.kind === 'liked' && !collections.some(v => v.id === c.id)));
 	const ytFailed = $derived(yt.tracks.filter((t) => t.status === 'failed'));
 	const ytQueued = $derived(yt.tracks.filter((t) => t.status === 'queued'));
 	const ytNow = $derived.by(() => {
@@ -52,6 +54,7 @@
 		yt.waiting === 'wifi' ? `${ytQueued.length} waiting for Wi-Fi` : yt.waiting === 'offline' ? `${ytQueued.length} waiting for a connection` : yt.waiting === 'storage' ? `Storage limit reached · ${ytQueued.length} waiting` : ''
 	);
 	let tile = $state<YtCollection | null>(null);
+	$effect(() => { if (tile && !collections.some(c => c.id === tile?.id)) tile = null; });
 	const tileLine = (c: YtCollection) => (c.total && c.done >= c.total ? `${c.total} songs` : `${c.done.toLocaleString()} of ${c.total.toLocaleString()}`);
 
 	let q = $state('');
@@ -215,10 +218,13 @@
 		{/if}
 	</Group>
 
-	{#if yt.collections.length}
+	{#if hasUnverifiedLikes}
+		<p class="mt-4 text-[13px] text-muted-foreground">Previously kept likes are not assigned to this account without verification. Their files stay in Downloaded songs.</p>
+	{/if}
+	{#if collections.length}
 		<h2 class="mt-9 mb-3 font-heading text-[22px] font-bold tracking-tight">Playlists and albums</h2>
 		<div class="grid grid-cols-2 gap-x-4 gap-y-5">
-			{#each yt.collections as c (c.id)}
+			{#each collections as c (c.id)}
 				{@const pct = c.total ? c.done / c.total : 0}
 				<div class="min-w-0">
 					<a href={hrefOf(c)} class="block active:opacity-70" oncontextmenu={(e) => (e.preventDefault(), (tile = c))}>
