@@ -4,7 +4,7 @@
 //     node --experimental-strip-types ui/src/lib/artcolor.check.ts
 //
 // Prints "ok" and exits 0, or throws on the first broken invariant.
-import { pickAccent, toAccent } from './artcolor.ts';
+import { pickAccent, pickBase, toAccent } from './artcolor.ts';
 import { brightness, hexToHsv, hsvToHex } from './color.ts';
 
 /** An RGBA buffer: `n` pixels of each colour, in order. */
@@ -41,5 +41,13 @@ if (toAccent(red, true) === toAccent(red, false)) throw new Error('band ignores 
 // Greyscale artwork keeps the user's theme instead of inventing a hue out of noise.
 if (pickAccent(buf([[20, 20, 20], 512], [[210, 210, 212], 512])) !== null) throw new Error('grey');
 if (pickAccent(new Uint8ClampedArray(0)) !== null) throw new Error('empty');
+
+// A cover's base: a little red among grey sleeves still names the colour, pure grey names none.
+const base = pickBase(buf([[12, 12, 12], 500], [[205, 205, 208], 440], [[170, 28, 34], 84]));
+if (!base || Math.min(hue(base), 360 - hue(base)) > 8) throw new Error(`base: ${base}`);
+if (pickBase(buf([[20, 20, 20], 512], [[210, 210, 212], 512])) !== null) throw new Error('grey base');
+// The hue with the most colour wins, not the single brightest patch.
+const gold = pickBase(buf([[190, 130, 40], 500], [[40, 60, 220], 90], [[10, 10, 10], 434]))!;
+if (hue(gold) < 25 || hue(gold) > 50) throw new Error(`base hue: ${gold}`);
 
 console.log('ok');

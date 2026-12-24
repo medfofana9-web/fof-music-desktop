@@ -141,17 +141,67 @@ function scratchCtx(): CanvasRenderingContext2D | null {
 	return scratch;
 }
 
+/**
+ * The colour a cover's base takes (DesignedCover): the hue with the most colour behind it anywhere
+ * in the picture. `pickAccent` asks for one dominant swatch and gives up on a mostly black-and-white
+ * collage; here a red jacket among grey sleeves is exactly what should win. `null` only when there
+ * is no colour at all.
+ */
+export function pickBase(data: Uint8ClampedArray): string | null {
+	const N = 24;
+	const bins = Array.from({ length: N }, () => ({ w: 0, r: 0, g: 0, b: 0 }));
+	for (let i = 0; i < data.length; i += 4) {
+		if (data[i + 3] < 128) continue;
+		const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
+		const max = Math.max(r, g, b);
+		const d = max - Math.min(r, g, b);
+		const s = max ? d / max : 0;
+		if (s < 0.28 || max < 45) continue;
+		const h = max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+		const w = s * s * (max / 255);
+		const bin = bins[Math.floor((h / 6) * N) % N];
+		bin.w += w;
+		bin.r += r * w;
+		bin.g += g * w;
+		bin.b += b * w;
+	}
+	// A hue on the line between two bins counts in both.
+	const near = (i: number) => bins[i].w + 0.5 * (bins[(i + 1) % N].w + bins[(i + N - 1) % N].w);
+	let best = 0;
+	for (let i = 1; i < N; i++) if (near(i) > near(best)) best = i;
+	const { w, r, g, b } = bins[best];
+	if (near(best) < data.length / 4 / 150) return null;
+	return '#' + [r, g, b].map((c) => Math.round(c / w).toString(16).padStart(2, '0')).join('');
+}
+
+const bases = new Map<string, Promise<string | null>>();
+export function artworkBase(url: string): Promise<string | null> {
+	let hit = bases.get(url);
+	if (!hit) {
+		if (bases.size > 300) bases.clear();
+		// A picture that couldn't be read (offline) is asked for again next time.
+		hit = pixels(url).then(pickBase, () => (bases.delete(url), null));
+		bases.set(url, hit);
+	}
+	return hit;
+}
+
 async function read(url: string): Promise<string | null> {
 	try {
-		const img = new Image();
-		img.crossOrigin = 'anonymous';
-		img.src = url;
-		await img.decode();
-		const ctx = scratchCtx();
-		if (!ctx) return null;
-		ctx.drawImage(img, 0, 0, SIZE, SIZE);
-		return pickAccent(ctx.getImageData(0, 0, SIZE, SIZE).data);
+		return pickAccent(await pixels(url));
 	} catch {
 		return null; // offline, 404, throttled, tainted: the theme's own accent takes over
 	}
+}
+
+async function pixels(url: string): Promise<Uint8ClampedArray> {
+	const img = new Image();
+	img.crossOrigin = 'anonymous';
+	img.src = url;
+	await img.decode();
+	const ctx = scratchCtx();
+	if (!ctx) throw new Error('no canvas');
+	ctx.clearRect(0, 0, SIZE, SIZE);
+	ctx.drawImage(img, 0, 0, SIZE, SIZE);
+	return ctx.getImageData(0, 0, SIZE, SIZE).data;
 }

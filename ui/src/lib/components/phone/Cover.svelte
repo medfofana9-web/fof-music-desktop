@@ -1,12 +1,12 @@
 <script lang="ts">
-	// One cover, whatever it is: the user's own list wears its designed cover, anything else its artwork,
-	// fading in over a quiet ground so nothing pops.
+	// One cover, whatever it is: the user's own list as a card with its name on it, anything else its
+	// artwork, fading in over a quiet ground so nothing pops. `box` is the shape, `sub` the card's line.
 	import type { BrowseItem } from '$lib/api';
 	import { thumb } from '$lib/thumb';
 	import LogoMark from '../LogoMark.svelte';
 	import DesignedCover, { isDesigned, markOf } from '../DesignedCover.svelte';
 
-	let { item, size = 400, class: cls = '' }: { item: BrowseItem; size?: number; class?: string } = $props();
+	let { item, size = 400, sub = '', class: cls = '' }: { item: BrowseItem; size?: number; sub?: string; class?: string } = $props();
 	let failed = $state(0);
 	let ready = $state(false);
 	$effect(() => {
@@ -17,9 +17,9 @@
 </script>
 
 {#if isDesigned(item)}
-	<DesignedCover title={item.title} art={item.thumbnail} mark={markOf(item.id)} class={cls} />
+	<DesignedCover title={item.title} art={item.thumbnail} mark={markOf(item.id)} card {sub} class={cls} />
 {:else}
-	<div class="relative overflow-hidden bg-muted {cls}">
+	<div class="relative aspect-square overflow-hidden bg-muted {cls}">
 		{#if src && failed < 2}
 			<img
 				{src}

@@ -65,7 +65,7 @@
 		}}
 		title={item.subtitle ? `${item.title} — ${item.subtitle}` : item.title}
 	>
-		<div class="relative aspect-square w-full">
+		<div class="relative w-full {designed ? '' : 'aspect-square'}">
 			<!-- The sheets don't lift on hover any more, for the same reason MediaCard's cover doesn't
 			     zoom (#341): a transform transition per card the pointer crosses. -->
 			<div
@@ -78,7 +78,7 @@
 			     its depth, and they cost a transform instead of a gaussian blur per card. -->
 			<div class="relative h-full w-full overflow-hidden rounded-xl bg-muted">
 				{#if designed}
-					<DesignedCover title={item.title} art={item.thumbnail} mark={markOf(item.id)} class="h-full w-full" />
+					<DesignedCover title={item.title} art={item.thumbnail} mark={markOf(item.id)} card sub={songCount(item)} class="w-full" />
 				{:else if hasArt}
 					<img
 						{src}
@@ -121,8 +121,8 @@
 		</div>
 		<div class="mt-2.5 min-w-0">
 			{#if !designed}<div class="truncate text-sm font-medium">{item.title}</div>{/if}
-			{#if item.subtitle}
-				<div class="truncate text-xs text-muted-foreground">{designed ? songCount(item) || 'Playlist' : item.subtitle}</div>
+			{#if item.subtitle && !designed}
+				<div class="truncate text-xs text-muted-foreground">{item.subtitle}</div>
 			{/if}
 		</div>
 	</div>

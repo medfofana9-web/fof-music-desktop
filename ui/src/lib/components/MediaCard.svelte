@@ -100,12 +100,12 @@
 			     card the pointer crosses. Dropping it took p90 frame time from ~105ms to ~33ms; the
 			     hover lift below is nearly free by comparison because only one card ever has it. -->
 			<div
-				class="relative aspect-square w-full overflow-hidden bg-muted {round
+				class="relative w-full overflow-hidden {designed ? '' : 'aspect-square bg-muted'} {round
 					? 'rounded-full'
 					: 'rounded-lg'}"
 			>
 				{#if designed}
-					<DesignedCover title={item.title} art={item.thumbnail} mark={markOf(item.id)} class="h-full w-full" />
+					<DesignedCover title={item.title} art={item.thumbnail} mark={markOf(item.id)} card sub={songCount(item)} class="w-full" />
 				{:else if onRepeat}
 					<div class="flex h-full w-full items-center justify-center bg-primary/10 text-primary">
 						<HugeiconsIcon icon={ListRestartIcon} class={compact ? 'h-7 w-7' : 'h-10 w-10'} />
@@ -159,9 +159,7 @@
 			</div>
 		</div>
 		<div class="min-w-0 {round ? 'text-center' : ''}">
-			{#if designed}
-				<div class="truncate text-muted-foreground {compact ? 'text-[0.6875rem]' : 'text-xs'}">{songCount(item) || 'Playlist'}</div>
-			{:else}
+			{#if !designed}
 			<div class="truncate font-medium {compact ? 'text-xs' : 'text-sm'}">{item.title}</div>
 			{#if item.subtitle || item.explicit}
 				<div

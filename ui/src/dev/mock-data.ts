@@ -98,7 +98,7 @@ const playlistCard = (i: number) => ({
 	id: `VLPLmock${i}`,
 	title: PLAYLISTS[i][0],
 	subtitle: `FOF Listener • ${PLAYLISTS[i][1]} tracks`,
-	thumbnail: cover(i + 20, PLAYLISTS[i][0])
+	thumbnail: (window as any).__covers?.[i] ?? cover(i + 20, PLAYLISTS[i][0])
 });
 
 const now = songs[0];
@@ -311,7 +311,7 @@ export async function mockInvoke(cmd: string, args: Record<string, Any>): Promis
 			return {
 				title: liked ? 'Liked Music' : id.startsWith('FEmusic') ? 'Songs' : PLAYLISTS[i][0],
 				subtitle: `Playlist • FOF Listener • 2026`,
-				thumbnail: liked ? cover(77, 'Liked') : cover(i + 20, PLAYLISTS[i][0]),
+				thumbnail: liked ? cover(77, 'Liked') : (window as any).__covers?.[i] ?? cover(i + 20, PLAYLISTS[i][0]),
 				description: 'Windows down, volume up. The songs that sound best after dark.',
 				privacy: 'PRIVATE',
 				items,
