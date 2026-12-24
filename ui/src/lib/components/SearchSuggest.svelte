@@ -97,6 +97,11 @@
 		active = -1;
 	}
 
+	// Emptied from outside (the X beside the field): the suggestions go with the text.
+	$effect(() => {
+		if (!value.trim() && open) close();
+	});
+
 	function choose(item: BrowseItem) {
 		close();
 		openItem(item); // a song plays, everything else opens its page

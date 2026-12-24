@@ -180,6 +180,11 @@ html[data-phone] [data-slot='dialog-content'][data-phone-full] {
 	border: 0 !important;
 }
 
+/* iOS zooms or shifts the page to a focused field whose text is under 16px. */
+html[data-phone] :is(input:not([type='range'], [type='checkbox'], [type='radio']), textarea, select) {
+	font-size: 16px !important;
+}
+
 /* Thin scrollbars are a pointer affordance; iOS draws its own while you scroll. */
 html[data-phone] ::-webkit-scrollbar {
 	display: none;

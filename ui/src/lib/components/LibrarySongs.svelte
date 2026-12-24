@@ -78,8 +78,8 @@
 	// a few thousand rows is well under a millisecond.
 	let query = $state('');
 	const filtering = $derived(!!query.trim());
-	// The walk below starts when the box takes focus, not on the first keystroke, so it runs while
-	// the query is still being typed (#316).
+	// The walk below starts immediately, not on the first keystroke, so the library and
+	// search can include every continuation.
 	// Different recordings (even identically titled ones) are different songs. Never discard them.
 	const distinct = $derived(uploads ? songs : mergeSongRows(
 		Object.values(libraryLikeChanges).filter((row): row is SongItem => row !== null).reverse().map(row => ({...row, ...songs.find(s => s.video_id === row.video_id), rating: 'like' as const})), songs
@@ -181,7 +181,7 @@
 	const visited = new Set<string>();
 	let inflight: Promise<void> | null = null;
 	function loadMore(): Promise<void> {
-		if (moreError || !incomplete) return Promise.resolve();
+		if (loading || error || moreError || !alive || !incomplete) return Promise.resolve();
 		inflight ??= fetchMore().finally(() => (inflight = null));
 		return inflight;
 	}

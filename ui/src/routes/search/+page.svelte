@@ -9,7 +9,7 @@
 
 <script lang="ts">
 	import { platform } from '$lib/platform.svelte';
-	import { untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
@@ -81,10 +81,12 @@
 
 	// The query of the most recent runSearch call, so an older in-flight one can't clobber it.
 	let latest = '';
+	// The query this page itself just put in the address: the field already holds it, or something
+	// typed since, so arriving there must not write over the field.
+	let submitted: string | null = null;
 
-	async function runSearch() {
-		if (!query.trim()) return;
-		const q = query;
+	async function runSearch(q: string) {
+		if (!q.trim()) return;
 		latest = q;
 		lastQuery = q;
 		noteSearch(q);
@@ -133,6 +135,9 @@
 
 	function submitSearch() {
 		if (!query.trim()) return;
+		submitted = query;
+		// The Search key puts the keyboard away, as in every iPhone app, so the results are in view.
+		if (platform.isPhone) (document.activeElement as HTMLElement | null)?.blur();
 		const params = new URLSearchParams({ q: query });
 		if (cat !== 'all') params.set('cat', cat);
 		const href = `/search?${params}`;
@@ -143,6 +148,7 @@
 	function clearSearch(input?: HTMLInputElement | null) {
 		latest = '';
 		lastQuery = '';
+		submitted = null;
 		query = '';
 		searched = '';
 		res = null;
@@ -172,9 +178,11 @@
 	// Only from a click: arriving by URL must leave the layout's scroll restore alone.
 	let root = $state<HTMLElement | null>(null);
 	function pickCat(c: Cat) {
-		// `latest`, not `searched`: the chips show while a search is in flight, and `searched` is
-		// still the previous query (or empty) until its results land.
-		const params = new URLSearchParams({ q: latest });
+		// What the field says now: with the text edited since the last search, a chip searches the new
+		// text instead of showing the old results under it.
+		const q = query.trim() ? query : latest;
+		submitted = q;
+		const params = new URLSearchParams({ q });
 		if (c !== 'all') params.set('cat', c);
 		goto(`/search?${params}`, { keepFocus: true });
 		root?.closest('main')?.scrollTo({ top: 0 });
@@ -191,28 +199,30 @@
 			return;
 		}
 		if (!q) {
-			clearSearch();
+			// Arriving from the X there is nothing left to clear, and the field may already hold the
+			// first letters of the next search.
+			if (type === 'popstate' || latest || res || error) clearSearch();
 			return;
 		}
 		const c = page.url.searchParams.get('cat');
 		setCat(CATS.includes(c as Cat) ? c as Cat : 'all');
+		const own = submitted === q;
+		submitted = null;
 		if (latest !== q) {
-			query = q;
-			runSearch();
+			if (!own) query = q;
+			runSearch(q);
 		}
 	});
 
-	// The URL is the source of truth: if this page was rebuilt with a query in its address but no
-	// results on screen (a remount mid-search), run the search again instead of showing the browse page.
-	$effect(() => {
+	// This page rebuilt with a query in its address (a session refresh remounts the route, and that is
+	// not a navigation): run the search again instead of showing the browse page. Once, at mount. As an
+	// effect it also ran in the moment between the X emptying the page and the address catching up, and
+	// put the old search straight back, so a search could not be cleared.
+	onMount(() => {
 		const q = page.url.searchParams.get('q') ?? '';
-		if (!q || res || searching || error) return;
-		untrack(() => {
-			if (latest === q && searched === q) return;
-			query = q;
-			latest = '';
-			runSearch();
-		});
+		if (!q || latest) return;
+		query = q;
+		runSearch(q);
 	});
 
 	// --- Albums / Artists / Playlists tabs: a filtered search of their own, fetched on open ----------
@@ -436,7 +446,7 @@
      you were when you return from a result. isolate: the wash below sits at -z-10 inside it. -->
 <div class="relative isolate" bind:this={root}>
 	<div
-		class="pointer-events-none absolute inset-x-0 top-0 -z-10 h-72 overflow-hidden"
+		class="art-wash pointer-events-none absolute inset-x-0 top-0 -z-10 h-72 overflow-hidden"
 		aria-hidden="true"
 	>
 		<div
@@ -468,8 +478,8 @@
 			/>
 			<SearchSuggest
 				bind:value={query}
-				placeholder={t('common.search_placeholder')}
-				inputClass="h-12 rounded-full bg-card/80 pl-12 text-base shadow-sm md:text-base"
+				placeholder={platform.isPhone ? `${t('common.songs')}, ${t('common.artists')}, ${t('common.albums')}` : t('common.search_placeholder')}
+				inputClass="h-12 rounded-full bg-card/80 pl-12 text-base text-ellipsis shadow-sm md:text-base {query ? '' : 'pr-28'}"
 				onpick={() => {
 					lastQuery = query;
 					noteSearch(query);
@@ -535,7 +545,7 @@
 
 	<div class="px-6 pb-10 pt-4">
 		{#if error}
-			<ErrorState message={error} onRetry={runSearch} />
+			<ErrorState message={error} onRetry={() => runSearch(latest || query)} />
 		{:else if searching}
 			<div class="flex flex-col gap-10" aria-hidden="true">
 				<section>

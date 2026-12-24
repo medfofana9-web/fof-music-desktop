@@ -33,7 +33,7 @@
 		const dispose = installLongPress(document);
 		const viewport = window.visualViewport;
 		const update = () => {
-			viewportTop = viewport?.offsetTop ?? 0;
+			viewportTop = Math.max(0, viewport?.offsetTop ?? 0);
 			viewportHeight = viewport?.height;
 		};
 		update();
@@ -45,6 +45,7 @@
 			viewport?.removeEventListener('scroll', update);
 		};
 	});
+
 
 	const root = $derived(isRootPath(page.url.pathname));
 	const TITLES: Record<string, () => string> = {

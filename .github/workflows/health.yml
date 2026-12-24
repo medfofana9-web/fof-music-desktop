@@ -45,6 +45,7 @@ jobs:
           node -e '
             const ps = require("./problems.json");
             const { execFileSync: x } = require("child_process");
+            if (!ps.length) { console.log("0 problems"); process.exit(0); }
             const open = JSON.parse(x("gh", ["issue", "list", "--label", "auto-report", "--state", "open", "--limit", "200", "--json", "number,title"]).toString());
             for (const p of ps) {
               const hit = open.find(i => i.title === p.title);

@@ -466,6 +466,8 @@ export async function loadLibrary(force = false) {
 		if (generation !== libraryGeneration) return;
 		library.items = items;
 		library.loaded = true;
+		// Recovery is additive. Missing from a browse response is not proof of deletion;
+		// keep recent playlist references unless the user explicitly removes them.
 	} catch (e) {
 		if (generation === libraryGeneration) library.error = String(e);
 		// Run at startup, often before the network is up: without this the sidebar keeps only the
