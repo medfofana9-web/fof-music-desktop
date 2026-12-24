@@ -27,6 +27,7 @@ import {
 	markSynced,
 	mergeSaved,
 	noteRecent,
+	pruneRecent,
 	noteSearch,
 	MAX_SEARCHES,
 	orderLibrary,
@@ -236,6 +237,22 @@ const range = (n: number, prefix: string) => Array.from({ length: n }, (_, i) =>
 	range(MAX_PICKS, 'mine').forEach((it, i) => addPick(p, it, 1000 + i));
 	ok(!seedPick(p, item('onrepeat')), 'a full grid refuses the suggestion');
 	ok(p.picks.length === MAX_PICKS && !ids(p.picks).includes('onrepeat'), 'nothing was evicted');
+}
+
+// --- own playlists deleted elsewhere leave the recents; everything else stays -------------------
+{
+	const p = empty();
+	const pl = (id: string, subtitle?: string) => ({ kind: 'playlist' as const, id, title: id, subtitle });
+	noteRecent(p, pl('VLPLkept', 'Med • 80 tracks'), 1);
+	noteRecent(p, pl('VLPLpain', '248 tracks'), 2);
+	noteRecent(p, pl('VLPLdrake', '82 tracks • 5 hours, 56 minutes'), 3);
+	noteRecent(p, pl('VLPLpublic', '20M views • 95 tracks'), 4);
+	noteRecent(p, pl('VLRDmix', 'Meiway, Magic System'), 5);
+	noteRecent(p, { kind: 'album', id: 'MPREb_x', title: 'x' }, 6);
+	ok(!pruneRecent(p, []) && Object.keys(p.recent).length === 6, 'an empty library answer forgets nothing');
+	ok(pruneRecent(p, [pl('VLPLkept')]), 'something went');
+	ok(Object.keys(p.recent).sort().join() === 'MPREb_x,VLPLkept,VLPLpublic,VLRDmix', 'only the deleted ones');
+	ok(!pruneRecent(p, [pl('VLPLkept')]), 'and once');
 }
 
 // --- files that vanish off disk take their tiles, pins and recents with them ---------------------

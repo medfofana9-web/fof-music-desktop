@@ -464,6 +464,7 @@ export async function loadLibrary(force = false) {
 		if (generation !== libraryGeneration) return;
 		library.items = items;
 		library.loaded = true;
+		if (pl.pruneRecent(personal, items)) savePersonal();
 	} catch (e) {
 		if (generation === libraryGeneration) library.error = String(e);
 		// Run at startup, often before the network is up: without this the sidebar keeps only the
