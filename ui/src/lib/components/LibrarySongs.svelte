@@ -6,7 +6,7 @@
 	// `FEmusic_library_privately_owned_tracks` is Uploads ▸ Songs. Both browse like any other
 	// playlist, so this reads them through `get_playlist` and the Rust side gains nothing.
 	// What pins that: `library_songs_browse_returns_tracks` in crates/innertube/tests/live_smoke.rs.
-	import { onMount } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import {
 		ShuffleIcon
@@ -54,6 +54,8 @@
 	// that isn't liked, each song once. Liked Music opens here too. `phase` is which of the two the
 	// pager is walking; Uploads stays its own list.
 	let phase = $state<'liked' | 'saved'>('liked');
+	// More to come: another page of the list being read, or the saved songs still to open after it.
+	const incomplete = $derived(!!token || (!uploads && phase === 'liked'));
 	type Sort = 'recent' | 'title' | 'artist';
 	let sort = $state<Sort>('recent');
 	let loading = $state(true);
@@ -121,7 +123,7 @@
 	// filter walks every page), and say so while that walk is still running.
 	const line = $derived(
 		filtering
-			? token && !moreError
+			? incomplete && !moreError
 				? t('library.matching_songs_so_far', { count: shownSongs.length.toLocaleString() })
 				: t('library.matching_songs', { count: shownSongs.length.toLocaleString() })
 			: uploads
@@ -159,7 +161,9 @@
 			const page = await api.getPlaylist(uploads ? BROWSE_ID : api.LIKED_MUSIC_ID);
 			songs = page.items;
 			token = page.continuation;
-			if (!uploads && !token) await savedTail();
+			visited.clear();
+			// The liked songs are in; the saved ones failing to open is a retry, not an error page.
+			if (!uploads && !token) await savedTail().catch(() => (moreError = true));
 			cache();
 		} catch (e) {
 			error = String(e);
@@ -173,31 +177,42 @@
 	// no new rows land and give up with pages still unread.
 	// Liked has run out: open the library's saved songs and keep only the ones not already here.
 	async function savedTail() {
-		phase = 'saved';
 		const page = await api.getPlaylist(api.LIBRARY_SONGS_ID);
+		// Only once it has answered: a failure leaves `phase` where it was, so Try again opens it.
+		phase = 'saved';
+		visited.clear();
 		const have = new Set(songs.map((s) => s.video_id));
 		songs = [...songs, ...page.items.filter((s) => !have.has(s.video_id))];
 		token = page.continuation;
 	}
 
+	// Pages already read, so a list that hands the same token out twice ends instead of looping.
+	const visited = new Set<string>();
 	let inflight: Promise<void> | null = null;
 	function loadMore(): Promise<void> {
-		if (moreError || !token) return Promise.resolve();
+		if (loading || error || moreError || !incomplete) return Promise.resolve();
 		inflight ??= fetchMore().finally(() => (inflight = null));
 		return inflight;
 	}
 
 	async function fetchMore() {
-		const t = token;
 		loadingMore = true;
 		try {
-			const more = await api.getPlaylistMore(t!);
-			if (token !== t) return; // reloaded under us
-			const have = new Set(songs.map((s) => s.video_id));
-			songs = [...songs, ...more.items.filter((s) => !have.has(s.video_id))];
-			// An empty page would leave the sentinel in view with nothing left to show: that's the end.
-			token = more.items.length ? more.continuation : undefined;
-			if (!token && !uploads && phase === 'liked') await savedTail();
+			// Until something new lands: a page can hold only songs already here (most saved songs are
+			// liked ones too) or none at all, and still have more behind it.
+			const before = songs.length;
+			do {
+				const t = token;
+				if (t) {
+					const more = await api.getPlaylistMore(t);
+					if (token !== t) return; // reloaded under us
+					visited.add(t);
+					const have = new Set(songs.map((s) => s.video_id));
+					songs = [...songs, ...more.items.filter((s) => !have.has(s.video_id))];
+					token = more.continuation && !visited.has(more.continuation) ? more.continuation : undefined;
+				}
+				if (!token && !uploads && phase === 'liked') await savedTail();
+			} while (token && songs.length === before);
 			cache();
 		} catch {
 			// Stop auto-loading and offer a retry, rather than spinning on a sentinel in view.
@@ -212,15 +227,14 @@
 	// not the pages scrolled so far. One walk at a time (`walking` is deliberately not `$state` —
 	// it guards the effect, it shouldn't re-run it).
 	let walking = false;
+	let gone = false;
+	onDestroy(() => (gone = true));
 	$effect(() => {
-		if ((!filtering && !searchOpened && sort === 'recent') || !token || moreError || walking) return;
+		if ((!filtering && !searchOpened && sort === 'recent') || loading || !incomplete || moreError || walking) return;
 		walking = true;
 		(async () => {
-			while (token && !moreError) {
-				const before = songs.length;
-				await loadMore();
-				if (songs.length === before) break; // no progress, and nothing left to try
-			}
+			// Every pass reads a page it has not read before, reaches the end, or sets `moreError`.
+			while (incomplete && !moreError && !gone) await loadMore();
 			walking = false;
 		})();
 	});
@@ -282,7 +296,7 @@
 			{uploads ? t('library.uploads_tab') : t('common.songs')}
 		</h2>
 		<p class="mt-0.5 text-[13px] text-muted-foreground">
-			{filtering ? line : token ? (uploads ? t('library.every_upload') : 'Every song you like or save') : `${distinct.length.toLocaleString()} songs`}
+			{filtering ? line : incomplete ? (uploads ? t('library.every_upload') : 'Every song you like or save') : `${distinct.length.toLocaleString()} songs`}
 		</p>
 		<div class="mt-4 grid max-w-md grid-cols-2 gap-2.5">
 			<button
@@ -357,7 +371,7 @@
 		<p class="text-sm text-muted-foreground">
 			{t('library.no_tracks_match_loading', {
 				query: query.trim(),
-				loading: token && !moreError ? t('library.still_loading') : ''
+				loading: incomplete && !moreError ? t('library.still_loading') : ''
 			})}
 		</p>
 	{:else}
@@ -378,7 +392,7 @@
 				{loadingMore ? t('common.loading') : t('common.try_again')}
 			</Button>
 		</div>
-	{:else if shown < shownSongs.length || token}
+	{:else if shown < shownSongs.length || incomplete}
 		<div aria-busy={loadingMore}>
 			<div {@attach sentinel}></div>
 			{#if loadingMore}

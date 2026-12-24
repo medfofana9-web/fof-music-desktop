@@ -25,6 +25,7 @@
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { SearchList01Icon, Cancel01Icon } from '@hugeicons/core-free-icons';
 	import { t } from '$lib/i18n.svelte';
+	import { platform } from '$lib/platform.svelte';
 
 	let {
 		value = $bindable(''),
@@ -46,12 +47,22 @@
 		{placeholder}
 		aria-label={placeholder}
 		{onfocus}
-		class="w-48 min-w-0 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-		onkeydown={(e) => e.key === 'Escape' && (value = '')}
+		autocomplete="off"
+		spellcheck={platform.isPhone ? false : undefined}
+		autocapitalize={platform.isPhone ? 'off' : undefined}
+		autocorrect={platform.isPhone ? 'off' : undefined}
+		enterkeyhint={platform.isPhone ? 'search' : undefined}
+		class="w-48 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+		onkeydown={(e) => {
+			if (e.key === 'Escape') value = '';
+			// The list is already filtered as you type, so Search on the phone just puts the keyboard away.
+			else if (e.key === 'Enter' && platform.isPhone) e.currentTarget.blur();
+		}}
 	/>
 	<!-- Holds its 1rem either way, so typing doesn't resize the box. -->
 	<button
-		class="w-4 shrink-0 cursor-pointer text-muted-foreground transition hover:text-foreground"
+		type="button"
+		class="{platform.isPhone ? '-my-1.5 flex h-9 w-9 items-center justify-center' : 'w-4'} shrink-0 cursor-pointer text-muted-foreground transition hover:text-foreground"
 		class:invisible={!value}
 		onclick={() => (value = '')}
 		aria-label={t('a11y.clear_search')}

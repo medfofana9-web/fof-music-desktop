@@ -29,6 +29,25 @@
 
 	onMount(() => installLongPress(document));
 
+	// With the keyboard up, iOS slides the whole page up to the focused field, fixed or not, and the
+	// page's title ends up under the clock. The frame follows what is actually visible instead, so the
+	// header stays below the status bar and the list scrolls in the space above the keyboard.
+	let kb = $state<{ top: number; height: number } | null>(null);
+	onMount(() => {
+		const vv = window.visualViewport;
+		if (!vv) return;
+		const fit = () => {
+			const up = window.innerHeight - vv.height > 120;
+			kb = up ? { top: Math.max(0, vv.offsetTop), height: vv.height } : null;
+		};
+		vv.addEventListener('resize', fit, { passive: true });
+		vv.addEventListener('scroll', fit, { passive: true });
+		return () => {
+			vv.removeEventListener('resize', fit);
+			vv.removeEventListener('scroll', fit);
+		};
+	});
+
 	const root = $derived(isRootPath(page.url.pathname));
 	const TITLES: Record<string, () => string> = {
 		'/search': () => t('nav.search'),
@@ -104,6 +123,9 @@
 	data-app-shell
 	data-phone-shell
 	class="fixed inset-0 overflow-hidden bg-background text-foreground"
+	style:top={kb ? `${kb.top}px` : null}
+	style:bottom={kb ? 'auto' : null}
+	style:height={kb ? `${kb.height}px` : null}
 	ontouchstart={edgeStart}
 	ontouchmove={edgeMove}
 	ontouchend={edgeEnd}

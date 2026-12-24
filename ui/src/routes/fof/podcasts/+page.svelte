@@ -21,10 +21,10 @@
 	$effect(() => {
 		const term = (q.trim() || topic).trim();
 		const my = ++gen;
-		if (!term) return void (results = []);
+		if (!term) return void ((results = []), (busy = false));
 		busy = true;
 		const t = setTimeout(async () => {
-			const r = await search(term);
+			const r = await search(term).catch(() => []); // offline: "No shows found", not a spinner for good
 			if (my === gen) {
 				results = r;
 				busy = false;
