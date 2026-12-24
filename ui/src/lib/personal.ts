@@ -552,6 +552,33 @@ export function noteRecent(p: Personal, item: BrowseItem, now = Date.now()): voi
 	}
 }
 
+/**
+ * Forget the user's own playlists that are no longer in their library: deleted or cleaned up on
+ * another device, or in YouTube Music itself, where `forgetPlaylist` never hears of it. Returns
+ * whether any went.
+ *
+ * Only their own. A playlist somebody else made (its card counts views, which a private one never
+ * does) and YouTube's mixes (not `PL…` ids) can be played without ever being saved, so not being in
+ * the library says nothing about them. `library` must be a complete answer from the account; one
+ * without a single playlist of the kind is taken for a failed read and changes nothing.
+ */
+export function pruneRecent(p: Personal, library: BrowseItem[]): boolean {
+	const isList = (id: string) => /^(VL)?PL/.test(id);
+	const bare = (id: string) => id.replace(/^VL/, '');
+	const have = new Set(library.filter((i) => isList(i.id)).map((i) => bare(i.id)));
+	if (!have.size) return false;
+	const gone = Object.values(p.recent).filter(
+		(r) =>
+			r.kind === 'playlist' &&
+			isList(r.id) &&
+			!have.has(bare(r.id)) &&
+			!/\bviews?\b/i.test(r.subtitle ?? '') &&
+			!isSaved(p, r.id)
+	);
+	for (const r of gone) delete p.recent[r.id];
+	return gone.length > 0;
+}
+
 /** The most recently played-from playlists/albums/artists, newest first. */
 export function recentItems(p: Personal, n = 12): RecentEntry[] {
 	return Object.values(p.recent)
