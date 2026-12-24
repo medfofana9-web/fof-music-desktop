@@ -478,7 +478,7 @@
 			/>
 			<SearchSuggest
 				bind:value={query}
-				placeholder={t('common.search_placeholder')}
+				placeholder={platform.isPhone ? `${t('common.songs')}, ${t('common.artists')}, ${t('common.albums')}` : t('common.search_placeholder')}
 				inputClass="h-12 rounded-full bg-card/80 pl-12 text-base text-ellipsis shadow-sm md:text-base {query ? '' : 'pr-28'}"
 				onpick={() => {
 					lastQuery = query;
