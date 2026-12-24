@@ -54,7 +54,7 @@
 				<HugeiconsIcon icon={PlayIcon} class="size-5" />{i >= 0 ? `Continue · Chapter ${i + 1}` : 'Play'}
 			</button>
 		</div>
-		<div class="rail -mx-4 mt-5 flex gap-2 overflow-x-auto px-4">
+		<div class="rail -mx-5 mt-5 flex gap-2 overflow-x-auto px-5">
 			{#each SPEEDS as s (s)}
 				<button type="button" class="h-9 shrink-0 rounded-full px-3.5 text-[14px] font-semibold tabular-nums {Math.abs(playback.speed - s) < 0.01 ? 'bg-primary text-primary-foreground' : 'bg-foreground/[0.08]'}" onclick={() => setSpeed(s)}>{s}×</button>
 			{/each}

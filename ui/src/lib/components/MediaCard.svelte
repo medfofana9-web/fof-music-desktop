@@ -2,6 +2,7 @@
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { PlayIcon, ListRestartIcon } from '@hugeicons/core-free-icons';
 	import LogoMark from './LogoMark.svelte';
+	import DesignedCover, { isDesigned, markOf, songCount } from './DesignedCover.svelte';
 	import LimusicLoader from './LimusicLoader.svelte';
 	import { ON_REPEAT_ID } from '$lib/api';
 	import type { BrowseItem } from '$lib/api';
@@ -19,6 +20,8 @@
 	// On Repeat has no artwork by nature, so its cover is the icon rather than the neutral
 	// placeholder every failed thumbnail lands on.
 	const onRepeat = $derived(item.id === ON_REPEAT_ID);
+	// The user's own lists: the name is on the cover, so only the count goes under it.
+	const designed = $derived(isDesigned(item));
 
 	// Google's CDN doesn't serve every rewritten size — asking for one it doesn't have 404s, and the
 	// browser then paints its broken-image glyph. So: try the sized URL, retry the original once, and
@@ -101,7 +104,9 @@
 					? 'rounded-full'
 					: 'rounded-lg'}"
 			>
-				{#if onRepeat}
+				{#if designed}
+					<DesignedCover title={item.title} art={item.thumbnail} mark={markOf(item.id)} class="h-full w-full" />
+				{:else if onRepeat}
 					<div class="flex h-full w-full items-center justify-center bg-primary/10 text-primary">
 						<HugeiconsIcon icon={ListRestartIcon} class={compact ? 'h-7 w-7' : 'h-10 w-10'} />
 					</div>
@@ -154,6 +159,9 @@
 			</div>
 		</div>
 		<div class="min-w-0 {round ? 'text-center' : ''}">
+			{#if designed}
+				<div class="truncate text-muted-foreground {compact ? 'text-[0.6875rem]' : 'text-xs'}">{songCount(item) || 'Playlist'}</div>
+			{:else}
 			<div class="truncate font-medium {compact ? 'text-xs' : 'text-sm'}">{item.title}</div>
 			{#if item.subtitle || item.explicit}
 				<div
@@ -166,6 +174,7 @@
 					{/if}
 					<span class="truncate">{item.subtitle}</span>
 				</div>
+			{/if}
 			{/if}
 		</div>
 	</div>

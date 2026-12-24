@@ -21,6 +21,7 @@
 	import { artistPage } from '$lib/browse';
 	import { toast } from '$lib/player.svelte';
 	import { t } from '$lib/i18n.svelte';
+	import { platform } from '$lib/platform.svelte';
 
 	// ponytail: one browse call per artist, because the subscriber count and the subscribe state
 	// only exist on the artist page. Six of them, shared with the artist route's cache (same key),
@@ -163,7 +164,22 @@
 
 {#if loading ? ids.length >= MIN : artists.length >= MIN}
 	<section>
-		<SectionHeading title={t('home.familiar_artists')} icon={UserStar01Icon} />
+		<SectionHeading title={platform.isPhone ? 'Your artists' : t('home.familiar_artists')} icon={UserStar01Icon} />
+		{#if platform.isPhone}
+			<!-- Faces in a row: who, not how many plays. -->
+			<div class="phone-rail -mx-5 gap-4">
+				{#if loading}
+					{#each Array(5) as _, i (i)}<div class="size-[96px] shrink-0 rounded-full bg-foreground/[0.06]"></div>{/each}
+				{:else}
+					{#each artists as a (a.channelId)}
+						<button type="button" class="press w-[96px] shrink-0 text-center" onclick={() => open(a)}>
+							<span class="block size-[96px] overflow-hidden rounded-full bg-muted">{@render avatar(a, 'h-9 w-9')}</span>
+							<span class="mt-2 block truncate text-[13.5px]">{a.name ?? t('common.unknown_artist')}</span>
+						</button>
+					{/each}
+				{/if}
+			</div>
+		{:else}
 		<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
 			{#if loading}
 				{#each Array(Math.min(ids.length, COUNT)) as _, i (i)}
@@ -226,5 +242,6 @@
 				{/each}
 			{/if}
 		</div>
+		{/if}
 	</section>
 {/if}

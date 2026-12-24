@@ -5,7 +5,7 @@
     import { HugeiconsIcon } from "@hugeicons/svelte";
     import {
         PlayIcon,
-        MoreVerticalIcon,
+        MoreHorizontalIcon,
         ArrowDown01Icon,
         PlayListAddIcon,
         Radio02Icon,
@@ -262,7 +262,7 @@
         </div>
 
         <div class="z-10 {platform.isPhone ? 'relative order-last px-4 pb-1' : 'absolute right-6 top-6'}">
-            <TrackFilter bind:value={query} placeholder={t("common.search_this_album")} />
+            {#if !platform.isPhone || (album.items.length > 30)}<TrackFilter bind:value={query} placeholder={t("common.search_this_album")} />{/if}
         </div>
 
         <div class="relative flex flex-col gap-5 {platform.isPhone ? 'px-4 pt-2 pb-4' : 'p-6 pt-10'}">
@@ -273,12 +273,12 @@
                     <img
                         src={thumb(album.thumbnail, 400)}
                         alt=""
-                        style={platform.isPhone ? "width:min(62vw,16rem);height:min(62vw,16rem)" : "width:7rem;height:7rem"}
+                        style={platform.isPhone ? "width:min(68vw,300px);height:min(68vw,300px)" : "width:7rem;height:7rem"}
                         class="shrink-0 rounded-xl object-cover shadow-2xl"
                     />
                 {:else}
                     <div
-                        style={platform.isPhone ? "width:min(62vw,16rem);height:min(62vw,16rem)" : "width:7rem;height:7rem"}
+                        style={platform.isPhone ? "width:min(68vw,300px);height:min(68vw,300px)" : "width:7rem;height:7rem"}
                         class="shrink-0 rounded-xl bg-muted"
                     ></div>
                 {/if}
@@ -366,7 +366,7 @@
                 >
                     <ShuffleMark dynamic={shuffleMode === "dynamic"} class="h-4 w-4" />
                     {t("common.shuffle")}
-                    {#if dynamicOffered}
+                    {#if dynamicOffered && !platform.isPhone}
                         <HugeiconsIcon icon={ArrowDown01Icon} class="-mr-1 h-3.5 w-3.5 text-muted-foreground" />
                     {/if}
                 </ShuffleMenu>
@@ -402,7 +402,7 @@
                     onclick={openMenu}
                     aria-label={t("a11y.more_options")}
                 >
-                    <HugeiconsIcon icon={MoreVerticalIcon} class="h-5 w-5" />
+                    <HugeiconsIcon icon={MoreHorizontalIcon} class="h-5 w-5" />
                 </button>
 
                 {#if menuOpen}
@@ -498,7 +498,7 @@
     </div>
 
     <!-- Numbered track list -->
-    <div class="content-in {platform.isPhone ? 'px-2 pt-1 pb-6' : 'p-6 pt-2'}">
+    <div class="content-in {platform.isPhone ? 'px-5 pt-1 pb-6' : 'p-6 pt-2'}">
         <TrackSelectionBar {selection} from={album.title} />
         {#if shown.length}
             <!-- Its width decides which columns fit (`fitColumns`). -->
@@ -511,6 +511,7 @@
                         selectionKey={selection.visibleKeys[i]}
                         index={i}
                         hideThumb
+                        hideArtist={platform.isPhone && !!album.artist && item.artists.trim() === album.artist.trim()}
                         columns={platform.isPhone ? undefined : cols}
                         active={item.video_id === nowId}
                         onplay={() => playAll(i)}

@@ -10,6 +10,7 @@
 	import { ArrowRight01Icon } from '@hugeicons/core-free-icons';
 	import type { Snippet } from 'svelte';
 	import { t } from '$lib/i18n.svelte';
+	import { platform } from '$lib/platform.svelte';
 
 	let {
 		title,
@@ -37,15 +38,16 @@
 	<!-- `icon` is still accepted but no longer drawn: the quiet style lets the title alone carry the
 	     section, as Apple Music's shelves do. -->
 	{#if onMore}
-		<button class="min-w-0 cursor-pointer text-left" onclick={onMore} title="{more} {title}">
+		<button class="flex min-w-0 cursor-pointer items-center gap-1 text-left" onclick={onMore} title="{more} {title}">
 			<h2 class="truncate font-heading text-[21px] font-bold tracking-[-0.025em]">{title}</h2>
+			{#if platform.isPhone}<HugeiconsIcon icon={ArrowRight01Icon} class="size-[17px] shrink-0 text-foreground/35" />{/if}
 		</button>
 	{:else}
 		<h2 class="min-w-0 truncate font-heading text-[21px] font-bold tracking-[-0.025em]">{title}</h2>
 	{/if}
 	<div class="min-w-6 flex-1"></div>
 	{@render children?.()}
-	{#if onMore}
+	{#if onMore && !platform.isPhone}
 		<button
 			class="flex shrink-0 cursor-pointer items-center gap-0.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground"
 			onclick={onMore}

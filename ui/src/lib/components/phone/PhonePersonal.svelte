@@ -229,7 +229,7 @@
 		{#if data.lists.length}
 			<section class="mt-9">
 				<SectionHeading title="Playlists" icon={Playlist02Icon} />
-				<div class="rail -mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
+				<div class="rail -mx-5 flex gap-3 overflow-x-auto px-5 pb-1">
 					{#each data.lists as l, i (l.id)}
 						<button type="button" data-tap class="w-[132px] shrink-0 text-left active:scale-[0.97]" onclick={() => pickList(l.id)}>
 							<span

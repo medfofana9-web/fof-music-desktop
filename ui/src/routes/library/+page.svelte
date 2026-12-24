@@ -49,6 +49,7 @@
 	import { t } from '$lib/i18n.svelte';
 	import { openImport } from '$lib/import.svelte';
 	import PhoneLibraryTop from '$lib/components/phone/PhoneLibraryTop.svelte';
+	import { phone } from '$lib/components/phone/phone.svelte';
 
 	// `?tab=local` so anything that sends you back here (an album whose files were deleted) lands
 	// on the tab you came from instead of a sign-in prompt.
@@ -59,6 +60,30 @@
 	// Uploads splits three ways (all / songs / albums): YouTube Music takes uploaded albums too, and
 	// they are a card grid rather than rows, so they can't just join the track list.
 	let uploadTab = $state('all');
+
+	// The iPhone: Library is a list, and each row opens that part as a page of its own, with a way back.
+	const NAMES: Record<string, () => string> = {
+		songs: () => t('library.songs_tab'),
+		playlists: () => t('library.playlists_tab'),
+		albums: () => t('library.albums_tab'),
+		artists: () => t('library.artists_tab'),
+		uploads: () => t('library.uploads_tab'),
+		local: () => t('library.local_tab')
+	};
+	const inside = $derived(platform.isPhone && tab !== 'all');
+	const heading = $derived(inside ? (NAMES[tab]?.() ?? t('library.title')) : t('library.title'));
+	$effect(() => {
+		phone.back = inside ? () => (tab = 'all') : null;
+		phone.title = inside ? heading : '';
+		return () => {
+			phone.back = null;
+			phone.title = '';
+		};
+	});
+	$effect(() => {
+		tab;
+		if (platform.isPhone) document.querySelector('[data-app-main]')?.scrollTo({ top: 0 });
+	});
 	// Artists splits like YouTube Music's: the artists behind your songs, or the ones you subscribe
 	// to. Only the second can be taken out of the library (an unsubscribe); the first leaves with
 	// its songs.
@@ -154,8 +179,8 @@
 {/snippet}
 
 <div class="p-6">
-	<div class="mb-6 flex items-center justify-between">
-		<h1 class="font-heading font-bold {platform.isPhone ? 'text-[32px] leading-tight' : 'text-2xl'}">{t('library.title')}</h1>
+	<div class="flex items-center justify-between {platform.isPhone ? 'relative mb-2' : 'mb-6'}">
+		<h1 class="font-heading font-bold {platform.isPhone ? 'text-[34px] leading-tight tracking-[-0.03em]' : 'text-2xl'}">{heading}</h1>
 		<div class="flex items-center gap-2">
 			<!-- Only with something to push: saves made before signing in, which live on this
 			     machine until this button puts them on the account. -->
@@ -213,7 +238,7 @@
 			</Button>
 			{/if}
 			<!-- Signed out too: a playlist can live on this machine with no account (#251). -->
-			{#if platform.isPhone}
+			{#if platform.isPhone && tab === 'playlists'}
 				<button
 					type="button"
 					class="-mr-2 flex size-11 items-center justify-center rounded-full text-primary active:bg-primary/10"
@@ -222,7 +247,7 @@
 				>
 					<HugeiconsIcon icon={Add01Icon} strokeWidth={2} class="size-6" />
 				</button>
-			{:else}
+			{:else if !platform.isPhone}
 			<Button variant="outline" size="sm" class="gap-2" onclick={() => openNewPlaylist()}>
 				<HugeiconsIcon icon={Add01Icon} class="h-4 w-4" /> {t('nav.new_playlist')}
 			</Button>
@@ -233,7 +258,7 @@
 
 	<!-- The tabs always render: Local music needs neither an account nor a connection. -->
 	<Tabs.Root bind:value={tab}>
-		<Tabs.List class="lib-seg mb-4">
+		<Tabs.List class="lib-seg mb-4 {platform.isPhone ? 'hidden!' : ''}">
 			<Tabs.Trigger value="all">
 				<HugeiconsIcon icon={SquareStackIcon} class="h-4 w-4" /> {t('common.all')}
 			</Tabs.Trigger>

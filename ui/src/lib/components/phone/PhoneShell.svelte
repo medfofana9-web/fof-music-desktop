@@ -19,7 +19,7 @@
 	import Drawer from './Drawer.svelte';
 	import PhoneNowPlaying from './PhoneNowPlaying.svelte';
 	import ListenView from '../ListenView.svelte';
-	import { goBack, isRootPath, phone } from './phone.svelte';
+	import { goBack, isRootPath, normal, phone } from './phone.svelte';
 	import { pageArrive } from '$lib/motion';
 
 	let {
@@ -28,6 +28,18 @@
 	}: { children: Snippet; scroller?: HTMLElement | null } = $props();
 
 	onMount(() => installLongPress(document));
+	onMount(() => {
+		const mark = (dead: boolean) => (e: Event) => {
+			if (e.target instanceof HTMLImageElement) e.target.toggleAttribute('data-dead', dead);
+		};
+		const [bad, good] = [mark(true), mark(false)];
+		document.addEventListener('error', bad, true);
+		document.addEventListener('load', good, true);
+		return () => {
+			document.removeEventListener('error', bad, true);
+			document.removeEventListener('load', good, true);
+		};
+	});
 
 	// With the keyboard up, iOS slides the whole page up to the focused field, fixed or not, and the
 	// page's title ends up under the clock. The frame follows what is actually visible instead, so the
@@ -48,8 +60,12 @@
 		};
 	});
 
-	const root = $derived(isRootPath(page.url.pathname));
+	const path = $derived(normal(page.url.pathname));
+	// A page inside a tab (Library ▸ Songs) is pushed: a way back, not the avatar.
+	const root = $derived(isRootPath(path) && !phone.back);
+	const back = () => (phone.back ? phone.back() : goBack());
 	const TITLES: Record<string, () => string> = {
+		'/': () => t('nav.home'),
 		'/search': () => t('nav.search'),
 		'/library': () => t('nav.library'),
 		'/stats': () => t('nav.stats'),
@@ -61,28 +77,41 @@
 	// The header's title fades in once the page's own big title has scrolled away, as iOS large
 	// titles do. Pushed pages borrow their <h1>, read once when it is needed.
 	let scrolled = $state(false);
+	// The bar gains its surface with the first few pixels, so nothing ever slides up behind the clock.
+	let under = $state(false);
+	let lastTop = 0;
+	let run = 0;
 	let borrowed = $state('');
 	// Captured, so a page that scrolls its own list (a playlist) counts as well as <main> itself.
 	function onScroll(e?: Event) {
 		const el = (e?.target as HTMLElement | null) ?? scroller;
 		if (el !== scroller && el instanceof HTMLElement && el.clientHeight < (scroller?.clientHeight ?? 0) * 0.6) return;
-		const s = ((el as HTMLElement | null)?.scrollTop ?? 0) > 56;
+		const top = (el as HTMLElement | null)?.scrollTop ?? 0;
+		under = top > 4;
+		// The tabs fold after a deliberate scroll down and come back with one up, or near the top.
+		const step = top - lastTop;
+		lastTop = top;
+		run = Math.sign(step) === Math.sign(run) ? run + step : step;
+		if (top < 40 || run < -36) phone.compact = false;
+		else if (run > 28 && Math.abs(step) < 400) phone.compact = true;
+		const s = top > 44;
 		if (s === scrolled) return;
 		scrolled = s;
-		if (s && !TITLES[page.url.pathname]) {
+		if (s && !TITLES[path]) {
 			borrowed = scroller?.querySelector('h1')?.textContent?.trim() ?? '';
 		}
 	}
 	afterNavigate((nav) => {
 		if (scroller && nav.from?.url?.pathname !== nav.to?.url?.pathname) pageArrive(scroller);
 		scrolled = false;
+		under = false;
+		lastTop = run = 0;
+		phone.compact = false;
 		borrowed = '';
 		phone.drawer = false;
 		requestAnimationFrame(() => onScroll());
 	});
-	const title = $derived(TITLES[page.url.pathname]?.() ?? borrowed);
-	// Home carries the avatar beside its greeting; the header's own joins once that scrolls away.
-	const homeTop = $derived(page.url.pathname === '/' && !scrolled);
+	const title = $derived(phone.title || (TITLES[path]?.() ?? borrowed));
 
 	// --- left edge: back on a pushed page, the drawer on a top-level one ------------------------
 	// The page follows the finger on the way back; the drawer follows it on the way in.
@@ -107,7 +136,7 @@
 		if (edge?.axis === 'x') {
 			if (root) {
 				if (pull > 50) phone.drawer = true;
-			} else if (pull > 90) goBack();
+			} else if (pull > 90) back();
 		}
 		edge = null;
 		pull = 0;
@@ -141,9 +170,9 @@
 		     bar only gains a surface once the page has scrolled under it. -->
 		<header
 			data-phone-header
-			class="absolute inset-x-0 top-0 z-30 transition-[background-color,box-shadow] duration-200 {scrolled
-				? 'bg-background/[0.9] shadow-[0_0.5px_0_var(--border)] backdrop-blur-xl'
-				: ''}"
+			class="absolute inset-x-0 top-0 z-30 transition-[background-color,box-shadow] duration-200 {under
+				? 'bg-background/[0.88] backdrop-blur-xl'
+				: ''} {scrolled ? 'shadow-[0_0.5px_0_var(--border)]' : ''}"
 			style="padding-top:var(--safe-top);padding-left:var(--safe-left);padding-right:var(--safe-right)"
 		>
 			<div class="relative flex h-[var(--phone-header-h)] items-center px-2">
@@ -152,10 +181,7 @@
 						type="button"
 						onclick={() => (phone.drawer = true)}
 						aria-label="Menu"
-						class="absolute right-3 flex size-11 items-center justify-center rounded-full transition-opacity duration-200 active:opacity-60 {homeTop
-							? 'pointer-events-none opacity-0'
-							: ''}"
-						tabindex={homeTop ? -1 : undefined}
+						class="absolute right-3 flex size-11 items-center justify-center rounded-full transition-opacity duration-200 active:opacity-60"
 					>
 						<span class="size-[32px] overflow-hidden rounded-full bg-muted ring-1 ring-foreground/10">
 							{#if avatar}
@@ -170,7 +196,7 @@
 				{:else}
 					<button
 						type="button"
-						onclick={goBack}
+						onclick={back}
 						aria-label={t('common.back')}
 						class="-ml-1 flex h-11 items-center gap-0.5 rounded-full pr-3 pl-1 text-primary active:opacity-60"
 					>
@@ -184,7 +210,7 @@
 								? 'opacity-100'
 								: 'opacity-0'}"
 						>
-							{page.url.pathname === '/' ? 'FOF Music' : title}
+							{title}
 						</span>
 					{/if}
 				</div>
@@ -193,6 +219,7 @@
 
 		<main
 			data-app-main
+			data-root={root || undefined}
 			bind:this={scroller}
 			onscrollcapture={onScroll}
 			class="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain"

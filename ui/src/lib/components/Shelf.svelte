@@ -44,6 +44,7 @@
 	import { asSong } from '$lib/browse';
 	import { openAddToPlaylist, openPlayer, playSong, playback } from '$lib/player.svelte';
 	import { t } from '$lib/i18n.svelte';
+	import { platform } from '$lib/platform.svelte';
 	import { untrack } from 'svelte';
 
 	let {
@@ -215,7 +216,7 @@
      shelves caps that at a screenful. The intrinsic size is a shelf of this form (heading + row);
      the `auto` keyword swaps in the real size once measured, so the scrollbar stays put. -->
 <section
-	class="[content-visibility:auto]"
+	class="[content-visibility:auto] {platform.isPhone ? '-mx-5 px-5' : ''}"
 	style="contain-intrinsic-size: auto {height};"
 >
 	{#if title || onMore}
@@ -223,10 +224,13 @@
 			{#if songs.length}
 				<button
 					onclick={playAll}
-					class="flex shrink-0 cursor-pointer items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary/20"
+					aria-label={t('common.play_all')}
+					class={platform.isPhone
+						? 'press flex size-9 shrink-0 items-center justify-center rounded-full bg-foreground/[0.08]'
+						: 'flex shrink-0 cursor-pointer items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary/20'}
 				>
 					<HugeiconsIcon icon={PlayIcon} class="h-3.5 w-3.5" />
-					{t('common.play_all')}
+					{#if !platform.isPhone}{t('common.play_all')}{/if}
 				</button>
 			{/if}
 		</SectionHeading>
@@ -251,7 +255,7 @@
 				<!-- A gutter between columns, not a rule down each one: the rows' own hover fill already
 				     shows where a column ends, and the rules were four more lines per shelf (#319). -->
 				{#each columns as col, c (c)}
-					<div class="min-w-0 shrink-0 snap-start {SONG_SLOT} pr-6">
+					<div class="min-w-0 shrink-0 snap-start {SONG_SLOT} {platform.isPhone ? '' : 'pr-6'}">
 						{#each others.length + c < shown ? col : [] as song, r (song.video_id + ':' + r)}
 							<TrackRow
 								{song}
@@ -275,7 +279,7 @@
 						class="min-w-0 shrink-0 snap-start {own && community
 							? 'basis-full sm:basis-[calc((100%-0.75rem)/2)] lg:basis-[calc((100%-2.25rem)/4)]'
 							: ''}"
-						style={own && community ? undefined : cardWidth(own && mode === 'playlist')}
+						style={own && community ? undefined : cardWidth(own && mode === 'playlist' && !platform.isPhone)}
 					>
 						{#if i >= shown}
 							<!-- an empty slot: see `shown` -->
@@ -285,7 +289,7 @@
 							<CommunityCard {item} />
 						{:else if mode === 'artist'}
 							<PortraitCard {item} />
-						{:else if mode === 'playlist'}
+						{:else if mode === 'playlist' && !platform.isPhone}
 							<StackCard {item} />
 						{:else}
 							<MediaCard {item} />
