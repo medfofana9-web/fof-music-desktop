@@ -57,7 +57,7 @@
 		loading = true;
 		try {
 			const next = await searchSuggestions(q);
-			if (loadedFor === q) ({ items, queries } = next);
+			if (loadedFor === q && open) ({ items, queries } = next);
 		} catch {
 			if (loadedFor === q) [items, queries] = [[], []];
 		} finally {
@@ -94,6 +94,11 @@
 		loading = false;
 		active = -1;
 	}
+
+	// Emptied from outside (the X beside the field): the suggestions go with the text.
+	$effect(() => {
+		if (!value.trim() && open) close();
+	});
 
 	function choose(item: BrowseItem) {
 		close();
