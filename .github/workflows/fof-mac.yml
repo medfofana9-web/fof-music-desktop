@@ -25,6 +25,11 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+      # The app's icon lives in branding/icons, not src-tauri/icons, on purpose: everything under
+      # src-tauri goes into scripts/native-api.sh's number, and a new picture alone must not stop
+      # installed iPhones from taking new screens.
+      - name: App icon
+        run: cp branding/icons/* src-tauri/icons/
       - name: libmpv + dylibbundler
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"
