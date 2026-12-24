@@ -809,3 +809,7 @@ html[data-phone] [data-app-main][data-root] h1.pt-2 {
 html[data-phone] img[data-dead] {
 	visibility: hidden;
 }
+/* The Mac tucks its bare icons together; as discs on the phone they want the same gap as the rest. */
+html[data-phone] [data-app-main] .phone-actions > * {
+	margin-left: 0;
+}
