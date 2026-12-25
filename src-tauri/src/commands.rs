@@ -94,6 +94,40 @@ pub async fn play(state: St<'_>, item: SongItem) -> Result<(), String> {
     Ok(())
 }
 
+/// A song on screen that is likely to be tapped next.
+#[derive(serde::Deserialize)]
+pub struct WarmItem {
+    id: String,
+    duration: Option<String>,
+}
+
+/// Counts `warm` calls, so a newer one stops the older one (another letter was typed).
+static WARMING: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Look up the first songs of a search before one is tapped, so the tap finds its stream in the
+/// cache. At most two, one after the other, and only once the results have settled. A tap on a
+/// song still being looked up waits for that same look-up (see `resolve_turn`). Best effort: a
+/// refusal here says nothing, the tap asks again.
+#[tauri::command]
+pub async fn warm(state: St<'_>, items: Vec<WarmItem>) -> Result<(), String> {
+    use std::sync::atomic::Ordering;
+    let turn = WARMING.fetch_add(1, Ordering::SeqCst) + 1;
+    let state = state.inner().clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+        for item in items.into_iter().take(2) {
+            if WARMING.load(Ordering::SeqCst) != turn {
+                return;
+            }
+            let secs = crate::state::parse_duration_ms(item.duration.as_deref()) / 1000;
+            if let Err(e) = state.resolve(&item.id, false, secs).await {
+                tracing::debug!(id = %item.id, error = %e, "warm: not looked up");
+            }
+        }
+    });
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn play_index(state: St<'_>, index: usize, start: Option<f64>) -> Result<(), String> {
     let state = state.inner().clone();

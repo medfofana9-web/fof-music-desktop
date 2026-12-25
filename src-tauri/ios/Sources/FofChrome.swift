@@ -110,6 +110,7 @@ private var checking = false
 private var generation = 0
 private var lastReload = Date.distantPast
 private var misses = 0
+private var seenAlive = false
 private var readyAt = Date.distantFuture
 private var wasBackgrounded = false
 private var comingBack = false
@@ -216,6 +217,7 @@ private func checkPages() {
             return
         }
         if alive {
+            seenAlive = true
             rememberURL(web)
             misses = 0
             comingBack = false
@@ -227,6 +229,9 @@ private func checkPages() {
                 }
             }
         } else {
+            // A first load that is only slow must be left to finish: reloading it starts it over,
+            // and on a busy phone it then never gets there. A killed page is handled above.
+            if !seenAlive, Date().timeIntervalSince(max(readyAt, lastReload)) < 45 { return }
             misses += back ? 2 : 1
             if misses >= 2 {
                 recover(web, reason: back ? "foreground-DOM-missing-or-timeout" : "heartbeat-missed")

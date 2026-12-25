@@ -1715,6 +1715,7 @@ pub fn run() {
             commands::search_videos,
             commands::song,
             commands::play,
+            commands::warm,
             commands::play_index,
             commands::switch_version,
             commands::remove_from_queue,
