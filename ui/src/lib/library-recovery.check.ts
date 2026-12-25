@@ -1,4 +1,4 @@
-import { mergeSongRows,nextPage,mirrorWriteAllowed,offlineLikedKey,offlineCollectionKey,offlineCollectionRows } from './library-recovery.ts';
+import { mergeSongRows,nextPage,mirrorWriteAllowed,offlineLikedKey,offlineCollectionKey,offlineCollectionRows,verifiedYoutubeAccount } from './library-recovery.ts';
 const a={video_id:'track1',title:'Same song',artists:'Artist'};
 const b={...a,video_id:'track2'};
 const c={...a,video_id:'track3'};
@@ -15,3 +15,13 @@ if(offlineCollectionRows(true,undefined,[a,b]).length!==0||
  offlineCollectionRows(true,[a],[a,b]).length!==1||offlineCollectionRows(false,undefined,[a,b]).length!==2)
  throw Error('unknown offline collection must not show all device songs');
 console.log('library recovery identity, account-scoped offline membership and mirror checks passed');
+
+const emailOnly = { signedIn: true, email: 'shared@example.invalid' };
+if(verifiedYoutubeAccount(emailOnly)!==null ||
+ verifiedYoutubeAccount({...emailOnly,channelId:'one',selectionRequired:true})!==null ||
+ verifiedYoutubeAccount({...emailOnly,channelId:'one'})!=='channel:one' ||
+ verifiedYoutubeAccount({...emailOnly,channelId:'two'})!=='channel:two' ||
+ verifiedYoutubeAccount({...emailOnly,handle:'@one'})!=='handle:@one' ||
+ verifiedYoutubeAccount({...emailOnly,signedIn:false,channelId:'one'})!==null)
+ throw Error('an email or unselected channel must not authorize account-specific sync');
+console.log('verified YouTube channel identity checks passed');

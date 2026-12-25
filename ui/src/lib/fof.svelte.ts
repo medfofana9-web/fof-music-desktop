@@ -2,7 +2,7 @@ import {createClient} from '@supabase/supabase-js';
 import {invoke} from '@tauri-apps/api/core';
 import {songs,type CloudTrack,type Saved} from './fof-library';
 import {auth,playback,toast} from './player.svelte';
-import {mirrorWriteAllowed} from './library-recovery';
+import {mirrorWriteAllowed,verifiedYoutubeAccount} from './library-recovery';
 import * as api from './api';
 import {connect,newCode} from './fof-connect.js';
 
@@ -111,9 +111,7 @@ export function extras(){void invoke('open_fof_library').catch(()=>toast.error('
 export const phone=$state({busy:false,status:'',auto:false});
 const phoneKey=(user:string)=>'fof-mirror-v1-'+user;
 async function channelKey(){
- const a=await api.getAccount();
- if(!a.signedIn||a.selectionRequired)return '';
- return a.channelId||a.handle||a.email||'';
+ return verifiedYoutubeAccount(await api.getAccount()) ?? '';
 }
 export async function syncPhone(automatic=false){
  const owner=library.owner;
@@ -124,7 +122,7 @@ export async function syncPhone(automatic=false){
  try{
   const account=await channelKey();
   if(!valid())return;
-  if(!account){phone.status='Sign in to YouTube Music in the main Mac window first.';return;}
+  if(!account){phone.status='Confirm your YouTube Music channel in the main Mac window first.';return;}
   if(automatic&&localStorage.getItem(phoneKey(owner))!==account){phone.status='Select Sync to phone to confirm this YouTube Music account.';return;}
   const {phoneLibrary}=await import('./phone-library');
   const snapshot=await phoneLibrary(s=>{if(valid())phone.status=s;},valid);

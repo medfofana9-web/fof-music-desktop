@@ -17,7 +17,7 @@ import * as api from '$lib/api';
 import type { SongItem } from '$lib/api';
 import { isUnreachable } from '$lib/neterr';
 import { auth } from '$lib/player.svelte';
-import { offlineLikedKey, offlineCollectionKey } from '$lib/library-recovery';
+import { offlineLikedKey, offlineCollectionKey, verifiedYoutubeAccount } from '$lib/library-recovery';
 
 export type YtStatus = 'queued' | 'done' | 'failed';
 export type YtTrack = {
@@ -69,12 +69,7 @@ export const yt = $state({
 
 export const isDownloaded = (videoId: string | undefined | null) => !!videoId && !!yt.done[videoId];
 // Device files remain device-local. A liked collection is account membership, not a file list.
-const currentAccount = () => {
-	const a = auth.account;
-	if (!a?.signedIn || a.selectionRequired) return null;
-	// One Google email can own several channels; it does not prove which one liked the song.
-	return a.channelId ? 'channel:' + a.channelId : a.handle ? 'handle:' + a.handle : null;
-};
+const currentAccount = () => verifiedYoutubeAccount(auth.account);
 const currentLikedKey = () => offlineLikedKey(currentAccount());
 export const visibleCollections = () => yt.collections.filter(c => c.kind !== 'liked' || c.id === currentLikedKey());
 /** The kept collection behind a playlist or album page (an album's page id is its MPRE browseId). */
