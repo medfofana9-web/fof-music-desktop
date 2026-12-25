@@ -1,4 +1,4 @@
-//! iPhone UI updates without a new IPA.
+//! UI updates without a new app: the iPhone needs no new IPA, and the Mac no build machine.
 //!
 //! The app serves its screens from a downloaded copy of the UI when there is a newer one that was
 //! built for this exact native core (`native-api`), and from the copy inside the IPA otherwise.
@@ -7,7 +7,10 @@
 //! The origin stays `tauri://localhost`, so every command keeps working, and nothing here needs a
 //! connection: with no network the app simply keeps the copy it last used.
 //!
-//! Layout under `Application Support/fof-ui`:
+//! The Mac switches to a waiting copy only at launch: it has more than one window, and they must all
+//! come from the same copy.
+//!
+//! Layout under `Application Support/fof-ui` (`FOF Music UI` on the Mac):
 //!   current/  the copy in use (has `fof-ui.json`; `.ok` once the UI has said it loaded)
 //!   next/     a verified download waiting to be switched to
 //!   tries     present while `current` has been launched but not yet confirmed
@@ -24,8 +27,19 @@ use serde::Deserialize;
 use tauri::utils::assets::{AssetKey, AssetsIter, CspHash};
 use tauri::{Assets, Runtime};
 
+#[cfg(not(target_os = "macos"))]
 const FEED: &str =
     "https://github.com/medfofana9-web/fof-music-desktop/releases/download/ios-ui-latest";
+/// Its own package: it carries the number of the Mac build it goes with, which the Mac's updater
+/// compares against (ui/src/lib/updater.svelte.ts).
+#[cfg(target_os = "macos")]
+const FEED: &str =
+    "https://github.com/medfofana9-web/fof-music-desktop/releases/download/mac-ui-latest";
+
+#[cfg(not(target_os = "macos"))]
+const FOLDER: &str = "fof-ui";
+#[cfg(target_os = "macos")]
+const FOLDER: &str = "FOF Music UI";
 
 pub fn native_api() -> u32 {
     include_str!("../native-api").trim().parse().unwrap_or(0)
@@ -46,7 +60,7 @@ static ROOT: RwLock<Option<PathBuf>> = RwLock::new(None);
 fn base() -> &'static Path {
     BASE.get_or_init(|| {
         let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
-        home.join("Library/Application Support/fof-ui")
+        home.join("Library/Application Support").join(FOLDER)
     })
 }
 

@@ -37,6 +37,10 @@ pub const MAX_ATTEMPTS: u32 = 5;
 static DIR: OnceLock<PathBuf> = OnceLock::new();
 static INDEX: Mutex<Option<Index>> = Mutex::new(None);
 static ACTIVE: Mutex<Option<HashSet<String>>> = Mutex::new(None);
+/// One save at a time: every writer goes through the same temp file.
+static SAVING: Mutex<()> = Mutex::new(());
+/// Files that would not play, passed over until they have been downloaded again.
+static BAD: Mutex<Option<HashSet<String>>> = Mutex::new(None);
 static WAKE: OnceLock<tokio::sync::Notify> = OnceLock::new();
 static WAITING: Mutex<&'static str> = Mutex::new("");
 static STARTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -67,11 +71,25 @@ const EXTS: [&str; 3] = ["m4a", "mp3", "aac"];
 
 /// The verified file for `video_id`, when there is one. Cheap: at most three `stat`s, no index.
 pub fn local_copy(video_id: &str) -> Option<PathBuf> {
-    if !is_video_id(video_id) {
+    if !is_video_id(video_id) || BAD.lock().unwrap().as_ref().is_some_and(|b| b.contains(video_id)) {
         return None;
     }
     let d = dir()?;
     EXTS.iter().map(|e| d.join(format!("{video_id}.{e}"))).find(|p| file_len(p) > 0)
+}
+
+/// The file for `video_id` would not play: pass it over and download it again. The file itself stays
+/// until the new one replaces it.
+pub fn reject_local_copy(video_id: &str, app: &AppHandle) {
+    BAD.lock().unwrap().get_or_insert_with(HashSet::new).insert(video_id.to_owned());
+    with(|ix| {
+        if let Some(t) = ix.tracks.get_mut(video_id) {
+            t.status = Status::Queued;
+            t.attempts = 0;
+            t.retry_at = 0;
+        }
+    });
+    after_change(app);
 }
 
 /// The song's length in seconds as YouTube stated it when it was downloaded ("341", or "5:41" when the library queued it), for a play from
@@ -122,7 +140,9 @@ fn with<R>(f: impl FnOnce(&mut Index) -> R) -> R {
 
 fn save() {
     let Some(d) = dir() else { return };
-    let json = with(|ix| serde_json::to_vec(ix).unwrap_or_default());
+    let _one = SAVING.lock().unwrap_or_else(|e| e.into_inner());
+    // Never write an empty index over a good one.
+    let Ok(json) = with(|ix| serde_json::to_vec(ix)) else { return };
     if std::fs::create_dir_all(d).is_err() {
         return;
     }
@@ -399,6 +419,9 @@ async fn fetch(app: &AppHandle, id: &str) -> Result<Done, Fail> {
         return Err(Fail::Gone);
     }
     tokio::fs::rename(&part, d.join(format!("{id}.{ext}"))).await.map_err(|e| Fail::Hard(e.to_string()))?;
+    if let Some(bad) = BAD.lock().unwrap().as_mut() {
+        bad.remove(id);
+    }
     let _ = app.emit("yt-offline-progress", serde_json::json!({ "videoId": id, "done": total, "total": total }));
     // Artwork, best effort: the index's thumbnail (the list it came from) or the player's.
     let thumb = with(|ix| ix.tracks.get(id).map(|t| t.meta.thumbnail.clone())).filter(|s| !s.is_empty()).unwrap_or_else(|| meta.thumbnail.clone());

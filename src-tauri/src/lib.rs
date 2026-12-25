@@ -2016,8 +2016,9 @@ pub fn run() {
         .build({
             #[allow(unused_mut)]
             let mut ctx = tauri::generate_context!();
-            // iPhone: serve a newer downloaded UI when one fits this native core (ui_ota.rs).
-            #[cfg(target_os = "ios")]
+            // Serve a newer downloaded UI when one fits this native core (ui_ota.rs). Not in a Mac
+            // debug build, which reads the UI from the dev server.
+            #[cfg(any(target_os = "ios", all(target_os = "macos", not(debug_assertions))))]
             {
                 let embedded = ctx.set_assets(Box::new(ui_ota::Empty));
                 ctx.set_assets(Box::new(ui_ota::OtaAssets::new(embedded)));
