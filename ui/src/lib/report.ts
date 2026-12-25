@@ -8,7 +8,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { platform } from './platform.svelte';
 import { sendReports } from './fof.svelte';
 import { logUi } from './errlog';
-import { clean, signature, harmless } from './report-text';
+import { clean, signature, harmless, handled, reloadNoise } from './report-text';
 
 type Row = {
 	kind: string; message: string; detail: string; sig: string; route: string; version: string;
@@ -23,7 +23,20 @@ let sent = 0;
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 const where = () => (platform.isPhone ? 'fof-iphone' : 'fof-mac');
-const version = () => String(import.meta.env.VITE_FOF_BUILD || 'dev').slice(0, 12);
+// Downloaded iPhone screens name their own commit (fof-ios-ui.yml); the rest, the build they came in.
+const version = () => String(import.meta.env.VITE_FOF_SCREENS || import.meta.env.VITE_FOF_BUILD || 'dev').slice(0, 12);
+
+/** The simulator checks on GitHub (fof-ios.yml), where YouTube refuses to play, and a developer's
+ *  browser. Remembered, because the simulator can pick up the published screens halfway through. */
+function testRun() {
+	const KEY = 'fof-test-run';
+	try {
+		if (import.meta.env.VITE_FOF_TEST) localStorage.setItem(KEY, '1');
+		return import.meta.env.DEV || !!import.meta.env.VITE_FOF_TEST || localStorage.getItem(KEY) === '1';
+	} catch {
+		return import.meta.env.DEV || !!import.meta.env.VITE_FOF_TEST;
+	}
+}
 
 function save() {
 	try { localStorage.setItem(STORE, JSON.stringify(queue.slice(0, MAX))); } catch { /* full or private */ }
@@ -33,7 +46,7 @@ function save() {
 export function report(kind: string, message: unknown, detail: unknown = '') {
 	try {
 		const msg = clean(message || 'Unknown problem');
-		if (harmless(msg, navigator.onLine)) return;
+		if (harmless(msg, navigator.onLine) || testRun()) return;
 		const sig = signature(kind, msg);
 		if (seen.has(sig) || sent + queue.length >= MAX) return;
 		seen.add(sig);
@@ -66,6 +79,7 @@ async function flush() {
 
 /** Start once, early. Picks up notes left by the last run, including a crash. */
 export function startReports() {
+	if (testRun()) return;
 	try { queue = JSON.parse(localStorage.getItem(STORE) || '[]').slice(0, MAX); } catch { queue = []; }
 	for (const r of queue) seen.add(r.sig);
 	addEventListener('error', (e) => {
@@ -75,12 +89,15 @@ export function startReports() {
 	}, true);
 	addEventListener('unhandledrejection', (e) => {
 		const r = e.reason;
-		report('promise', r?.message || String(r), r?.stack || '');
+		const send = () => report('promise', r?.message || String(r), r?.stack || '');
+		// A reload under way takes this timer with it.
+		if (reloadNoise(String(r?.message || r))) setTimeout(send, 5000);
+		else send();
 	});
 	addEventListener('online', flush);
 	addEventListener('pagehide', flush);
 	invoke<{ kind: string; message: string; detail: string }[]>('take_crash_reports')
-		.then((notes) => notes.forEach((n) => report(n.kind, n.message, n.detail)))
+		.then((notes) => notes.filter((n) => !handled(n.detail)).forEach((n) => report(n.kind, n.message, n.detail)))
 		.catch(() => { /* an older app core without crash notes */ });
 	// Send what the last run left, once the app has settled.
 	setTimeout(flush, 20000);
