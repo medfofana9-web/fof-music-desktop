@@ -475,6 +475,11 @@ html[data-phone] [data-toast] {
 html[data-phone] div:has(> [data-toast]) {
 	bottom: calc(var(--phone-bottom) + var(--mini-h) + var(--mini-gap) + 12px);
 }
+/* Over the full player a message goes under the status bar: at the foot it covered play and skip. */
+html[data-phone] div:has(> [data-toast]).toast-top {
+	top: calc(var(--safe-top) + 26px);
+	bottom: auto;
+}
 
 /* Anything that floats over a page stands on the floating bars, not behind them. "wide" also takes
    the bars' own width. */
