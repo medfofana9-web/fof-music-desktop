@@ -336,6 +336,8 @@
 	const inAccount = $derived(
 		!!auth.account?.signedIn && (isSynced(id) || library.items.some((i) => i.id === id))
 	);
+	/** Somebody else's: its rows say which songs you already have. Your own don't need to. */
+	const theirs = $derived(!!pl && !editable && !isLiked && !isOnRepeat && !isLocalList);
 	const savable = $derived(!isOnRepeat && !isLiked && !editable && !inAccount);
 	const savedHere = $derived(isSaved(id));
 	// YouTube's header count includes rows that never make it into the list (unavailable or
@@ -1522,6 +1524,7 @@
 										{selection}
 										selectionKey={selection.visibleKeys[n]}
 										index={n}
+										showHave={theirs ? id : false}
 										columns={platform.isPhone ? undefined : cols}
 										active={item.video_id === nowId}
 										onplay={() => playAll(n)}

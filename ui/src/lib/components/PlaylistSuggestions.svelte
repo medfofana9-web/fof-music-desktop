@@ -292,6 +292,7 @@
 						     and the Add button both. -->
 						<TrackRow
 							{song}
+							showHave
 							note={why[song.video_id]}
 							active={song.video_id === playback.now?.videoId}
 							hideRating={docked}

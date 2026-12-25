@@ -17,6 +17,7 @@
         BookmarkCheck02Icon,
     } from "@hugeicons/core-free-icons";
     import TrackRow from "$lib/components/TrackRow.svelte";
+    import { haveIt } from "$lib/have.svelte";
     import TrackColumns, { chosen } from "$lib/components/TrackColumns.svelte";
     import { availableColumns, fitColumns } from "$lib/trackcolumns";
     import TrackSelectionBar from "$lib/components/TrackSelectionBar.svelte";
@@ -180,6 +181,8 @@
     // user ever signed in). The button reads both, so a local save can't show as "Save to library"
     // while its tile sits in the library.
     const savedHere = $derived(isSaved(id));
+    // How many of its songs you have already, under any upload.
+    const mineHere = $derived(isLocal ? 0 : (album?.items.filter(haveIt).length ?? 0));
     const inLibrary = $derived((album?.inLibrary ?? false) || savedHere);
 
     // Signed in, saving an album is a "like" on its audio playlist: optimistic, the button flips now
@@ -321,6 +324,9 @@
                             <span>{album.secondSubtitle}</span>
                         {/if}
                     </div>
+                    {#if mineHere}
+                        <p class="mt-1.5 text-sm font-medium text-foreground/90">{mineHere === album.items.length ? 'All in your library' : `${mineHere} of ${album.items.length} in your library`}</p>
+                    {/if}
                 </div>
             </div>
 
@@ -348,7 +354,7 @@
             <!-- Controls -->
             <div class="relative flex items-center gap-3 {platform.isPhone ? 'phone-actions' : ''}">
                 <button
-                    class="flex cursor-pointer items-center gap-2 rounded-full text-foreground bg-primary px-6 py-2.5 text-sm font-semibold transition hover:opacity-90 disabled:opacity-50"
+                    class="flex cursor-pointer items-center gap-2 rounded-full bg-primary text-primary-foreground px-6 py-2.5 text-sm font-semibold transition hover:opacity-90 disabled:opacity-50"
                     onclick={() => playAll(null)}
                     disabled={!album.items.length}
                 >
@@ -511,6 +517,7 @@
                         selectionKey={selection.visibleKeys[i]}
                         index={i}
                         hideThumb
+                        showHave
                         hideArtist={platform.isPhone && !!album.artist && item.artists.trim() === album.artist.trim()}
                         columns={platform.isPhone ? undefined : cols}
                         active={item.video_id === nowId}

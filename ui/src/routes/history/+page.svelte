@@ -221,6 +221,7 @@
 					{#each group.items as song, i (song.video_id + i)}
 						<TrackRow
 							{song}
+							showHave
 							lazy
 							active={song.video_id === nowId}
 							onplay={() => play(flat.indexOf(song))}

@@ -41,7 +41,7 @@
 		{ kind: 'double', title: 'Saved twice' },
 		{ kind: 'dead', title: 'Won’t play anymore' },
 		{ kind: 'stray', title: 'Fits better somewhere else' },
-		{ kind: 'belongs', title: 'Belongs here, from Liked Music' }
+		{ kind: 'belongs', title: 'Belongs here, from your library' }
 	];
 	const left = $derived((finds ?? []).filter((f) => !done[f.key]));
 	const ms = (n: number) => (reducedMotion() ? 0 : n);

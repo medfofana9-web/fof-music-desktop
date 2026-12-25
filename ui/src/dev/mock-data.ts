@@ -182,6 +182,13 @@ const NIGHTS = [0, 1, 2].map((d) => {
 
 export async function mockInvoke(cmd: string, args: Record<string, Any>): Promise<Any> {
 	switch (cmd) {
+		// Library writes, for the tests: `__song` answers a single song, `__writes` keeps what was sent.
+		case 'song':
+			return (window as Any).__song?.(args.videoId) ?? null;
+		case 'rate':
+		case 'set_song_saved':
+			((window as Any).__writes ??= []).push([cmd, args.videoId ?? args.token, args.rating]);
+			return null;
 		case 'listen_identify':
 			await new Promise((r) => setTimeout(r, (globalThis as Any).__listenDelay ?? 1500));
 			return { title: 'Golden Hour', artist: 'Nova Reyes', album: 'Afterglow' };
@@ -374,6 +381,7 @@ export async function mockInvoke(cmd: string, args: Record<string, Any>): Promis
 			const i = Math.max(0, PLAYLISTS.findIndex((_, k) => id.includes(`PLmock${k}`)));
 			const liked = id === 'VLLM' || id === 'LM';
 			const own = (window as Any).__lists?.[PLAYLISTS[i][0]];
+			if (id.startsWith('FEmusic_liked') && (window as Any).__saved) return { title: 'Songs', subtitle: '', items: (window as Any).__saved, owned: true };
 			if (liked && (window as Any).__liked) return { title: 'Liked Music', subtitle: '', items: (window as Any).__liked, owned: true };
 			if (own && !liked) return { title: PLAYLISTS[i][0], subtitle: '', items: [...own], owned: true, thumbnail: (window as any).__covers?.[i] };
 			const items = id.startsWith('FEmusic_liked_videos') ? songs.slice(0, 400) : songs.slice(i * 3, i * 3 + (liked ? 120 : PLAYLISTS[i][1]));

@@ -30,7 +30,7 @@ export function ownSongs() {
 			const rows = await Promise.all(part.map((p) => readAll(p.id).catch(() => [] as SongItem[])));
 			rows.forEach((r, k) => take(r, part[k].title));
 		}
-		take(await likedSongs(), 'Liked Music');
+		take(await likedSongs(), 'Your library');
 		return { songs, from };
 	})();
 	mine = { epoch: auth.epoch, at: Date.now(), songs: read };

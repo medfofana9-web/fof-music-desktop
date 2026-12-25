@@ -142,7 +142,7 @@
 		</div>
 		<p class="mb-2 text-[12px] text-muted-foreground">Tap × on anything that isn't you. FOF Music learns from it.</p>
 		{#each m.songs as song, i (song.video_id)}
-			<TrackRow {song} index={i} hideRating onplay={() => play(m.songs, i, false, m.title)}>
+			<TrackRow {song} showHave index={i} hideRating onplay={() => play(m.songs, i, false, m.title)}>
 				{#snippet trailing()}
 					<button class="flex size-9 items-center justify-center rounded-full text-muted-foreground active:bg-foreground/10" aria-label="Not for me" onclick={(e) => { e.stopPropagation(); notForMe(m, song); }}>
 						<HugeiconsIcon icon={Cancel01Icon} class="size-4" />

@@ -211,6 +211,8 @@ export const ON_REPEAT_ID = 'LIMUSIC_ON_REPEAT';
  * so it is never an add/remove/rename target: liking the song is the edit.
  */
 export const LIKED_MUSIC_ID = 'VLLM';
+/** What it is called here (Dec 25 2026): a liked song is a library song, and there is one library. */
+export const LIBRARY_SONGS = 'Library Songs';
 
 /**
  * YouTube Music's own Library ▸ Songs, despite the name: the songs saved to the account's library.
@@ -840,6 +842,7 @@ const relabelOnRepeat = (item: BrowseItem): BrowseItem =>
 
 /** Same reason as On Repeat: Rust's "12 songs" on a playlist kept on this machine. */
 const relabelLocal = (item: BrowseItem): BrowseItem => {
+	if (item.id === LIKED_MUSIC_ID) return { ...item, title: LIBRARY_SONGS };
 	if (!isLocalPlaylist(item.id)) return relabelOnRepeat(item);
 	const count = parseInt(item.subtitle ?? '', 10);
 	if (Number.isNaN(count)) return item;

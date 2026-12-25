@@ -31,6 +31,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import SectionHeading from '$lib/components/SectionHeading.svelte';
+	import { platform } from '$lib/platform.svelte';
 	import TrackRow from '$lib/components/TrackRow.svelte';
 	import MediaCard from '$lib/components/MediaCard.svelte';
 	import ErrorState from '$lib/components/ErrorState.svelte';
@@ -493,6 +494,7 @@
 						{#each songs as song, i (song.video_id)}
 							<TrackRow
 								{song}
+								showHave={!platform.isPhone}
 								index={i}
 								showPlayCount
 								active={song.video_id === nowId}

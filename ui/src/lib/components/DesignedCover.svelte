@@ -1,5 +1,5 @@
 <script lang="ts" module>
-	import { LIKED_MUSIC_ID, ON_REPEAT_ID, isLocalPlaylist, type BrowseItem } from '$lib/api';
+	import { LIBRARY_SONGS, LIKED_MUSIC_ID, ON_REPEAT_ID, isLocalPlaylist, type BrowseItem } from '$lib/api';
 	import { ownedByUser } from '$lib/player.svelte';
 
 	export type Mark = 'heart' | 'repeat' | undefined;
@@ -97,7 +97,7 @@
 	</div>
 	{#if card}
 		<div class="base" class:melt={pics.length > 0}>
-			<b>{title}</b>
+			<b>{mark === 'heart' ? LIBRARY_SONGS : title}</b>
 			<i>{mark === 'repeat' ? 'Your most played' : sub || 'Playlist'}</i>
 		</div>
 	{/if}

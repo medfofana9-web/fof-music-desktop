@@ -12,12 +12,11 @@
 		MoreHorizontalIcon,
 		PlayListAddIcon,
 		PlayListRemoveIcon,
-		BookmarkMinus02Icon,
-		BookPlusIcon,
+		FavouriteFilledIcon,
+		FavouriteIcon,
 		ArrowUpNarrowWideIcon,
 		ArrowDownWideNarrowIcon,
 		Radio02Icon,
-		ThumbsUpIcon,
 		ThumbsDownIcon,
 		UserListIcon,
 		UserBlock01Icon,
@@ -36,10 +35,7 @@
 		blockArtist,
 		bumpLibraryTrackCount,
 		enqueue,
-		inSongLibrary,
 		lookUpSongLibrary,
-		songLibraryPending,
-		songLibraryToken,
 		openShare,
 		notePlaylistRemove,
 		noteUnsavedFrom,
@@ -52,7 +48,8 @@
 		toast,
 		startRadio,
 		toggleRating,
-		toggleSongLibrary,
+		songIsMine,
+		toggleMine,
 		ui
 	} from '$lib/player.svelte';
 	import { lastfm } from '$lib/lastfm.svelte';
@@ -116,7 +113,6 @@
 		anchor = anchorMenu(e, { align: 'right' });
 		menuOpen = true;
 		if (!inLibraryList) lookUpSongLibrary(song);
-		holdLibrary = songLibraryPending(song);
 	}
 	// stopPropagation everywhere: the trigger sits inside a clickable row (TrackRow's whole row is a
 	// play target), so its click must not reach the row's onplay (e.g. replacing the queue with the
@@ -141,15 +137,8 @@
 	}
 
 	const rated = $derived(ratingOf(song));
-	// Library ▸ Songs, which is a different list from Liked Music and a different write. Only rows
-	// YouTube sent a menu with carry the tokens for it, so the row is absent on the ones this app
-	// builds itself (local files, On Repeat, a mirrored guest queue) rather than dead.
-	const inLib = $derived(inSongLibrary(song));
-	const libraryToken = $derived(songLibraryToken(song));
-	// A row YouTube sent no toggle with asks for one as the menu opens. The item holds its place,
-	// disabled, for as long as this menu stays open, so nothing below it jumps under the pointer
-	// whatever the answer is. The next open shows it or not straight away.
-	let holdLibrary = $state(false);
+	// One library (Dec 25 2026): liking a song is adding it, so there is one item for both.
+	const mine = $derived(songIsMine(song));
 	// A local file has no YouTube identity: liking it or sharing it is not a thing, so those items
 	// don't show. Queue, shortcuts, go-to-album and saving it to a playlist on this machine work.
 	const isLocal = $derived(api.isLocalId(song.video_id));
@@ -281,18 +270,23 @@
 		     title room, so the menu carries it at that width instead. Dislike has a button of its own only in the
 		     mini player, so here it stays visible at every width. -->
 		{#if !isLocal}
+			<!-- The Songs list has its own Remove, further down. -->
+			{#if !(inLibraryList && mine)}
 			<button
 				class="w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/10 {linksOnly
 					? 'flex lg:hidden'
 					: 'flex'}"
-				onclick={(e) => run(e, () => toggleRating(song, 'like'))}
+				onclick={(e) => run(e, () => toggleMine(song))}
 			>
 				<HugeiconsIcon
-					icon={ThumbsUpIcon}
-					class="h-4 w-4 {rated === 'like' ? 'fill-current text-primary' : ''}"
+					icon={FavouriteIcon}
+					altIcon={FavouriteFilledIcon}
+					showAlt={mine}
+					class="h-4 w-4 {mine ? 'text-[#fa2d48]' : ''}"
 				/>
-				{rated === 'like' ? t('player.remove_from_liked') : t('player.save_to_liked')}
+				{mine ? t('player.remove_from_liked') : t('player.save_to_liked')}
 			</button>
+			{/if}
 			<button
 				class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/10"
 				onclick={(e) => run(e, () => toggleRating(song, 'dislike'))}
@@ -302,22 +296,6 @@
 					class="h-4 w-4 {rated === 'dislike' ? 'fill-current text-foreground' : ''}"
 				/>
 				{rated === 'dislike' ? t('player.remove_dislike') : t('common.dislike')}
-			</button>
-		{/if}
-		{#if (libraryToken || holdLibrary) && !inLibraryList}
-			<button
-				class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/10 disabled:pointer-events-none disabled:opacity-50"
-				disabled={!libraryToken}
-				onclick={(e) => run(e, () => toggleSongLibrary(song))}
-			>
-				<!-- altIcon/showAlt, not a ternary: `icon` is read once at mount. -->
-				<HugeiconsIcon
-					icon={BookPlusIcon}
-					altIcon={BookmarkMinus02Icon}
-					showAlt={inLib}
-					class="h-4 w-4"
-				/>
-				{inLib ? t('library.remove_from_library') : t('library.save_to_library')}
 			</button>
 		{/if}
 		{#if song.artist_id}

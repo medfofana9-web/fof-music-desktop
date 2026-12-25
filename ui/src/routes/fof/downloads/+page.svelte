@@ -168,7 +168,7 @@
 		<div class="flex min-h-[64px] items-center gap-3 px-4 py-3">
 			<span class="min-w-0 flex-1">
 				<span class="block text-[16px] font-medium">Keep library downloaded</span>
-				<span class="mt-0.5 block text-[13px] leading-snug text-muted-foreground">Liked songs, playlists and saved albums. New ones download too, and so do songs added to any.</span>
+				<span class="mt-0.5 block text-[13px] leading-snug text-muted-foreground">Songs you like, playlists and saved albums. New ones download too, and so do songs added to any.</span>
 			</span>
 			<Toggle label="Keep library downloaded" checked={yt.prefs.keepLibrary} onchange={(v) => setYtPrefs({ keepLibrary: v })} />
 		</div>
@@ -234,7 +234,7 @@
 					</a>
 					<div class="mt-2 flex items-start gap-1">
 						<a href={hrefOf(c)} class="min-w-0 flex-1">
-							<span class="block truncate text-[15px] font-semibold">{c.title || (c.kind === 'album' ? 'Album' : 'Playlist')}</span>
+							<span class="block truncate text-[15px] font-semibold">{(c.id === 'LM' ? 'Library Songs' : c.title) || (c.kind === 'album' ? 'Album' : 'Playlist')}</span>
 							<span class="flex items-center gap-1 text-[13px] text-muted-foreground tabular-nums">
 								{#if c.total && c.done >= c.total}<HugeiconsIcon icon={Download04Icon} class="size-3.5 text-primary" />{/if}
 								<span class="truncate">{tileLine(c)}{c.failed ? ` · ${c.failed} failed` : ''}</span>
@@ -395,7 +395,7 @@
 	<button type="button" aria-label="Close" class="fixed inset-0 z-[80] bg-black/50" transition:fade={{ duration: 180 }} onclick={() => (tile = null)}></button>
 	<div class="fixed inset-x-2 z-[81] rounded-[22px] bg-popover p-2 shadow-2xl" style="bottom:calc(var(--safe-bottom) + 8px)" transition:fly={{ y: 40, duration: 240 }}>
 		<div class="px-4 pt-3 pb-2">
-			<p class="truncate text-[17px] font-semibold">{c.title}</p>
+			<p class="truncate text-[17px] font-semibold">{c.id === 'LM' ? 'Library Songs' : c.title}</p>
 			<p class="truncate text-[14px] text-muted-foreground tabular-nums">{tileLine(c)} downloaded</p>
 		</div>
 		{#if c.failed}
