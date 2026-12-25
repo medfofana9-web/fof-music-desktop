@@ -1,4 +1,5 @@
 <script lang="ts">
+	import FitRow from './FitRow.svelte';
 	import { fade, fly, scale } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import { beforeNavigate, goto } from '$app/navigation';
@@ -151,7 +152,7 @@
 	// ponytail: 11rem is the block under the picture at its largest (the lyric line's two lines
 	// and its gaps, two lines of title, the artist line) added up, not measured. Raise it if that
 	// grows. `wantedVideoHeight` in player.svelte.ts mirrors the video budget.
-	const ART_SIDE = 'min(100cqw, 100cqh - 11rem, 44rem)';
+	const ART_SIDE = 'min(100cqw, 100cqh - 15rem, 44rem)';
 	const VIDEO_SIDE = 'min(100cqw, (100cqh - 11rem) * 16 / 9, 80rem)';
 
 	// Clicking the artwork toggles playback, and flashes the action just taken over it so the click
@@ -701,6 +702,7 @@
 								{/if}
 							</div>
 						</div>
+						{#if currentSong && !local && !playback.now?.live}<FitRow song={currentSong} class="pt-4" />{/if}
 					</div>
 				</div>
 			</section>

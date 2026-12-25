@@ -1912,7 +1912,7 @@ async function addToOne(
  * A playlist on this machine takes the lot in one write, local files included. A YouTube one is a
  * request per song, sequential because a bulk selection can be thousands of rows.
  */
-export async function addSongsToPlaylist(target: BrowseItem, songs: SongItem[]): Promise<void> {
+export async function addSongsToPlaylist(target: BrowseItem, songs: SongItem[], quiet = false): Promise<void> {
 	if (ui.addPending || !songs.length) return;
 	const local = api.isLocalPlaylist(target.id);
 	if (!local && songs.some((s) => api.isLocalId(s.video_id))) {
@@ -1949,7 +1949,8 @@ export async function addSongsToPlaylist(target: BrowseItem, songs: SongItem[]):
 			);
 		} else if (dupes) {
 			toast.success(t('toasts.added_to_playlist_dupes', { count: added.length, playlist, dupes }));
-		} else {
+		} else if (!quiet) {
+			// `quiet`: the button itself said so (fit.svelte.ts). Everything that went wrong is still told.
 			toast.success(
 				added.length > 1
 					? t('toasts.added_songs', { count: added.length, playlist })

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import FitRow from '../FitRow.svelte';
 	import { fingerSlider } from './fingerSlider';
 	import { coverWash } from './coverWash';
 	// Now Playing on the iPhone. The Mac's player view, held in one hand: the cover as the
@@ -357,6 +358,9 @@
 			</div>
 		{/if}
 	</div>
+	{#if currentSong && !episode && !local && !landscape && !playback.now?.live}
+		<FitRow song={currentSong} class="fit-row pt-3" />
+	{/if}
 {/snippet}
 
 {#snippet scrubber()}
@@ -834,5 +838,11 @@ class="dark absolute inset-0 z-[45] overflow-hidden bg-black text-white"
 	}
 	.phone-queue :global(.text-sm) {
 		font-size: 15px;
+	}
+	/* A short phone keeps the room for the cover; the picker still has the suggestions. */
+	@media (max-height: 740px) {
+		:global(.fit-row) {
+			display: none;
+		}
 	}
 </style>
