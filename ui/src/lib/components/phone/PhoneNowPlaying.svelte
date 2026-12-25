@@ -1,4 +1,5 @@
 <script lang="ts">
+	import FitRow from '../FitRow.svelte';
 	import { fingerSlider } from './fingerSlider';
 	import { coverWash } from './coverWash';
 	// Now Playing on the iPhone. The Mac's player view, held in one hand: the cover as the
@@ -357,6 +358,9 @@
 			</div>
 		{/if}
 	</div>
+	{#if (window as any).__fit?.player}
+		<FitRow class="mt-3.5" fit={(window as any).__fit.fits[0]} more={2} onadd={() => {}} onopen={() => openAddToPlaylist(currentSong!)} />
+	{/if}
 {/snippet}
 
 {#snippet scrubber()}

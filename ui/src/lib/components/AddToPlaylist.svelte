@@ -25,6 +25,8 @@
 		loadLibrary
 	} from '$lib/player.svelte';
 	import { Button } from '$lib/components/ui/button';
+	import { isPhone } from '$lib/platform.svelte';
+	const F = (window as any).__fit;
 
 	// The library the sidebar already holds, which every in-app create, rename, delete and add keeps
 	// current, so the picker opens filled (#654). On Repeat and Liked Music are dropped: On Repeat is
@@ -51,7 +53,7 @@
 	// `autofocus` is unreliable on an element inserted after load (and mid-transition), so focus it
 	// ourselves the frame it exists: the modal opens ready to type, the duplicates step ready to Enter.
 	$effect(() => {
-		box?.focus();
+		if (!isPhone()) box?.focus();
 	});
 	$effect(() => {
 		skipBtn?.focus();
@@ -141,7 +143,7 @@
 {#if ui.addSongs}
 	<div
 		transition:fade={{ duration: 150 }}
-		class="fixed inset-0 z-[49] flex items-center justify-center bg-black/50 p-4 {windowCorners()}"
+		class="fixed inset-0 z-[49] flex justify-center bg-black/50 {isPhone() ? 'items-end' : 'items-center p-4'} {windowCorners()}"
 		role="presentation"
 		onclick={(e) => {
 			if (e.target === e.currentTarget) close();
@@ -149,9 +151,9 @@
 	>
 		<div
 			transition:scale={{ duration: 180, start: 0.96, easing: cubicOut }}
-			class="flex max-h-[32rem] w-full max-w-sm flex-col rounded-xl border bg-card p-4 shadow-xl"
+			class="flex w-full flex-col bg-card shadow-xl {isPhone() ? 'max-h-[86vh] rounded-t-[28px] px-4 pt-5 pb-[calc(var(--safe-bottom)+14px)]' : 'max-h-[40rem] max-w-md rounded-2xl border p-5'}"
 		>
-			<div class="mb-3 flex items-center gap-2">
+			<div class="mb-5 flex items-center gap-2">
 				{#if step === 'dupes'}
 					<button
 						class="-ml-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
@@ -162,7 +164,16 @@
 					</button>
 				{/if}
 				<div class="min-w-0 flex-1">
-					<h2 class="font-heading text-base font-semibold">
+					{#if step === 'pick' && songs.length === 1}
+						<div class="flex items-center gap-3">
+							<img src={thumb(songs[0].thumbnail, 96)} alt="" class="size-11 shrink-0 rounded-[9px] object-cover" />
+							<div class="min-w-0">
+								<p class="truncate text-[17px] leading-tight font-semibold tracking-[-0.015em]">{songs[0].title}</p>
+								<p class="mt-0.5 truncate text-[13.5px] text-foreground/55">{songs[0].artists}</p>
+							</div>
+						</div>
+					{/if}
+					<h2 class="font-heading text-base font-semibold {step === 'pick' && songs.length === 1 ? 'sr-only' : ''}">
 						{step === 'pick' ? t('player.add_to_playlist') : t('add_playlist.dupes_title')}
 					</h2>
 					{#if step === 'dupes'}
@@ -179,12 +190,28 @@
 					<HugeiconsIcon icon={Cancel01Icon} class="h-4 w-4" />
 				</button>
 			</div>
+			{#if step === 'pick' && F}
+				<p class="mb-2.5 text-[17px] font-semibold tracking-[-0.015em]">Best fits</p>
+				<div class="mb-5 grid grid-cols-3 gap-3">
+					{#each F.fits as f, i (f.title)}
+						<button class="min-w-0 text-left active:scale-[0.98]">
+							<span class="relative block">
+								<img src={thumb(f.thumbnail, 300)} alt="" class="aspect-square w-full rounded-[12px] object-cover" />
+								<span class="absolute right-1.5 bottom-1.5 grid size-[30px] place-items-center rounded-full {f.added ? 'bg-primary text-primary-foreground' : 'bg-white text-black'} shadow-md"><HugeiconsIcon icon={f.added ? Tick02Icon : Add01Icon} strokeWidth={2.4} class="size-4" /></span>
+							</span>
+							<span class="mt-2 block truncate text-[14px] leading-tight font-semibold">{f.title}</span>
+							<span class="mt-0.5 line-clamp-2 block text-[12px] leading-snug text-foreground/55">{f.why}</span>
+						</button>
+					{/each}
+				</div>
+				<p class="mb-1.5 text-[17px] font-semibold tracking-[-0.015em]">All playlists</p>
+			{/if}
 			{#if step === 'pick'}
 				<button
-					class="mb-1 flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-accent/10"
+					class="mb-1 flex w-full items-center gap-3 rounded-lg py-1.5 text-left hover:bg-accent/10"
 					onclick={createNew}
 				>
-					<div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+					<div class="flex size-11 shrink-0 items-center justify-center rounded-[9px] bg-foreground/[0.08]">
 						<HugeiconsIcon icon={Add01Icon} class="h-5 w-5" />
 					</div>
 					<span class="text-sm font-medium">{t('nav.new_playlist')}</span>
@@ -202,7 +229,7 @@
 								toggleSelect(matches[0].id);
 							}
 						}}
-						class="mb-2 w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+						class="mb-2 w-full rounded-[11px] bg-foreground/[0.08] px-3.5 py-2 text-sm outline-none placeholder:text-foreground/45"
 					/>
 				{/if}
 				{#if loading}
@@ -211,13 +238,13 @@
 					<div class="min-h-0 flex-1 overflow-y-auto">
 						{#each matches as pl (pl.id)}
 							<button
-								class="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-accent/10"
+								class="flex w-full items-center gap-3 rounded-lg py-1.5 text-left hover:bg-accent/10"
 								onclick={() => toggleSelect(pl.id)}
 								aria-pressed={selectedIds.includes(pl.id)}
 							>
 								<span
 									aria-hidden="true"
-									class="flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border {selectedIds.includes(pl.id) ? 'bg-primary text-primary-foreground border-primary' : ''}"
+									class="flex order-last ml-auto size-[22px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-foreground/25 {selectedIds.includes(pl.id) ? 'bg-primary text-primary-foreground border-primary' : ''}"
 								>
 									{#if selectedIds.includes(pl.id)}
 										<HugeiconsIcon icon={Tick02Icon} strokeWidth={2.5} class="h-3 w-3" />
@@ -225,7 +252,7 @@
 								</span>
 								{#if pl.thumbnail}
 									<!-- thumb(): a playlist on this machine can wear a local file's art, a path. -->
-									<img src={thumb(pl.thumbnail, 96)} alt="" class="h-10 w-10 rounded-md object-cover" />
+									<img src={thumb(pl.thumbnail, 96)} alt="" class="size-11 shrink-0 rounded-[9px] object-cover" />
 								{:else}
 									<div class="h-10 w-10 rounded-md bg-muted"></div>
 								{/if}
@@ -247,7 +274,7 @@
 					<!-- With no playlists at all there is nothing to say: the New playlist row is the way on. -->
 					<p class="p-2 text-sm text-muted-foreground">{t('common.no_matches')}</p>
 				{/if}
-				<div class="mt-3 pt-2">
+				<div class="mt-2 pt-2 {chosen.length ? '' : 'hidden'}">
 					<Button
 						class="relative w-full"
 						disabled={chosen.length === 0 || ui.addPending}
@@ -280,7 +307,7 @@
 						{#each dupeRows as { pl, n } (pl.id)}
 							<div class="flex items-center gap-3 rounded-lg p-2">
 								{#if pl.thumbnail}
-									<img src={thumb(pl.thumbnail, 96)} alt="" class="h-10 w-10 rounded-md object-cover" />
+									<img src={thumb(pl.thumbnail, 96)} alt="" class="size-11 shrink-0 rounded-[9px] object-cover" />
 								{:else}
 									<div class="h-10 w-10 rounded-md bg-muted"></div>
 								{/if}
