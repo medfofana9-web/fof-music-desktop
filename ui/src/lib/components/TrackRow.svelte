@@ -30,6 +30,7 @@
 	import { keyOf } from '$lib/shortcuts';
 	import { starting } from '$lib/starting.svelte';
 	import { holding } from '$lib/fit.svelte';
+	import { haveIt, haveLabel } from '$lib/have.svelte';
 	import type { TrackSelection } from '$lib/selection.svelte';
 	import { Checkbox } from './ui/checkbox';
 
@@ -56,6 +57,7 @@
 		selectionKey,
 		lazy = false,
 		note,
+		showHave = false,
 		trailing
 	}: {
 		song: SongItem;
@@ -121,6 +123,9 @@
 		trailing?: Snippet;
 		/** A line of its own under the artist: why a suggested song is here. */
 		note?: string;
+		/** A list that isn't yours (an album, an artist, somebody's playlist): say which of its songs
+		 *  you already have, and where. */
+		showHave?: boolean;
 	} = $props();
 	const selectionDescriptionId = $props.id();
 	// Queue rows only: a play record keeps the flag, and History has no use for it. Described on
@@ -191,6 +196,8 @@
 	// queue variants have no width left for another mark.
 	/** Tapped, and not sounding yet. */
 	const onItsWay = $derived(starting.song?.video_id === song.video_id);
+	const have = $derived(showHave && !onItsWay && !api.isLocalId(song.video_id) ? haveLabel(song, !hideHeart) : '');
+	const optB = (globalThis as any).__opt === 'B';
 	const homes = $derived(big ? holding(song) : []);
 	const inPlaylists = $derived(showRating ? savedPlaylists(song.video_id) : []);
 
@@ -387,7 +394,7 @@
 					</span>
 				{/if}
 			</div>
-			{#if !hideArtist}
+			{#if !hideArtist || (have && !optB)}
 			<div class="flex min-w-0 items-center gap-1 {big ? 'mt-[3px] text-[15px] leading-tight' : 'text-xs'} text-muted-foreground">
 				{#if columns && song.explicit}
 					<ExplicitIcon class="mr-0.5 h-3.5 w-3.5 shrink-0" />
@@ -408,7 +415,11 @@
 						<span id={suggestedId} class="sr-only">{t('player.suggested')}</span>
 					</span>
 				{/if}
-				{#if onItsWay}<span>Starting…</span>{:else}<ArtistLine runs={song.artist_runs} text={song.artists} />{/if}
+				{#if onItsWay}<span>Starting…</span>{:else if !hideArtist}<ArtistLine runs={song.artist_runs} text={song.artists} />{/if}
+				{#if have && !optB}
+					<!-- On the artist's line, so a row with it is as tall as one without. -->
+					<span class="{hideArtist ? 'min-w-0' : 'max-w-[62%] shrink-0'} truncate font-medium text-foreground/90">{hideArtist ? '' : '·  '}{have}</span>
+				{/if}
 				{#if compact && duration}
 					<!-- No leading dot with nothing before it: a search row can come back artist-less
 					     (YouTube drops the name when the query is the artist), leaving the length alone
@@ -522,6 +533,9 @@
 					<ExplicitIcon class="h-3.5 w-3.5 text-muted-foreground" />
 				{/if}
 			</span>
+		{/if}
+		{#if optB && showHave && haveIt(song)}
+			<span class="grid size-[21px] shrink-0 place-items-center rounded-full bg-foreground text-background" title={have || 'In your library'}><svg viewBox="0 0 12 12" class="size-3"><path d="m2.8 6.3 2.2 2.2 4.2-4.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
 		{/if}
 		{#if showRating}
 			<!-- Hover-revealed, except on a row that carries a rating: at rest that filled thumb is the
