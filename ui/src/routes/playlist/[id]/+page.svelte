@@ -46,6 +46,8 @@
 	import EditPlaylistDialog from '$lib/components/EditPlaylistDialog.svelte';
 	import DesignedCover, { markOf } from '$lib/components/DesignedCover.svelte';
 	import TrackFilter, { filterTracks } from '$lib/components/TrackFilter.svelte';
+	import FlowCard from '$lib/components/FlowCard.svelte';
+	import { flow, leaveFlow, playFlow } from '$lib/flow.svelte';
 	import TuneCard from '$lib/components/TuneCard.svelte';
 	import PlaylistSuggestions from '$lib/components/PlaylistSuggestions.svelte';
 	import ErrorState from '$lib/components/ErrorState.svelte';
@@ -998,6 +1000,13 @@
 		// Navigating while that walk ran would otherwise play the playlist you left for.
 		if (!pl || pid !== id) return;
 		if (!whole) warnPartial('queued');
+		if (flow.ready && flow.on[id] && sourceId) {
+			// A flow is an order of the whole playlist, so all of it has to be here.
+			if (pl.continuation) await loadAll();
+			if (!pl || pid !== id) return;
+			return void playFlow(asItem(), pl.items, pick);
+		}
+		leaveFlow();
 		const items = sortedItems;
 		const at = pick ? items.indexOf(pick) : -1;
 		playFrom(
@@ -1073,6 +1082,7 @@
 	// so what order it was handed is irrelevant.
 	function shufflePlay(mode: 'on' | 'dynamic') {
 		if (!pl?.items.length) return;
+		leaveFlow();
 		// Real order + shuffle flag — the backend owns shuffling, so the shuffle toggle can
 		// restore the true playlist order and every re-shuffle is fresh. It also mixes each page
 		// it walks into the unplayed tail, so this stays a shuffle of the whole playlist rather
@@ -1465,6 +1475,9 @@
 			</div>
 			{#if editable && !isOnRepeat && !selection.active && !filtering && pl.items.length > 2}
 				<TuneCard {id} title={pl.title ?? ''} songs={() => (pl && !pl.continuation ? pl.items : null)} subtitle={library.items.find((i) => i.id === id)?.subtitle ?? ''} />
+			{/if}
+			{#if flow.ready && sourceId && !selection.active && !filtering && pl.items.length > 2}
+				<FlowCard {id} title={pl.title ?? ''} songs={async () => ((await loadAll()) && pl ? pl.items : null)} />
 			{/if}
 			<TrackSelectionBar
 				{selection}
