@@ -361,6 +361,7 @@ export async function mockInvoke(cmd: string, args: Record<string, Any>): Promis
 		case 'get_playlist_suggestions':
 			return { items: [] };
 		case 'get_album': {
+			if ((window as Any).__album) return (window as Any).__album(args.id);
 			const i = Math.max(0, Number(String(args.browseId ?? args.id ?? '').replace(/\D/g, '')) || 0) % ALBUMS.length;
 			return {
 				title: ALBUMS[i][0],
@@ -381,6 +382,7 @@ export async function mockInvoke(cmd: string, args: Record<string, Any>): Promis
 		case 'get_artist_appears_on': {
 			const i = Number(String(args.channelId ?? args.browseId ?? args.id ?? '').replace(/\D/g, '')) % ARTISTS.length || 0;
 			if (cmd === 'get_artist_appears_on') return [];
+			if ((window as Any).__artistPage) return (window as Any).__artistPage(args.id);
 			return {
 				name: ARTISTS[i],
 				thumbnail: cover(i + 40),
