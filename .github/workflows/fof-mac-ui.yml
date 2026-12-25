@@ -33,7 +33,9 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: master
+          # By hand: the branch it was started on (screens for the Mac app that is out now, while
+          # master already needs the next one). The check below still decides.
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.ref_name || 'master' }}
       - name: Does the Mac's app fit these screens?
         id: fit
         env:
