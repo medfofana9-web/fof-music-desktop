@@ -467,6 +467,16 @@ jobs:
           echo "built $APP"
           ID="$(plutil -extract CFBundleIdentifier raw "$APP/Info.plist")"
           [ "$ID" = "$BUNDLE_ID" ] || { echo "::error::bundle id is $ID, not $BUNDLE_ID"; exit 1; }
+          # The icon a Pro-size iPhone draws (180 px) is only in Assets.car. A loose copy beside it, and
+          # named in Info.plist, is what iOS falls back on when it can't read the catalog's: one
+          # install came out with the blank placeholder (Dec 25 2026).
+          ICONS="$XC_DIR/Assets.xcassets/AppIcon.appiconset"
+          for n in 2 3; do cp "$ICONS/AppIcon-60x60@${n}x.png" "$APP/AppIcon60x60@${n}x.png"; done
+          cp "$ICONS/AppIcon-40x40@3x.png" "$APP/AppIcon40x40@3x.png"
+          cp "$ICONS/AppIcon-29x29@3x.png" "$APP/AppIcon29x29@3x.png"
+          plutil -replace CFBundleIcons -json '{"CFBundlePrimaryIcon":{"CFBundleIconFiles":["AppIcon29x29","AppIcon40x40","AppIcon60x60"],"CFBundleIconName":"AppIcon"}}' "$APP/Info.plist"
+          sips -g pixelWidth "$APP/AppIcon60x60@3x.png" | grep -q "pixelWidth: 180"
+          test "$(plutil -extract CFBundleVersion raw "$APP/Info.plist")" = "$GITHUB_RUN_NUMBER"
           mkdir -p "$RUNNER_TEMP/ipa/Payload"
           ditto "$APP" "$RUNNER_TEMP/ipa/Payload/FOF Music.app"
           (cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/out/FOFMusic.ipa" Payload)
