@@ -1,0 +1,10 @@
+[package]
+name = "tempo"
+version = "0.1.0"
+edition = "2021"
+description = "How fast and how lively a song is, from the first minute of its AAC stream."
+
+[dependencies]
+symphonia = { version = "0.5", default-features = false, features = ["aac", "isomp4"] }
+rustfft = "6"
+

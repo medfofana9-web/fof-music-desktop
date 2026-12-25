@@ -187,6 +187,36 @@ export async function mockInvoke(cmd: string, args: Record<string, Any>): Promis
 			return { title: 'Golden Hour', artist: 'Nova Reyes', album: 'Afterglow' };
 		case 'listen_cancel':
 			return null;
+		case 'flow_known':
+			if ((window as Any).__noflow) throw 'Command flow_known not found';
+			return Object.fromEntries((args.ids as string[]).filter((i) => (window as Any).__traits?.[i]).map((i) => [i, (window as Any).__traits[i]]));
+		case 'flow_measure': {
+			const w = window as Any;
+			const turn = (w.__flowTurn = (w.__flowTurn ?? 0) + 1);
+			(async () => {
+				for (const id of args.ids as string[]) {
+					await new Promise((r) => setTimeout(r, w.__flowPace ?? 60));
+					if (w.__flowTurn !== turn) return;
+					const h = [...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 997, 7);
+					(w.__traits ??= {})[id] = { bpm: 78 + (h % 78), sure: 0.4, energy: ((h * 7) % 100) / 100 };
+					emit('flow-song', { videoId: id, traits: w.__traits[id] });
+				}
+				if (args.ids.length) emit('flow-done', null);
+			})();
+			return null;
+		}
+		case 'flow_set':
+			(window as Any).__flow = args.on;
+			return null;
+		case 'flow_order': {
+			(window as Any).__orders = [...((window as Any).__orders ?? []), args.ids];
+			if (!queueState) return null;
+			const at = queueState.currentIndex + 1;
+			const rest = queueState.items.slice(at).sort((a: Any, b: Any) => args.ids.indexOf(a.video_id) - args.ids.indexOf(b.video_id));
+			queueState = { ...queueState, items: [...queueState.items.slice(0, at), ...rest] };
+			emit('queue-changed', queueState);
+			return null;
+		}
 		case 'start_radio': {
 			const w = window as Any;
 			(w.__radios ??= []).push(args);

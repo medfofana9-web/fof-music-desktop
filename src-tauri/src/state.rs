@@ -81,6 +81,8 @@ pub struct AppState {
     /// (#694). Read by [`Self::apply_crossfade`], and by `hear` so editing time stays out of the
     /// stats. The setting itself is never written.
     crossfade_hold: AtomicBool,
+    /// A DJ Flow is what plays: songs overlap for longer, and also with crossfade switched off.
+    flow: AtomicBool,
     /// One [`Self::apply_crossfade`] at a time. Each reads its inputs (the hold, the room, the
     /// setting) inside its turn, so the last one to write is also the last one to read.
     crossfade_apply: Mutex<()>,
@@ -796,6 +798,7 @@ impl AppState {
             queue: Mutex::new(QueueState::default()),
             playback_effects: Mutex::new(()),
             crossfade_hold: AtomicBool::new(false),
+            flow: AtomicBool::new(false),
             crossfade_apply: Mutex::new(()),
             auth: tokio::sync::Mutex::default(),
             reload_mutex: tokio::sync::Mutex::default(),
@@ -5725,7 +5728,13 @@ impl AppState {
     pub async fn apply_crossfade(self: &Arc<Self>) -> bool {
         let _turn = self.crossfade_apply.lock().await;
         let held = self.crossfade_hold.load(Ordering::SeqCst) || self.lt.in_room().await;
-        let secs = if held { None } else { saved_crossfade(&self.db) };
+        let secs = if held {
+            None
+        } else if self.flow.load(Ordering::SeqCst) {
+            Some(crate::flow::BLEND_SECS)
+        } else {
+            saved_crossfade(&self.db)
+        };
         // On a flip, the next track was primed (or refused) for the other mode. Turning it off
         // drops the idle deck's preload while `lookahead_loaded` still names that track, so at
         // EOF `on_track_ended` takes it as primed and trusts `is_idle()`, which can still read
@@ -5746,6 +5755,41 @@ impl AppState {
         let me = self.clone();
         tauri::async_runtime::spawn(async move { me.prime_lookahead(gen).await });
         true
+    }
+
+    /// DJ Flow on or off (flow.rs). Session only.
+    pub async fn set_flow(self: &Arc<Self>, on: bool) {
+        if self.flow.swap(on, Ordering::SeqCst) != on {
+            self.apply_crossfade().await;
+        }
+    }
+
+    /// Put what comes after the playing song in the order of `ids` (DJ Flow, once more songs have
+    /// been measured). Not in a room or on another device: that queue isn't only ours to shuffle.
+    pub async fn order_upcoming(self: &Arc<Self>, ids: &[String]) {
+        if self.link.linked() || self.lt.in_room().await {
+            return;
+        }
+        let stale = {
+            let mut q = self.queue.lock().await;
+            let first = q.current + 1;
+            if first >= q.items.len() {
+                return;
+            }
+            let before = q.items[first].video_id.clone();
+            crate::flow::reorder(&mut q.items[first..], ids, |i| &i.video_id);
+            let stale = q.lookahead_loaded.is_some() && before != q.items[first].video_id;
+            if stale {
+                q.lookahead_loaded = None;
+                let _ = self.player.clear_playlist();
+            }
+            stale
+        };
+        self.emit_queue().await;
+        self.persist_queue().await;
+        if stale {
+            self.prime_lookahead(self.generation.load(Ordering::SeqCst)).await;
+        }
     }
 
     /// The lyric editor's or /review's hold on crossfade (#694). Session only.
@@ -6981,6 +7025,7 @@ fn track_to_song(t: &Track) -> SongItem {
         explicit: false,
         // Same: no menu came with a mirrored row, so there is no library token to offer.
         library: None,
+        unavailable: false,
     }
 }
 

@@ -258,6 +258,8 @@ pub enum AudioQuality {
     Low,
     /// Desktop has no metered-network concept → treat AUTO as "prefer HIGH" (context/12).
     Auto,
+    /// AAC in MP4 whatever else is on offer: DJ Flow measures a song's speed and reads only that.
+    Aac,
 }
 
 /// The rendition of a live HLS master playlist to hand mpv (#424), so it opens one and none of
@@ -339,6 +341,9 @@ pub fn find_format(data: &StreamingData, quality: AudioQuality) -> Option<&Forma
             audio.retain(|f| f.itag != 139);
         }
     }
+    if quality == AudioQuality::Aac {
+        audio.retain(|f| f.mime_type.contains("mp4a"));
+    }
     if audio.is_empty() {
         return None;
     }
@@ -347,7 +352,7 @@ pub fn find_format(data: &StreamingData, quality: AudioQuality) -> Option<&Forma
     let original: Vec<&Format> = audio.iter().copied().filter(|f| f.is_original()).collect();
     let audio = if original.is_empty() { audio } else { original };
     match quality {
-        AudioQuality::High | AudioQuality::Auto => audio.into_iter().max_by(|a, b| {
+        AudioQuality::High | AudioQuality::Auto | AudioQuality::Aac => audio.into_iter().max_by(|a, b| {
             a.quality_rank()
                 .cmp(&b.quality_rank())
                 .then(a.audio_channels.unwrap_or(2).cmp(&b.audio_channels.unwrap_or(2)))

@@ -55,6 +55,7 @@ mod preview;
 mod romanize;
 mod session;
 #[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+mod flow;
 mod songlength;
 mod spotify;
 mod state;
@@ -1716,6 +1717,10 @@ pub fn run() {
             commands::song,
             commands::play,
             commands::warm,
+            commands::flow_known,
+            commands::flow_measure,
+            commands::flow_set,
+            commands::flow_order,
             commands::play_index,
             commands::switch_version,
             commands::remove_from_queue,

@@ -388,6 +388,15 @@ export interface ArtistPage {
  *  before it could (iPhone 19, Mac 78). */
 export const warm = (items: { video_id: string; duration?: string }[]) =>
 	invoke<void>('warm', { items: items.map((i) => ({ id: i.video_id, duration: i.duration ?? null })) }).catch(() => {});
+/** DJ Flow (src-tauri/src/flow.rs): speed and energy of the songs already measured. Rejects on an
+ *  app from before iPhone 21, which is how the UI knows to keep the switch away. */
+export const flowKnown = (ids: string[]) => invoke<Record<string, { bpm: number; sure: number; energy: number }>>('flow_known', { ids });
+/** Measure the rest in the background; `flow-song` after each, `flow-done` at the end. [] stops. */
+export const flowMeasure = (ids: string[]) => invoke<void>('flow_measure', { ids });
+/** The long blend between songs, while a flow plays. */
+export const flowSet = (on: boolean) => invoke<void>('flow_set', { on });
+/** Put what comes after the playing song in this order. */
+export const flowOrder = (ids: string[]) => invoke<void>('flow_order', { ids });
 export const search = (query: string, recordHistory = false) =>
 	invoke<SongItem[]>('search', { query, recordHistory });
 /** Video uploads only: covers, live sets and remixes with no official release. Empty when the

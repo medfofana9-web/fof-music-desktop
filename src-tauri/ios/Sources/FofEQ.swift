@@ -21,8 +21,17 @@ enum FofEQ {
                 version: kMTAudioProcessingTapCallbacksVersion_0,
                 clientInfo: UnsafeMutableRawPointer(Unmanaged.passRetained(ctx).toOpaque()),
                 init: tapInit, finalize: tapFinalize, prepare: tapPrepare, unprepare: nil, process: tapProcess)
+            // Xcode 26 hands the tap over as a managed object, the ones before as an unmanaged one.
+            #if compiler(>=6.2)
+            var made: MTAudioProcessingTap?
+            let status = MTAudioProcessingTapCreate(kCFAllocatorDefault, &cb, kMTAudioProcessingTapCreationFlag_PostEffects, &made)
+            let tapped = made
+            #else
             var made: Unmanaged<MTAudioProcessingTap>?
-            guard MTAudioProcessingTapCreate(kCFAllocatorDefault, &cb, kMTAudioProcessingTapCreationFlag_PostEffects, &made) == noErr, let tap = made?.takeRetainedValue() else {
+            let status = MTAudioProcessingTapCreate(kCFAllocatorDefault, &cb, kMTAudioProcessingTapCreationFlag_PostEffects, &made)
+            let tapped = made?.takeRetainedValue()
+            #endif
+            guard status == noErr, let tap = tapped else {
                 Unmanaged<TapContext>.fromOpaque(cb.clientInfo!).release(); return
             }
             let params = AVMutableAudioMixInputParameters(track: track)

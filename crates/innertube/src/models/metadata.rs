@@ -128,6 +128,9 @@ pub struct SongItem {
     /// files, On Repeat), where there is nothing to send.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub library: Option<LibraryToggle>,
+    /// YouTube draws the row grey: it is in the list and will not play (Playlist Tune-Up).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unavailable: bool,
 }
 
 /// One stretch of a song that plays in both versions: `start_ms` into this one, `twin_start_ms`
@@ -674,7 +677,14 @@ pub(crate) fn parse_list_item(node: &Value) -> Option<SongItem> {
         is_episode: is_episode_row(node),
         explicit: is_explicit(node),
         library: library_toggle(node),
+        unavailable: greyed_out(node),
     })
+}
+
+/// A row YouTube Music shows greyed out: taken down, or not for this account or country.
+fn greyed_out(node: &Value) -> bool {
+    node.get("musicItemRendererDisplayPolicy").and_then(Value::as_str)
+        == Some("MUSIC_ITEM_RENDERER_DISPLAY_POLICY_GREY_OUT")
 }
 
 /// When a playlist row went into its playlist: `playlistItemData.voteSortValue`, unix seconds.
@@ -709,6 +719,7 @@ pub(crate) fn parse_episode_item(node: &Value) -> Option<SongItem> {
         is_video: false,
         is_episode: true,
         library: library_toggle(node),
+        unavailable: greyed_out(node),
         ..Default::default()
     })
 }
@@ -1071,6 +1082,7 @@ fn parse_panel_video(node: &Value) -> Option<SongItem> {
         // flag up for free if YouTube ever adds one.
         explicit: is_explicit(node),
         library: library_toggle(node),
+        unavailable: greyed_out(node),
     })
 }
 

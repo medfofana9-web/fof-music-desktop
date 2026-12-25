@@ -217,6 +217,11 @@ jobs:
           $PB -c "Add :NSAppTransportSecurity:NSAllowsArbitraryLoadsForMedia bool true" "$PLIST"
           $PB -c "Add :UIStatusBarStyle string UIStatusBarStyleLightContent" "$PLIST" 2>/dev/null || true
           $PB -c "Add :ITSAppUsesNonExemptEncryption bool false" "$PLIST" 2>/dev/null || true
+          # Built with Xcode 26 the system would restyle the native controls; the app keeps its own look.
+          $PB -c "Add :UIDesignRequiresCompatibility bool true" "$PLIST" 2>/dev/null || true
+          # Every build its own number. With the same one twice, iOS can keep the old app's icon record
+          # and draw the blank placeholder after an install (Dec 25 2026).
+          $PB -c "Set :CFBundleVersion $GITHUB_RUN_NUMBER" "$PLIST" 2>/dev/null || $PB -c "Add :CFBundleVersion string $GITHUB_RUN_NUMBER" "$PLIST"
           # Dark like the Mac app, whatever the phone's own appearance setting is.
           $PB -c "Delete :UIUserInterfaceStyle" "$PLIST" 2>/dev/null || true
           $PB -c "Add :UIUserInterfaceStyle string Dark" "$PLIST"
@@ -253,7 +258,7 @@ jobs:
           UDID="$(xcrun simctl list devices available -j | python3 -c '
           import json, sys
           devs = [d for rt, ds in json.load(sys.stdin)["devices"].items() if "iOS" in rt for d in ds]
-          pick = next((d for want in ("iPhone 16 Pro Max", "iPhone 16 Pro", "iPhone 16") for d in devs if d["name"] == want), None)
+          pick = next((d for want in ("iPhone 16 Pro Max", "iPhone 17 Pro Max", "iPhone 17 Pro", "iPhone 16 Pro", "iPhone 16") for d in devs if d["name"] == want), None)
           pick = pick or next(d for d in devs if d["name"].startswith("iPhone"))
           print(pick["udid"]); print(pick["name"], file=sys.stderr)')"
           echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
@@ -466,6 +471,17 @@ jobs:
           echo "built $APP"
           ID="$(plutil -extract CFBundleIdentifier raw "$APP/Info.plist")"
           [ "$ID" = "$BUNDLE_ID" ] || { echo "::error::bundle id is $ID, not $BUNDLE_ID"; exit 1; }
+          # The icon as plain files named in Info.plist, and no CFBundleIconName, so the Home Screen does
+          # not go to Assets.car for it: after b20 that came out as the blank placeholder and stayed so
+          # through a restart (Dec 25 2026).
+          icon() { sips -s format png -z "$2" "$2" "$GITHUB_WORKSPACE/branding/icons/ios-icon.png" --out "$APP/FOFIcon$1.png" >/dev/null; }
+          for s in 20 29 40 60; do for x in 2 3; do icon "${s}x${s}@${x}x" $((s * x)); done; done
+          for s in 20 29 40 76; do icon "${s}x${s}~ipad" "$s"; icon "${s}x${s}@2x~ipad" $((s * 2)); done
+          icon "83.5x83.5@2x~ipad" 167
+          plutil -replace CFBundleIcons -json '{"CFBundlePrimaryIcon":{"CFBundleIconFiles":["FOFIcon20x20","FOFIcon29x29","FOFIcon40x40","FOFIcon60x60"]}}' "$APP/Info.plist"
+          plutil -replace 'CFBundleIcons~ipad' -json '{"CFBundlePrimaryIcon":{"CFBundleIconFiles":["FOFIcon20x20","FOFIcon29x29","FOFIcon40x40","FOFIcon76x76","FOFIcon83.5x83.5"]}}' "$APP/Info.plist"
+          sips -g pixelWidth "$APP/FOFIcon60x60@3x.png" | grep -q "pixelWidth: 180"
+          test "$(plutil -extract CFBundleVersion raw "$APP/Info.plist")" = "$GITHUB_RUN_NUMBER"
           mkdir -p "$RUNNER_TEMP/ipa/Payload"
           ditto "$APP" "$RUNNER_TEMP/ipa/Payload/FOF Music.app"
           (cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/out/FOFMusic.ipa" Payload)
