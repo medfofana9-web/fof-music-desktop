@@ -70,8 +70,8 @@
 	function onType(e: Event & { currentTarget: HTMLInputElement }) {
 		clearTimeout(debounce);
 		const q = e.currentTarget.value.trim();
-		// An answer to what was typed before must not land under what is typed now.
-		if (q !== loadedFor) loadedFor = '';
+		// Invalidate immediately, not after the debounce: an older answer must never win.
+		if (q !== loadedFor) { loadedFor = ''; active = -1; }
 		if (q.length < 2) {
 			close();
 			return;

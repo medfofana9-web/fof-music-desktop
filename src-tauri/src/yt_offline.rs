@@ -36,11 +36,9 @@ pub const MAX_ATTEMPTS: u32 = 5;
 
 static DIR: OnceLock<PathBuf> = OnceLock::new();
 static INDEX: Mutex<Option<Index>> = Mutex::new(None);
+static SAVE_LOCK: Mutex<()> = Mutex::new(());
+static BAD_COPIES: Mutex<Option<HashSet<String>>> = Mutex::new(None);
 static ACTIVE: Mutex<Option<HashSet<String>>> = Mutex::new(None);
-/// One save at a time: every writer goes through the same temp file.
-static SAVING: Mutex<()> = Mutex::new(());
-/// Files that would not play, passed over until they have been downloaded again.
-static BAD: Mutex<Option<HashSet<String>>> = Mutex::new(None);
 static WAKE: OnceLock<tokio::sync::Notify> = OnceLock::new();
 static WAITING: Mutex<&'static str> = Mutex::new("");
 static STARTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -71,25 +69,25 @@ const EXTS: [&str; 3] = ["m4a", "mp3", "aac"];
 
 /// The verified file for `video_id`, when there is one. Cheap: at most three `stat`s, no index.
 pub fn local_copy(video_id: &str) -> Option<PathBuf> {
-    if !is_video_id(video_id) || BAD.lock().unwrap().as_ref().is_some_and(|b| b.contains(video_id)) {
+    if BAD_COPIES.lock().ok().is_some_and(|m| m.as_ref().is_some_and(|ids| ids.contains(video_id))) { return None; }
+    if !is_video_id(video_id) {
         return None;
     }
     let d = dir()?;
     EXTS.iter().map(|e| d.join(format!("{video_id}.{e}"))).find(|p| file_len(p) > 0)
 }
 
-/// The file for `video_id` would not play: pass it over and download it again. The file itself stays
-/// until the new one replaces it.
+/// Bypass a rejected local file for this session without deleting or replacing it.
 pub fn reject_local_copy(video_id: &str, app: &AppHandle) {
-    BAD.lock().unwrap().get_or_insert_with(HashSet::new).insert(video_id.to_owned());
+    if let Ok(mut bad) = BAD_COPIES.lock() { bad.get_or_insert_with(HashSet::new).insert(video_id.to_owned()); }
     with(|ix| {
         if let Some(t) = ix.tracks.get_mut(video_id) {
-            t.status = Status::Queued;
-            t.attempts = 0;
-            t.retry_at = 0;
+            t.status = Status::Failed;
+            t.error = "Local copy could not play; retry download".into();
         }
     });
-    after_change(app);
+    save();
+    changed(app);
 }
 
 /// The song's length in seconds as YouTube stated it when it was downloaded ("341", or "5:41" when the library queued it), for a play from
@@ -108,9 +106,8 @@ fn now() -> i64 {
 
 fn load() -> Index {
     let Some(d) = dir() else { return Index::default() };
-    let mut ix: Index = std::fs::read_to_string(d.join("index.json"))
-        .ok()
-        .and_then(|s| serde_json::from_str(&s).ok())
+    let mut ix: Index = ["index.json", "index.pre-recovery.json"].iter()
+        .find_map(|name| std::fs::read_to_string(d.join(name)).ok().and_then(|s| serde_json::from_str(&s).ok()))
         .unwrap_or_default();
     // The files are the truth: a song whose file went missing is queued again, a file the index
     // never recorded as done (the app quit between rename and save) is done.
@@ -140,15 +137,23 @@ fn with<R>(f: impl FnOnce(&mut Index) -> R) -> R {
 
 fn save() {
     let Some(d) = dir() else { return };
-    let _one = SAVING.lock().unwrap_or_else(|e| e.into_inner());
-    // Never write an empty index over a good one.
+    // Every writer shares the same temp file. Serialize the complete save, not just the snapshot.
+    let _guard = SAVE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let Ok(json) = with(|ix| serde_json::to_vec(ix)) else { return };
-    if std::fs::create_dir_all(d).is_err() {
-        return;
+    if std::fs::create_dir_all(d).is_err() { return; }
+    let current = d.join("index.json");
+    let backup = d.join("index.pre-recovery.json");
+    // Keep the first valid pre-repair index; a later partial sync cannot overwrite it.
+    if !backup.exists() {
+        if let Ok(previous) = std::fs::read(&current) {
+            if serde_json::from_slice::<Index>(&previous).is_ok() {
+                if std::fs::write(&backup, previous).is_err() { return; }
+            }
+        }
     }
     let tmp = d.join("index.json.tmp");
     if std::fs::write(&tmp, json).is_ok() {
-        let _ = std::fs::rename(tmp, d.join("index.json"));
+        let _ = std::fs::rename(tmp, current);
     }
 }
 
@@ -418,10 +423,14 @@ async fn fetch(app: &AppHandle, id: &str) -> Result<Done, Fail> {
         let _ = tokio::fs::remove_file(&part).await;
         return Err(Fail::Gone);
     }
-    tokio::fs::rename(&part, d.join(format!("{id}.{ext}"))).await.map_err(|e| Fail::Hard(e.to_string()))?;
-    if let Some(bad) = BAD.lock().unwrap().as_mut() {
-        bad.remove(id);
+    let target = d.join(format!("{id}.{ext}"));
+    // Retain the prior bytes before replacing a rejected download.
+    if file_len(&target) > 0 {
+        let backup = d.join(format!("{id}.{ext}.recovery-{}", now()));
+        tokio::fs::copy(&target, &backup).await.map_err(|e| Fail::Hard(e.to_string()))?;
     }
+    tokio::fs::rename(&part, &target).await.map_err(|e| Fail::Hard(e.to_string()))?;
+    if let Ok(mut bad) = BAD_COPIES.lock() { if let Some(ids) = bad.as_mut() { ids.remove(id); } }
     let _ = app.emit("yt-offline-progress", serde_json::json!({ "videoId": id, "done": total, "total": total }));
     // Artwork, best effort: the index's thumbnail (the list it came from) or the player's.
     let thumb = with(|ix| ix.tracks.get(id).map(|t| t.meta.thumbnail.clone())).filter(|s| !s.is_empty()).unwrap_or_else(|| meta.thumbnail.clone());
@@ -578,6 +587,9 @@ pub async fn yt_offline_keep(
 /// Returns false when the list is not kept.
 #[tauri::command]
 pub async fn yt_offline_added(app: AppHandle, id: String, tracks: Vec<TrackMeta>) -> Result<bool, String> {
+    // A legacy, device-wide liked list cannot establish the signed-in owner's identity.
+    // Keep its bytes and membership untouched; the scoped UI uses yt_offline_keep instead.
+    if id == "LM" { return Ok(false); }
     let kept = with(|ix| ix.add_to_collection(&id, &tracks, now())).is_some();
     if kept {
         after_change(&app);
@@ -594,17 +606,12 @@ pub async fn yt_offline_drop(app: AppHandle, id: String) -> Result<(), String> {
     Ok(())
 }
 
-/// After a complete library pass: the automatic collections that are not in the library anymore.
+/// Compatibility for earlier UIs. A browse result, even a complete one, is not authorization
+/// to remove downloads. Only the explicit Remove download commands can remove existing files.
 #[tauri::command]
 pub async fn yt_offline_prune(app: AppHandle, keep: Vec<String>) -> Result<usize, String> {
-    let gone = with(|ix| {
-        let stale: Vec<String> = ix.collections.values().filter(|c| c.auto && !keep.contains(&c.id)).map(|c| c.id.clone()).collect();
-        stale.iter().flat_map(|id| ix.drop_collection(id)).collect::<Vec<_>>()
-    });
-    let n = gone.len();
-    delete_files(&gone);
-    after_change(&app);
-    Ok(n)
+    let _ = (app, keep);
+    Ok(0)
 }
 
 /// "Remove download" on songs.

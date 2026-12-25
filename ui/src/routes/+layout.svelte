@@ -237,13 +237,14 @@
 		// iPhone only: FOF's own features keep your place in spoken word, run a verse-by-verse
 		// recitation on into the next surah, and keep downloads going (src/lib/fof/). The Mac
 		// opens these features in the web app's window, as before.
+		// Keep liked songs on supported native devices: Mac and iPhone share this queue.
+		void import('$lib/fof/ytOffline.svelte').then(y => y.startYtOffline());
 		if (platform.isPhone)
-			void Promise.all([import('$lib/fof/spoken.svelte'), import('$lib/fof/quran-state.svelte'), import('$lib/fof/offline.svelte'), import('$lib/fof/ytOffline.svelte')]).then(
-				([s, q, o, y]) => {
+			void Promise.all([import('$lib/fof/spoken.svelte'), import('$lib/fof/quran-state.svelte'), import('$lib/fof/offline.svelte')]).then(
+				([s, q, o]) => {
 					s.startTracker();
 					q.startQuranFollow();
 					o.startOffline();
-					y.startYtOffline();
 				}
 			);
 		void import('$lib/uiOta').then((m) => m.startUiOta());

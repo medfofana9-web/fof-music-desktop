@@ -48,10 +48,10 @@
 		aria-label={placeholder}
 		{onfocus}
 		autocomplete="off"
-		spellcheck={platform.isPhone ? false : undefined}
-		autocapitalize={platform.isPhone ? 'off' : undefined}
-		autocorrect={platform.isPhone ? 'off' : undefined}
-		enterkeyhint={platform.isPhone ? 'search' : undefined}
+		spellcheck={false}
+		autocapitalize="off"
+		autocorrect="off"
+		enterkeyhint="search"
 		class="w-48 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
 		onkeydown={(e) => {
 			if (e.key === 'Escape') value = '';

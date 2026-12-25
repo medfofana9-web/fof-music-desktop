@@ -1,7 +1,8 @@
 import {createClient} from '@supabase/supabase-js';
 import {invoke} from '@tauri-apps/api/core';
 import {songs,type CloudTrack,type Saved} from './fof-library';
-import {playback,toast} from './player.svelte';
+import {auth,playback,toast} from './player.svelte';
+import {mirrorWriteAllowed,verifiedYoutubeAccount} from './library-recovery';
 import * as api from './api';
 import {connect,newCode} from './fof-connect.js';
 
@@ -16,7 +17,7 @@ export async function sendReports(rows:object[]){
 export const library=$state({owner:'',email:'',busy:false,error:'',code:'',online:false,lastSeen:0});
 class Items { songs=$state.raw<CloudTrack[]>([]); lists=$state.raw<{id:string;name:string;keys:string[]}[]>([]); }
 export const data=new Items();
-let revision=0;
+let revision=0, ownerEpoch=0;
 async function rows(table:string,user:string){
 	const out:Saved[]=[];
 	for(;;){
@@ -42,7 +43,7 @@ client.auth.onAuthStateChange((_event,session)=>{
 	const owner=session?.user.id||'';
 	const changed=owner!==library.owner;
 	if(changed){
-		revision++; disconnect(); library.owner=owner; library.email=session?.user.email||'';
+		revision++; ownerEpoch++; disconnect(); library.owner=owner; library.email=session?.user.email||'';
         phone.status="";phone.auto=false;if(owner)setTimeout(resumePhone,1800);
 		data.songs=[];data.lists=[];library.busy=!!owner;
 		if(!owner&&playback.now?.videoId.startsWith('FOF:')&&!playback.paused)void api.togglePause();
@@ -109,22 +110,26 @@ export function extras(){void invoke('open_fof_library').catch(()=>toast.error('
 export const phone=$state({busy:false,status:'',auto:false});
 const phoneKey=(user:string)=>'fof-mirror-v1-'+user;
 async function channelKey(){
- const a=await api.getAccount();
- if(!a.signedIn||a.selectionRequired)return '';
- return a.channelId||a.handle||a.email||'';
+ return verifiedYoutubeAccount(await api.getAccount()) ?? '';
 }
 export async function syncPhone(automatic=false){
  const owner=library.owner;
  if(!owner||phone.busy)return;
  phone.busy=true;
- const valid=()=>owner===library.owner;
+ const fofEpoch=ownerEpoch, ytEpoch=auth.epoch;
+ const valid=()=>owner===library.owner && fofEpoch===ownerEpoch && ytEpoch===auth.epoch;
  try{
   const account=await channelKey();
-  if(!account){phone.status='Sign in to YouTube Music in the main Mac window first.';return;}
+  if(!valid())return;
+  if(!account){phone.status='Confirm your YouTube Music channel in the main Mac window first.';return;}
   if(automatic&&localStorage.getItem(phoneKey(owner))!==account){phone.status='Select Sync to phone to confirm this YouTube Music account.';return;}
   const {phoneLibrary}=await import('./phone-library');
   const snapshot=await phoneLibrary(s=>{if(valid())phone.status=s;},valid);
-  if(!valid()||await channelKey()!==account)throw Error();
+  if(!valid()||await channelKey()!==account||!valid())throw Error('Account changed');
+  if(!mirrorWriteAllowed(snapshot.skipped,valid())){
+   if(valid())phone.status='Sync incomplete. Existing cloud library was not replaced. Try again.';
+   return;
+  }
   phone.status='Saving to your private FOF account…';
   const result=await client.storage.from('music').upload(owner+'/sync/youtube.json',new Blob([JSON.stringify(snapshot)],{type:'application/json'}),{upsert:true,cacheControl:'0',contentType:'application/json'});
   if(result.error)throw result.error;
@@ -143,6 +148,12 @@ export async function stopPhone(){
  phone.status='Sync off. Cloud copy removed.';
  }catch{phone.status='Sync off. Could not remove cloud copy. Try again.';}
  finally{phone.busy=false;}
+}
+let mirrorTimer: ReturnType<typeof setTimeout> | undefined;
+export function schedulePhoneSync(){
+ if (!phone.auto || !library.owner) return;
+ clearTimeout(mirrorTimer);
+ mirrorTimer=setTimeout(()=>{ if(phone.auto && library.owner) void syncPhone(true); }, 8000);
 }
 function resumePhone(){
  const owner=library.owner;if(!owner)return;

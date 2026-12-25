@@ -1,7 +1,5 @@
-// One row per song in Library ▸ Songs: the same song hearted twice (the album track and its music
-// video, an "Official Audio" upload) shows once. Two different songs must never share a key: the
-// first version of this kept only a-z and 0-9, so every Arabic title by one reciter came out as the
-// same empty string and all but one of them vanished from the library.
+// The title/artist key is for grouping or display only: it is not recording identity.
+import { mergeSongRows } from './library-recovery.ts';
 type Row = { video_id: string; title: string; artists: string; duration?: string | null };
 
 /** The words YouTube adds to another upload of the same recording. */
@@ -16,23 +14,7 @@ export function songKey(s: Row): string {
 	return title && artist ? `${title}|${artist}` : '';
 }
 
-const seconds = (d?: string | null) => (d ?? '').split(':').reduce((n, p) => n * 60 + (Number(p) || 0), 0);
-
-/** The first copy of each song. A copy more than 20 s longer or shorter is another recording (a live
- *  cut, an extended mix, another reading of the same surah) and stays. */
+// Exact provider identity is the only safe deduplication rule for a recovery library.
 export function uniqueSongs<T extends Row>(list: readonly T[]): T[] {
-	const ids = new Set<string>();
-	const byKey = new Map<string, number[]>();
-	return list.filter((s) => {
-		if (ids.has(s.video_id)) return false;
-		ids.add(s.video_id);
-		const key = songKey(s);
-		if (!key) return true;
-		const len = seconds(s.duration);
-		const kept = byKey.get(key);
-		if (!kept) return byKey.set(key, [len]), true;
-		if (kept.some((k) => !k || !len || Math.abs(k - len) <= 20)) return false;
-		kept.push(len);
-		return true;
-	});
+	return mergeSongRows([...list]);
 }

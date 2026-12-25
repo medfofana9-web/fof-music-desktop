@@ -1067,6 +1067,7 @@ export const rate = (videoId: string, rating: Rating) => invoke<void>('rate', { 
 export const libraryHooks: {
 	added?: (listId: string, song: SongItem) => void;
 	saved?: (playlistId: string) => void;
+	generation?: () => number;
 } = {};
 /** What `addToPlaylist` rejects with when the playlist belongs to someone else. */
 export const PLAYLIST_NOT_EDITABLE = 'not_editable';
@@ -1125,10 +1126,12 @@ export const subscribe = (channelId: string, subscribed: boolean) =>
  *  `.remove_token`; YouTube mints them per row, so they come from the list the song was shown in. */
 export const setSongSaved = (token: string) => invoke<void>('set_song_saved', { token });
 /** Save an album to the library (or remove it). `playlistId` is `AlbumPage.playlistId`. */
-export const setAlbumSaved = (playlistId: string, saved: boolean) =>
-	invoke<void>('set_album_saved', { playlistId, saved }).then(() => {
-		if (saved) libraryHooks.saved?.(playlistId);
+export const setAlbumSaved = (playlistId: string, saved: boolean) => {
+	const generation=libraryHooks.generation?.();
+	return invoke<void>('set_album_saved', { playlistId, saved }).then(() => {
+		if (saved && generation===libraryHooks.generation?.()) libraryHooks.saved?.(playlistId);
 	});
+};
 
 // --- Spotify import (spotify.rs, import.rs, #375) ----------------------------------------------
 // Rejections are short codes (`private`, `busy`, ...) worded by `importError` in import.svelte.ts.

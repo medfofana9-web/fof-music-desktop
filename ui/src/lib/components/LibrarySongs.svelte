@@ -6,7 +6,7 @@
 	// `FEmusic_library_privately_owned_tracks` is Uploads ▸ Songs. Both browse like any other
 	// playlist, so this reads them through `get_playlist` and the Rust side gains nothing.
 	// What pins that: `library_songs_browse_returns_tracks` in crates/innertube/tests/live_smoke.rs.
-	import { onDestroy, onMount } from 'svelte';
+	import { onMount } from 'svelte';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import {
 		ShuffleIcon
@@ -19,6 +19,7 @@
 	import ErrorState from './ErrorState.svelte';
 	import * as api from '$lib/api';
 	import type { SongItem } from '$lib/api';
+	import { mergeSongRows, nextPage } from '$lib/library-recovery';
 	import { getCached, putCached, LIBRARY_SONGS_KEY } from '$lib/pagecache';
 	import {
 		openAddToPlaylist,
@@ -28,7 +29,6 @@
 		songLibraryRemoval,
 		libraryLikeChanges
 	} from '$lib/player.svelte';
-	import { uniqueSongs } from '$lib/samesong';
 	import { t } from '$lib/i18n.svelte';
 	import { platform } from '$lib/platform.svelte';
 
@@ -57,8 +57,8 @@
 	// that isn't liked, each song once. Liked Music opens here too. `phase` is which of the two the
 	// pager is walking; Uploads stays its own list.
 	let phase = $state<'liked' | 'saved'>('liked');
-	// More to come: another page of the list being read, or the saved songs still to open after it.
-	const incomplete = $derived(!!token || (!uploads && phase === 'liked'));
+	const pendingSaved = $derived(!uploads && phase === 'liked' && !token);
+	const incomplete = $derived(!!token || pendingSaved);
 	type Sort = 'recent' | 'title' | 'artist';
 	let sort = $state<Sort>('recent');
 	let loading = $state(true);
@@ -79,16 +79,13 @@
 	// a few thousand rows is well under a millisecond.
 	let query = $state('');
 	const filtering = $derived(!!query.trim());
-	// The walk below starts when the box takes focus, not on the first keystroke, so it runs while
-	// the query is still being typed (#316).
-	let searchOpened = $state(false);
+	// The walk below starts immediately, not on the first keystroke, so the library and
+	// search can include every continuation.
+	// Different recordings (even identically titled ones) are different songs. Never discard them.
+	const distinct = $derived(uploads ? songs : mergeSongRows(
+		Object.values(libraryLikeChanges).filter((row): row is SongItem => row !== null).reverse().map(row => ({...row, ...songs.find(s => s.video_id === row.video_id), rating: 'like' as const})), songs
+	));
 	const byKey = (s: SongItem) => (sort === 'artist' ? s.artists : s.title).trim().toLowerCase();
-	// One row per song (samesong.ts). A song hearted a moment ago leads the list before YouTube's own
-	// answer has it.
-	const justLiked = $derived(
-		Object.values(libraryLikeChanges).filter((row) => !songs.some((s) => s.video_id === row.video_id)).reverse()
-	);
-	const distinct = $derived(uploads ? songs : uniqueSongs([...justLiked, ...songs]));
 	const sorted = $derived(
 		sort === 'recent' ? distinct : [...distinct].sort((a, b) => byKey(a).localeCompare(byKey(b)))
 	);
@@ -118,7 +115,7 @@
 	// filter walks every page), and say so while that walk is still running.
 	const line = $derived(
 		filtering
-			? incomplete && !moreError
+			? incomplete || moreError
 				? t('library.matching_songs_so_far', { count: shownSongs.length.toLocaleString() })
 				: t('library.matching_songs', { count: shownSongs.length.toLocaleString() })
 			: uploads
@@ -131,6 +128,7 @@
 	// library", so it has no business landing in recents or the sidebar's last-played order.
 	const SOURCE = $derived(uploads ? 'Your uploads' : 'Your songs');
 
+	let alive = true;
 	onMount(() => {
 		const cached = getCached<Cached>(KEY);
 		if (cached) {
@@ -138,13 +136,12 @@
 			token = cached.continuation;
 			phase = cached.phase ?? 'liked';
 			loading = false;
-			return;
-		}
-		load();
+		} else load();
+		return () => { alive = false; };
 	});
 
 	function cache() {
-		putCached(KEY, { items: songs, continuation: token, phase } satisfies Cached);
+		if (alive) putCached(KEY, { items: songs, continuation: token, phase } satisfies Cached);
 	}
 
 	async function load() {
@@ -153,12 +150,14 @@
 		moreError = false;
 		try {
 			phase = 'liked';
-			const page = await api.getPlaylist(uploads ? BROWSE_ID : api.LIKED_MUSIC_ID);
-			songs = page.items;
-			token = page.continuation;
 			visited.clear();
-			// The liked songs are in; the saved ones failing to open is a retry, not an error page.
-			if (!uploads && !token) await savedTail().catch(() => (moreError = true));
+			const page = await api.getPlaylist(uploads ? BROWSE_ID : api.LIKED_MUSIC_ID);
+			if (!alive) return;
+			songs = mergeSongRows(page.items);
+			token = page.continuation;
+			if (!uploads && !token) {
+				try { await savedTail(); } catch { moreError = true; }
+			}
 			cache();
 		} catch (e) {
 			error = String(e);
@@ -173,41 +172,34 @@
 	// Liked has run out: open the library's saved songs and keep only the ones not already here.
 	async function savedTail() {
 		const page = await api.getPlaylist(api.LIBRARY_SONGS_ID);
-		// Only once it has answered: a failure leaves `phase` where it was, so Try again opens it.
+		if (!alive) return;
+		songs = mergeSongRows(songs, page.items);
 		phase = 'saved';
 		visited.clear();
-		const have = new Set(songs.map((s) => s.video_id));
-		songs = [...songs, ...page.items.filter((s) => !have.has(s.video_id))];
 		token = page.continuation;
 	}
 
-	// Pages already read, so a list that hands the same token out twice ends instead of looping.
 	const visited = new Set<string>();
 	let inflight: Promise<void> | null = null;
 	function loadMore(): Promise<void> {
-		if (loading || error || moreError || !incomplete) return Promise.resolve();
+		if (loading || error || moreError || !alive || !incomplete) return Promise.resolve();
 		inflight ??= fetchMore().finally(() => (inflight = null));
 		return inflight;
 	}
 
 	async function fetchMore() {
+		const t = token;
 		loadingMore = true;
 		try {
-			// Until something new lands: a page can hold only songs already here (most saved songs are
-			// liked ones too) or none at all, and still have more behind it.
-			const before = songs.length;
-			do {
-				const t = token;
-				if (t) {
-					const more = await api.getPlaylistMore(t);
-					if (token !== t) return; // reloaded under us
-					visited.add(t);
-					const have = new Set(songs.map((s) => s.video_id));
-					songs = [...songs, ...more.items.filter((s) => !have.has(s.video_id))];
-					token = more.continuation && !visited.has(more.continuation) ? more.continuation : undefined;
-				}
-				if (!token && !uploads && phase === 'liked') await savedTail();
-			} while (token && songs.length === before);
+			if (t) {
+				if (!nextPage(visited, t)) throw Error('Repeated library continuation');
+				const more = await api.getPlaylistMore(t);
+				if (!alive || token !== t) return;
+				visited.add(t);
+				songs = mergeSongRows(songs, more.items);
+				token = more.continuation;
+			}
+			if (!token && !uploads && phase === 'liked') await savedTail();
 			cache();
 		} catch {
 			// Stop auto-loading and offer a retry, rather than spinning on a sentinel in view.
@@ -222,14 +214,17 @@
 	// not the pages scrolled so far. One walk at a time (`walking` is deliberately not `$state` —
 	// it guards the effect, it shouldn't re-run it).
 	let walking = false;
-	let gone = false;
-	onDestroy(() => (gone = true));
 	$effect(() => {
-		if ((!filtering && !searchOpened && sort === 'recent') || loading || !incomplete || moreError || walking) return;
+		if (loading || error || limit || !incomplete || moreError || walking) return;
 		walking = true;
 		(async () => {
-			// Every pass reads a page it has not read before, reaches the end, or sets `moreError`.
-			while (incomplete && !moreError && !gone) await loadMore();
+			while (alive && incomplete && !moreError) {
+				const before = token;
+				const beforePhase = phase;
+				await loadMore();
+				if (alive && before === token && beforePhase === phase && incomplete) { moreError = true; break; }
+				await new Promise((resolve) => setTimeout(resolve, 0)); // yield to typing/painting
+			}
 			walking = false;
 		})();
 	});
@@ -270,8 +265,7 @@
 	function play(start: number | null, shuffle = false) {
 		if (!sorted.length) return;
 		openPlayer();
-		// Only the newest-first order has the rest of the list behind it as pages; a sorted view is
-		// already the whole list.
+		// Keep the requested track index consistent even while background pages arrive.
 		api.playPlaylist(sorted, start, undefined, SOURCE, shuffle, sort === 'recent' ? token : undefined);
 	}
 </script>
@@ -313,7 +307,6 @@
 			<TrackFilter
 				bind:value={query}
 				placeholder={t('common.search_your_songs')}
-				onfocus={() => (searchOpened = true)}
 			/>
 		</div>
 		<div class="mt-3 flex gap-2">
@@ -383,7 +376,7 @@
 		{/if}
 	{:else if moreError}
 		<div class="p-3 text-center">
-			<Button variant="outline" size="sm" onclick={() => ((moreError = false), loadMore())}>
+			<Button variant="outline" size="sm" onclick={() => ((moreError = false), visited.clear(), loadMore())}>
 				{loadingMore ? t('common.loading') : t('common.try_again')}
 			</Button>
 		</div>

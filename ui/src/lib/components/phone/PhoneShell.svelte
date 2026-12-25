@@ -27,7 +27,6 @@
 		scroller = $bindable(null)
 	}: { children: Snippet; scroller?: HTMLElement | null } = $props();
 
-	onMount(() => installLongPress(document));
 	onMount(() => {
 		const mark = (dead: boolean) => (e: Event) => {
 			if (e.target instanceof HTMLImageElement) e.target.toggleAttribute('data-dead', dead);
@@ -41,22 +40,22 @@
 		};
 	});
 
-	// With the keyboard up, iOS slides the whole page up to the focused field, fixed or not, and the
-	// page's title ends up under the clock. The frame follows what is actually visible instead, so the
-	// header stays below the status bar and the list scrolls in the space above the keyboard.
-	let kb = $state<{ top: number; height: number } | null>(null);
+	let viewportTop = $state(0);
+	let viewportHeight = $state<number | undefined>(undefined);
 	onMount(() => {
-		const vv = window.visualViewport;
-		if (!vv) return;
-		const fit = () => {
-			const up = window.innerHeight - vv.height > 120;
-			kb = up ? { top: Math.max(0, vv.offsetTop), height: vv.height } : null;
+		const dispose = installLongPress(document);
+		const viewport = window.visualViewport;
+		const update = () => {
+			viewportTop = Math.max(0, viewport?.offsetTop ?? 0);
+			viewportHeight = viewport?.height;
 		};
-		vv.addEventListener('resize', fit, { passive: true });
-		vv.addEventListener('scroll', fit, { passive: true });
+		update();
+		viewport?.addEventListener('resize', update);
+		viewport?.addEventListener('scroll', update);
 		return () => {
-			vv.removeEventListener('resize', fit);
-			vv.removeEventListener('scroll', fit);
+			dispose?.();
+			viewport?.removeEventListener('resize', update);
+			viewport?.removeEventListener('scroll', update);
 		};
 	});
 
@@ -151,10 +150,9 @@
 <div
 	data-app-shell
 	data-phone-shell
-	class="fixed inset-0 overflow-hidden bg-background text-foreground"
-	style:top={kb ? `${kb.top}px` : null}
-	style:bottom={kb ? 'auto' : null}
-	style:height={kb ? `${kb.height}px` : null}
+	class="fixed inset-x-0 top-0 overflow-hidden bg-background text-foreground"
+	style:top={`${viewportTop}px`}
+	style:height={viewportHeight ? `${viewportHeight}px` : "100dvh"}
 	ontouchstart={edgeStart}
 	ontouchmove={edgeMove}
 	ontouchend={edgeEnd}

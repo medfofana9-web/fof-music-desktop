@@ -47,9 +47,9 @@
 	const downloaded = $derived(Object.keys(yt.done).length);
 	const rows = $derived<Row[]>([
 		{
-			// Everything you like is downloaded, so this one list is your songs.
+			// Songs combines liked and saved. The count from the liked playlist is only the likes.
 			label: t('library.songs_tab'),
-			sub: countOf(liked),
+			sub: countOf(liked) ? `${countOf(liked)} liked` : '',
 			icon: MusicNote01Icon,
 			go: () => onTab('songs')
 		},

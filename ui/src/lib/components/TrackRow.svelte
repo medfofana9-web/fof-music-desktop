@@ -370,14 +370,13 @@
 					</span>
 				{/if}
 			</div>
-			{#if !hideArtist}
+			{#if !hideArtist || isDownloaded(song.video_id) || suggestedMark || (columns && song.explicit)}
 			<div class="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
 				{#if columns && song.explicit}
 					<ExplicitIcon class="mr-0.5 h-3.5 w-3.5 shrink-0" />
 				{/if}
-				<!-- iPhone: kept on the device ("Keep library downloaded"), so it plays with no connection.
-				     The Mac never keeps YouTube songs, so this never shows there. -->
-				{#if platform.isPhone && isDownloaded(song.video_id)}
+				<!-- Stored-file status from the device index, independent of heart or artist visibility. -->
+				{#if isDownloaded(song.video_id)}
 					<span class="mr-0.5 flex size-3.5 shrink-0 items-center justify-center rounded-full bg-foreground/[0.16] text-foreground/70" title="Downloaded">
 						<svg viewBox="0 0 12 12" class="size-2.5" aria-hidden="true"><path d="M6 2.2v5.2M3.6 5.2 6 7.6l2.4-2.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
 						<span class="sr-only">Downloaded</span>
@@ -391,8 +390,8 @@
 						<span id={suggestedId} class="sr-only">{t('player.suggested')}</span>
 					</span>
 				{/if}
-				<ArtistLine runs={song.artist_runs} text={song.artists} />
-				{#if compact && duration}
+				{#if !hideArtist}<ArtistLine runs={song.artist_runs} text={song.artists} />{/if}
+				{#if !hideArtist && compact && duration}
 					<!-- No leading dot with nothing before it: a search row can come back artist-less
 					     (YouTube drops the name when the query is the artist), leaving the length alone
 					     on the line. -->

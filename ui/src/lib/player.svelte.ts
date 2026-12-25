@@ -17,6 +17,7 @@ import type {
 import { applyLtState, lt } from './lt.svelte';
 import { applyLinkState, link } from './link.svelte';
 import { clearCached, invalidateCached, LIBRARY_SONGS_KEY } from './pagecache';
+import { verifiedYoutubeAccount } from './library-recovery';
 import * as pl from './personal';
 import type { Personal } from './personal';
 import { appearance, applyLinkedLook, pushLook } from './theme.svelte';
@@ -467,7 +468,8 @@ export async function loadLibrary(force = false) {
 		if (generation !== libraryGeneration) return;
 		library.items = items;
 		library.loaded = true;
-		if (pl.pruneRecent(personal, items)) savePersonal();
+		// Recovery is additive. Missing from a browse response is not proof of deletion;
+		// keep recent playlist references unless the user explicitly removes them.
 	} catch (e) {
 		if (generation === libraryGeneration) library.error = String(e);
 		// Run at startup, often before the network is up: without this the sidebar keeps only the
@@ -1124,8 +1126,8 @@ export function togglePin(id: string) {
 // bar). One override map keyed by videoId keeps them all telling the same story; the current track
 // stays owned by `playback.rating`, which the Rust side reseeds on every track change.
 const ratings = $state<Record<string, Rating>>({});
-/** Songs hearted since the library was read, by id: YouTube's own list can take a while to have them. */
-export const libraryLikeChanges = $state<Record<string, SongItem>>({});
+// Immediate, account-scoped overlay while the provider's updated library is eventually consistent.
+export const libraryLikeChanges = $state<Record<string, SongItem | null>>({});
 
 /** Overrides only: a dropped entry falls back to whatever the row was fetched with, which is right.
  *  So a hard clear on overflow is enough (the shape `artcolor.ts` uses) and there is no need for
@@ -1413,7 +1415,7 @@ export async function setRating(song: SongItem, next: Rating): Promise<void> {
 	const prev = ratingOf(song);
 	const isNow = playback.now?.videoId === song.video_id;
 	const generation = libraryGeneration;
-	const before = libraryLikeChanges[song.video_id];
+	const previousRow = libraryLikeChanges[song.video_id];
 	if (next === 'like') libraryLikeChanges[song.video_id] = { ...song, rating: 'like' };
 	else delete libraryLikeChanges[song.video_id];
 	ratings[song.video_id] = next;
@@ -1423,15 +1425,14 @@ export async function setRating(song: SongItem, next: Rating): Promise<void> {
 		await api.rate(song.video_id, next);
 	} catch (e) {
 		if (generation === libraryGeneration) {
-			if (before) libraryLikeChanges[song.video_id] = before;
+			if (previousRow) libraryLikeChanges[song.video_id] = previousRow;
 			else delete libraryLikeChanges[song.video_id];
 			ratings[song.video_id] = prev;
-			// The song playing now, which may not be the one playing when the heart was tapped.
 			if (playback.now?.videoId === song.video_id) playback.rating = prev;
 		}
 		throw e;
 	}
-	if (generation !== libraryGeneration) return; // another account now
+	if (generation !== libraryGeneration) return;
 	// Keep the index in step: it outlives this override on a reload, and the crawl that would
 	// otherwise correct it runs at most every six hours.
 	if (next === 'like') api.libraryHooks.added?.(api.LIKED_MUSIC_ID, song);
@@ -1440,6 +1441,7 @@ export async function setRating(song: SongItem, next: Rating): Promise<void> {
 	// Library ▸ Songs *is* the liked-videos browse, and its tab paints from the cache without
 	// revalidating, so a like from anywhere else has to drop it or the row is missing for 5 min.
 	invalidateCached(LIBRARY_SONGS_KEY);
+	if (!platform.isPhone) void import('./fof.svelte').then(m => m.schedulePhoneSync()).catch(() => {});
 	if (next === 'dislike') dropDisliked(song.video_id, isNow);
 }
 
@@ -2329,11 +2331,12 @@ export function initApp(mini = false): () => void {
 			// On the phone a background session refresh re-announces the same account; rebuilding
 			// the page then would throw away a search or scroll position for nothing.
 			const prev = auth.account;
+			const priorChannel = verifiedYoutubeAccount(prev);
 			if (
 				platform.isPhone &&
 				prev &&
-				prev.signedIn === a.signedIn &&
-				(prev.channelId ?? prev.handle ?? prev.email) === (a.channelId ?? a.handle ?? a.email) &&
+				((!prev.signedIn && !a.signedIn) ||
+					(priorChannel !== null && priorChannel === verifiedYoutubeAccount(a))) &&
 				!!prev.selectionRequired === !!a.selectionRequired
 			) {
 				auth.account = a;
@@ -2438,8 +2441,11 @@ export function initApp(mini = false): () => void {
 			}
 		})
 		.catch(() => {});
+	const initialAuthEpoch = auth.epoch;
 	api.getAccount()
 		.then((a) => {
+			// A sign-in/channel event can beat the initial account request.
+			if (auth.epoch !== initialAuthEpoch) return;
 			auth.account = a;
 			if (a.signedIn && a.selectionRequired) {
 				openChannelPicker(true);

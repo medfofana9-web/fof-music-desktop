@@ -9,10 +9,12 @@ on:
   # Only when the app itself changes. New screens reach installed Macs by themselves
   # (fof-mac-ui.yml), so a change to ui/ alone needs no Mac machine.
   push:
-    branches: [master]
+    branches: [master, 'fix/phone-resume-library-recovery-*']
     paths:
       - "src-tauri/**"
       - "crates/**"
+      # Shared cloud account/library changes also need an exact packaged Mac validation.
+      - "ui/src/lib/fof.svelte.ts"
       - "branding/**"
       - "Cargo.toml"
       - "Cargo.lock"

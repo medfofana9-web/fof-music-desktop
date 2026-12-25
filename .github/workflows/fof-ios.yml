@@ -141,6 +141,8 @@ jobs:
           set -euo pipefail
           cd ui
           pnpm install --frozen-lockfile
+          pnpm test
+          pnpm check
           VITE_FOF_BUILD="$GITHUB_RUN_NUMBER" pnpm build
           # The app compares this with the screens it can download (src-tauri/src/ui_ota.rs).
           printf '{"version":%s,"native":%s}\n' "$(date +%s)" "$FOF_NATIVE" > build/fof-ui.json
@@ -396,7 +398,7 @@ jobs:
           fi
 
       # Playback (Dec 16 2026): a Muslim Central lecture through the app's own streaming path must
-      # start and keep playing, or the run fails. A YouTube song is tried the same way but only
+      # start and keep playing, or the run fails. An archival YouTube speech clip is tried the same way but only
       # warned about: YouTube often refuses data-centre machines like this one, so a miss here does
       # not mean phones are affected.
       - name: Playback check in the simulator
@@ -422,14 +424,44 @@ jobs:
             BAD=$(grep -cE "item failed: .*current=true|stalled at [0-9]" "$OUT/logs/playback-$1.log")
             LINES=$(grep -E "FofAudio" "$OUT/logs/playback-$1.log" | sed -E 's/^.*FofAudio: /• /' | head -15 | tr '\n' '|' | cut -c1-1500)
             echo "$1: ready=$READY problems=$BAD | $LINES"
+            # Keep the Rust resolver's evidence as well as AVPlayer's system log. The two
+            # sources distinguish a missing self-test launch, a refused/failed resolve, and
+            # a stream that reached AVPlayer but never became ready. This simulator is fresh
+            # and uses only the synthetic queue; never publish URLs or raw error payloads.
+            local data app_log
+            data="$(xcrun simctl get_app_container "$SIM_UDID" "$BUNDLE_ID" data)"
+            app_log="$data/Library/Application Support/$BUNDLE_ID/fof-music.log"
+            if [ -f "$app_log" ]; then
+              python3 - "$app_log" "$1" <<'PYDIAG'
+          import re, sys
+          from pathlib import Path
+          lines = Path(sys.argv[1]).read_text(errors="replace").splitlines()
+          labels = {
+              "self-test launched": r"autoplay self-test: playing the test queue",
+              "playback error": r"playback error",
+              "unplayable track": r"skipping unplayable track",
+              "resolver failure": r"resolve failed|resolver.*failed|failed to resolve",
+              "provider refusal": r"LOGIN_REQUIRED|not a bot|sign in to confirm|403 Forbidden|HTTP 403",
+              "unavailable": r"UNPLAYABLE|video (is )?unavailable|not available",
+              "timeout": r"timed? out|timeout",
+          }
+          # Only fixed labels and counts, not track metadata, URLs, or error strings.
+          for label, pattern in labels.items():
+              count = sum(bool(re.search(pattern, line, re.I)) for line in lines)
+              print(f"{sys.argv[2]}: {label}={count}")
+          PYDIAG
+            else
+              echo "::warning::No current app log for $1 playback diagnostics"
+            fi
           }
           play podcast "$POD" 55
           POD_OK=$([ "$READY" -ge 1 ] && [ "$BAD" -eq 0 ] && echo yes || echo no)
           echo "::notice title=Playback: lecture::ready=$READY problems=$BAD | $LINES"
-          play youtube "yt:dQw4w9WgXcQ" 60
+          # Public archival speech (NARA/Nixon Library); exercises the same YouTube resolver.
+          play youtube "yt:1Ai_HCBDQIQ" 60
           YT_OK=$([ "$READY" -ge 1 ] && [ "$BAD" -eq 0 ] && echo yes || echo no)
           echo "::notice title=Playback: YouTube::ready=$READY problems=$BAD | $LINES"
-          [ "$YT_OK" = yes ] || echo "::warning title=Playback::A YouTube song did not play in the simulator. YouTube often refuses these machines, so check on a phone before treating it as a real problem."
+          [ "$YT_OK" = yes ] || echo "::warning title=Playback::A YouTube test clip did not play in the simulator. YouTube often refuses these machines, so check on a phone before treating it as a real problem."
           if [ "$POD_OK" = yes ]; then
             echo "::notice title=Playback::PASS: a lecture started and kept playing"
           else
