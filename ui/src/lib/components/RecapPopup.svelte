@@ -45,6 +45,7 @@
 	<section
 		transition:fly={{ y: 16, duration: 220, easing: cubicOut }}
 		aria-label={t('recap.banner_title', { year: year ?? '' })}
+		data-above-dock="wide"
 		class="fixed right-6 z-10 w-80 rounded-2xl bg-[#B8F53A] p-4 text-[#0D0B14] shadow-lg {playback.now
 			? 'bottom-24'
 			: 'bottom-6'}"
