@@ -52,9 +52,9 @@ export function report(kind: string, message: unknown, detail: unknown = '') {
 
 async function flush() {
 	if (!queue.length || !navigator.onLine) return;
-	const batch = queue.splice(0, queue.length).map((r) => ({ ...r, signed_in: true }));
+	const batch = queue.splice(0, queue.length);
 	try {
-		if (!(await sendReports(batch))) { queue.unshift(...batch); save(); return; }
+		await sendReports(batch);
 		sent += batch.length;
 		save();
 	} catch (e) {
@@ -82,6 +82,6 @@ export function startReports() {
 	invoke<{ kind: string; message: string; detail: string }[]>('take_crash_reports')
 		.then((notes) => notes.forEach((n) => report(n.kind, n.message, n.detail)))
 		.catch(() => { /* an older app core without crash notes */ });
-	// Send what the last run left, once the account has had time to sign in.
+	// Send what the last run left, once the app has settled.
 	setTimeout(flush, 20000);
 }
