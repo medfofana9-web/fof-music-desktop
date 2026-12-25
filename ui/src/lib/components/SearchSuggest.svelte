@@ -57,7 +57,7 @@
 		loading = true;
 		try {
 			const next = await searchSuggestions(q);
-			if (loadedFor === q && open) ({ items, queries } = next);
+			if (loadedFor === q && value.trim() === q && open) ({ items, queries } = next);
 		} catch {
 			if (loadedFor === q) [items, queries] = [[], []];
 		} finally {
@@ -70,6 +70,8 @@
 	function onType(e: Event & { currentTarget: HTMLInputElement }) {
 		clearTimeout(debounce);
 		const q = e.currentTarget.value.trim();
+		// An answer to what was typed before must not land under what is typed now.
+		if (q !== loadedFor) loadedFor = '';
 		if (q.length < 2) {
 			close();
 			return;

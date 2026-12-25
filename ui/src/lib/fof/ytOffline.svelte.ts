@@ -7,7 +7,7 @@
 //   - The library is Liked songs, every playlist in the library (not Episodes for later, not On
 //     Repeat) and every saved album. With the switch on, each becomes a kept collection.
 //   - A pass reads the lists at most once a day (or right away when the switch is turned on), one
-//     request a second, 50 pages at most per list. Albums never change, so a kept album is not read
+//     request a second, each list to its end. Albums never change, so a kept album is not read
 //     again. A pass cut short (no connection, a refusal) tries again at the next launch.
 //   - New additions download too: a like, a song added to a kept playlist, an album saved.
 //   - Removing a collection removes the songs nothing else holds.
@@ -144,14 +144,18 @@ export async function retryFailed(ids: string[] = []) {
 
 const gap = () => new Promise((r) => setTimeout(r, 1000));
 
-/** Every song of a playlist, 50 pages at most, a second between pages. `null` when a page failed:
- *  a short list would release songs the playlist still has. */
+/** Every song of a playlist, a second between pages. `null` when any page failed or the list never
+ *  ended: a short list would release songs the playlist still has. It used to stop at 50 pages and
+ *  call that the whole list, so the oldest hearts of a long one lost their downloads. */
 async function readPlaylist(id: string): Promise<{ page: api.PlaylistPage; items: SongItem[] } | null> {
 	try {
 		const page = await api.getPlaylist(id);
 		const items = [...page.items];
 		let token = page.continuation;
-		for (let n = 0; token && n < 50; n++) {
+		const seen = new Set<string>();
+		while (token) {
+			if (seen.has(token) || seen.size >= 1000) return null;
+			seen.add(token);
 			await gap();
 			const more = await api.getPlaylistMore(token);
 			items.push(...more.items);
@@ -203,7 +207,7 @@ export function hrefOf(c: YtCollection) {
 	return `/playlist/${encodeURIComponent(c.id.includes(':') ? c.id : 'VL' + c.id)}`;
 }
 
-const LAST = 'fof.yt.librarySyncedAt';
+const LAST = 'fof.yt.librarySyncedAt-full';
 // Album browseId (MPRE…) → its audio playlist (OLAK…), which is the album's key here: a save sends
 // the playlist id, the library lists the browseId, and only the album page knows both.
 const ALBUMS = 'fof.yt.albumIds';
@@ -278,6 +282,7 @@ export async function syncLibrary(force = false) {
 		if (complete) {
 			await invoke('yt_offline_prune', { keep: seen });
 			localStorage.setItem(LAST, String(Date.now()));
+			await retryFailed(); // once a day, another go at what wouldn't download
 		}
 	} finally {
 		yt.syncing = false;
@@ -291,6 +296,9 @@ export function startYtOffline() {
 	if (started) return;
 	started = true;
 	void refreshYt().then(() => syncLibrary());
+	// The app can start before the sign-in is ready, or with no connection.
+	void api.onAuthChanged(() => void setTimeout(() => void syncLibrary(), 1500));
+	window.addEventListener('online', () => void syncLibrary());
 	void listen('yt-offline-changed', soon).catch(() => {});
 	void listen<{ videoId: string; done: number; total: number }>('yt-offline-progress', (e) => {
 		const { videoId, done, total } = e.payload;
