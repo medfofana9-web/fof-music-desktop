@@ -25,8 +25,10 @@
 		openPlayer,
 		playback,
 		removeSongFromLibrary,
-		songLibraryRemoval
+		songLibraryRemoval,
+		libraryLikeChanges
 	} from '$lib/player.svelte';
+	import { uniqueSongs } from '$lib/samesong';
 	import { t } from '$lib/i18n.svelte';
 	import { platform } from '$lib/platform.svelte';
 
@@ -80,21 +82,13 @@
 	// The walk below starts when the box takes focus, not on the first keystroke, so it runs while
 	// the query is still being typed (#316).
 	let searchOpened = $state(false);
-	// One row per song: the same song liked twice (the album track and its music video, or a
-	// remaster) shows once, the first copy kept.
-	const songKey = (s: SongItem) =>
-		`${s.title.toLowerCase().replace(/\s*[([](official|music video|audio|lyric|lyrics|visualizer|remaster(ed)?)[^)\]]*[)\]]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()}|${s.artists.toLowerCase().split(/[,&]| feat/)[0].trim()}`;
-	const unique = (list: SongItem[]) => {
-		const seen = new Set<string>();
-		return list.filter((s) => {
-			const k = songKey(s);
-			if (seen.has(k)) return false;
-			seen.add(k);
-			return true;
-		});
-	};
 	const byKey = (s: SongItem) => (sort === 'artist' ? s.artists : s.title).trim().toLowerCase();
-	const distinct = $derived(uploads ? songs : unique(songs));
+	// One row per song (samesong.ts). A song hearted a moment ago leads the list before YouTube's own
+	// answer has it.
+	const justLiked = $derived(
+		Object.values(libraryLikeChanges).filter((row) => !songs.some((s) => s.video_id === row.video_id)).reverse()
+	);
+	const distinct = $derived(uploads ? songs : uniqueSongs([...justLiked, ...songs]));
 	const sorted = $derived(
 		sort === 'recent' ? distinct : [...distinct].sort((a, b) => byKey(a).localeCompare(byKey(b)))
 	);
@@ -274,7 +268,7 @@
 	}
 
 	function play(start: number | null, shuffle = false) {
-		if (!songs.length) return;
+		if (!sorted.length) return;
 		openPlayer();
 		// Only the newest-first order has the rest of the list behind it as pages; a sorted view is
 		// already the whole list.
@@ -302,14 +296,14 @@
 		<div class="mt-4 grid {platform.isPhone ? '' : 'max-w-md'} grid-cols-2 gap-2.5">
 			<button
 				class="flex h-11 items-center justify-center gap-2 {platform.isPhone ? 'h-12! rounded-full bg-primary text-[16px]! text-primary-foreground' : 'rounded-xl bg-foreground/[0.07] text-[#fa2d48]'} text-[15px] font-semibold transition-[transform,opacity] duration-150 active:scale-[0.97] active:opacity-70 disabled:opacity-40 hover:bg-foreground/[0.1]"
-				disabled={!songs.length}
+				disabled={!sorted.length}
 				onclick={() => play(null)}
 			>
 				<TransportGlyph kind="play" class="size-[15px]" /> {t('player.play')}
 			</button>
 			<button
 				class="flex h-11 items-center justify-center gap-2 {platform.isPhone ? 'h-12! rounded-full bg-foreground/[0.1] text-[16px]!' : 'rounded-xl bg-foreground/[0.07] text-[#fa2d48]'} text-[15px] font-semibold transition-[transform,opacity] duration-150 active:scale-[0.97] active:opacity-70 disabled:opacity-40 hover:bg-foreground/[0.1]"
-				disabled={!songs.length}
+				disabled={!sorted.length}
 				onclick={() => play(null, true)}
 			>
 				<HugeiconsIcon icon={ShuffleIcon} strokeWidth={2.2} class="size-[17px]" /> {t('player.shuffle')}

@@ -436,6 +436,8 @@ let libraryGeneration = 0;
 
 function resetLibraryForAccount() {
 	libraryGeneration++;
+	for (const id of Object.keys(libraryLikeChanges)) delete libraryLikeChanges[id];
+	for (const id of Object.keys(ratings)) delete ratings[id];
 	library.items = [];
 	savedIn.map = {};
 	savedIn.readOnly = [];
@@ -1122,6 +1124,8 @@ export function togglePin(id: string) {
 // bar). One override map keyed by videoId keeps them all telling the same story; the current track
 // stays owned by `playback.rating`, which the Rust side reseeds on every track change.
 const ratings = $state<Record<string, Rating>>({});
+/** Songs hearted since the library was read, by id: YouTube's own list can take a while to have them. */
+export const libraryLikeChanges = $state<Record<string, SongItem>>({});
 
 /** Overrides only: a dropped entry falls back to whatever the row was fetched with, which is right.
  *  So a hard clear on overflow is enough (the shape `artcolor.ts` uses) and there is no need for
@@ -1132,7 +1136,8 @@ function capOverrides(map: Record<string, unknown>): void {
 }
 
 export function ratingOf(song: SongItem): Rating {
-	if (playback.now?.videoId === song.video_id) return playback.rating;
+	if (ratings[song.video_id] !== undefined) return ratings[song.video_id];
+	if (playback.now?.videoId === song.video_id && playback.rating !== 'indifferent') return playback.rating;
 	// The saved-in index is the fallback, not an override: a `search` response carries no
 	// `likeStatus` on any row (live-checked 2026-08-28), so without it every search result drew
 	// itself unrated. A row that does state its rating still wins, since it is fresher than a
@@ -1407,16 +1412,26 @@ async function rate(song: SongItem, next: Rating, msg?: string) {
 export async function setRating(song: SongItem, next: Rating): Promise<void> {
 	const prev = ratingOf(song);
 	const isNow = playback.now?.videoId === song.video_id;
+	const generation = libraryGeneration;
+	const before = libraryLikeChanges[song.video_id];
+	if (next === 'like') libraryLikeChanges[song.video_id] = { ...song, rating: 'like' };
+	else delete libraryLikeChanges[song.video_id];
 	ratings[song.video_id] = next;
 	capOverrides(ratings);
 	if (isNow) playback.rating = next;
 	try {
 		await api.rate(song.video_id, next);
 	} catch (e) {
-		ratings[song.video_id] = prev;
-		if (isNow) playback.rating = prev;
+		if (generation === libraryGeneration) {
+			if (before) libraryLikeChanges[song.video_id] = before;
+			else delete libraryLikeChanges[song.video_id];
+			ratings[song.video_id] = prev;
+			// The song playing now, which may not be the one playing when the heart was tapped.
+			if (playback.now?.videoId === song.video_id) playback.rating = prev;
+		}
 		throw e;
 	}
+	if (generation !== libraryGeneration) return; // another account now
 	// Keep the index in step: it outlives this override on a reload, and the crawl that would
 	// otherwise correct it runs at most every six hours.
 	if (next === 'like') api.libraryHooks.added?.(api.LIKED_MUSIC_ID, song);
@@ -2090,7 +2105,7 @@ export function initApp(mini = false): () => void {
 			settleLength();
 			// Nothing of its own to show after a linked device's playback (devicelink).
 			if (!n) return;
-			playback.rating = n.rating ?? 'indifferent'; // the track's real rating when known
+			playback.rating = ratings[n.videoId] ?? n.rating ?? (savedIn.map[n.videoId]?.includes(api.LIKED_MUSIC_ID) ? 'like' : 'indifferent'); // the track's real rating when known
 			syncKaraokeStatus();
 			// Feeds Shortcuts recency. Every track start lands here, gapless advances included, so
 			// it's the one hook that sees them all. Never count plays here: skips and the track
