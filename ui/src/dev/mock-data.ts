@@ -322,6 +322,8 @@ export async function mockInvoke(cmd: string, args: Record<string, Any>): Promis
 			];
 		case 'radio_preview':
 			return (window as Any).__radioOf?.(args.id, args.kind) ?? (window as Any).__radio ?? songs.slice(20, 60);
+		case 'create_playlist':
+			return 'PLnew';
 		case 'add_to_playlist':
 			(window as Any).__adds = [...((window as Any).__adds ?? []), [args.playlistId, args.videoId]];
 			if ((window as Any).__live) return (window as Any).__live.add(args.playlistId, args.videoId);
@@ -337,6 +339,7 @@ export async function mockInvoke(cmd: string, args: Record<string, Any>): Promis
 		case 'get_library_artists':
 			return ARTISTS.map((_, i) => ({ ...artistCard(i), subtitle: `${(i * 7) % 40 + 3} songs` }));
 		case 'get_playlist': {
+			if ((window as Any).__page?.(args.playlistId ?? args.id)) return (window as Any).__page(args.playlistId ?? args.id);
 			const id = String(args.playlistId ?? args.id ?? '');
 			const i = Math.max(0, PLAYLISTS.findIndex((_, k) => id.includes(`PLmock${k}`)));
 			const liked = id === 'VLLM' || id === 'LM';
@@ -414,6 +417,8 @@ export async function mockInvoke(cmd: string, args: Record<string, Any>): Promis
 		case 'search':
 			return songs.slice(1, 30);
 		case 'search_cards':
+			(window as Any).__asks = [...((window as Any).__asks ?? []), args.query];
+			if ((window as Any).__cards) return (window as Any).__cards(args.query, args.category);
 			return args.category === 'artists' ? [0, 1, 2].map(artistCard) : args.category === 'albums' ? [0, 1, 2, 3].map(albumCard) : [0, 1].map(playlistCard);
 		case 'search_suggestions':
 			return {
