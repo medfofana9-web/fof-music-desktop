@@ -382,6 +382,10 @@ export interface ArtistPage {
 // --- commands (context/11) -----------------------------------------------------------------
 // `recordHistory` is true only for a query the user submitted: a signed-in search is written to the
 // account's YouTube search history, so a typeahead preview must stay anonymous (#203).
+/** Look these songs' streams up ahead of a tap, a few at most. Quietly does nothing on an app from
+ *  before it could (iPhone 19, Mac 78). */
+export const warm = (items: { video_id: string; duration?: string }[]) =>
+	invoke<void>('warm', { items: items.map((i) => ({ id: i.video_id, duration: i.duration ?? null })) }).catch(() => {});
 export const search = (query: string, recordHistory = false) =>
 	invoke<SongItem[]>('search', { query, recordHistory });
 /** Video uploads only: covers, live sets and remixes with no official release. Empty when the
@@ -1330,8 +1334,8 @@ export const onKaraokeModel = (cb: (m: KaraokeModelEvent) => void): Promise<Unli
 	listen<KaraokeModelEvent>('karaoke-model', (e) => cb(e.payload));
 export const onPlaybackState = (cb: (s: 'playing' | 'paused') => void): Promise<UnlistenFn> =>
 	listen<'playing' | 'paused'>('playback-state', (e) => cb(e.payload));
-export const onPlaybackError = (cb: (msg: string) => void): Promise<UnlistenFn> =>
-	listen<{ message: string }>('playback-error', (e) => cb(e.payload.message));
+export const onPlaybackError = (cb: (msg: string, videoId?: string) => void): Promise<UnlistenFn> =>
+	listen<{ message: string; videoId?: string }>('playback-error', (e) => cb(e.payload.message, e.payload.videoId));
 export const onPlaybackNotice = (cb: (msg: string) => void): Promise<UnlistenFn> =>
 	listen<{ message: string }>('playback-notice', (e) => cb(e.payload.message));
 /** Custom playlist artwork applied here but refused by YouTube Music (it syncs in the background,

@@ -14,8 +14,10 @@
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import ExplicitIcon from './ExplicitIcon.svelte';
 	import ItemMenu from './ItemMenu.svelte';
-	import { searchSuggestions, type BrowseItem, type SearchSuggestions } from '$lib/api';
-	import { openItem, rowMeta } from '$lib/browse';
+	import { type BrowseItem, type SearchSuggestions } from '$lib/api';
+	import { asSong, openItem, rowMeta } from '$lib/browse';
+	import { holding } from '$lib/fit.svelte';
+	import { quickSearch } from '$lib/quicksearch';
 	import { MOD } from '$lib/shortcuts';
 	import { thumb } from '$lib/thumb';
 	import { t } from '$lib/i18n.svelte';
@@ -26,12 +28,15 @@
 		inputClass = '',
 		/** Panel geometry. Default matches the field; a narrow field wants its own width. */
 		panelClass = 'left-0 right-0',
+		panel = true,
 		onpick
 	}: {
 		value?: string;
 		placeholder?: string;
 		inputClass?: string;
 		panelClass?: string;
+		/** Off on the iPhone's search page, which shows its own rows as you type. */
+		panel?: boolean;
 		/** Fired after a row is taken (played or navigated) — for callers that dismiss themselves. */
 		onpick?: () => void;
 	} = $props();
@@ -56,7 +61,7 @@
 		active = -1;
 		loading = true;
 		try {
-			const next = await searchSuggestions(q);
+			const next = await quickSearch(q, 5);
 			if (loadedFor === q && value.trim() === q && open) ({ items, queries } = next);
 		} catch {
 			if (loadedFor === q) [items, queries] = [[], []];
@@ -69,6 +74,7 @@
 	// listeners is not ours to assume.
 	function onType(e: Event & { currentTarget: HTMLInputElement }) {
 		clearTimeout(debounce);
+		if (!panel) return;
 		const q = e.currentTarget.value.trim();
 		// An answer to what was typed before must not land under what is typed now.
 		if (q !== loadedFor) loadedFor = '';
@@ -180,7 +186,7 @@
 			id="search-suggest"
 			role="listbox"
 			aria-label={t('a11y.search_preview')}
-			class="absolute top-full z-50 mt-2 overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-xl animate-in fade-in-0 zoom-in-95 duration-150 {panelClass}"
+			class="absolute top-full z-50 mt-2 max-h-[min(640px,75vh)] overflow-y-auto rounded-xl border bg-popover text-popover-foreground shadow-xl animate-in fade-in-0 zoom-in-95 duration-150 {panelClass}"
 		>
 			{#if loading && !items.length && !queries.length}
 				{#each Array(4) as _, i (i)}
@@ -224,13 +230,13 @@
 							<img
 								src={thumb(item.thumbnail, 400)}
 								alt=""
-								class="h-10 w-10 shrink-0 object-cover {item.kind === 'artist'
+								class="size-[50px] shrink-0 object-cover {item.kind === 'artist'
 									? 'rounded-full'
 									: 'rounded-md'}"
 							/>
 						{:else}
 							<div
-								class="flex h-10 w-10 shrink-0 items-center justify-center bg-muted text-muted-foreground/20 {item.kind ===
+								class="flex size-[50px] shrink-0 items-center justify-center bg-muted text-muted-foreground/20 {item.kind ===
 								'artist'
 									? 'rounded-full'
 									: 'rounded-md'}"
@@ -239,13 +245,17 @@
 							</div>
 						{/if}
 						<div class="min-w-0 flex-1">
-							<div class="truncate text-sm">{item.title}</div>
-							<div class="flex items-center gap-1 text-xs text-muted-foreground">
+							<div class="truncate text-[16px] leading-snug font-medium">{item.title}</div>
+							<div class="flex items-center gap-1 text-[13.5px] text-muted-foreground">
 								{#if item.explicit}
 									<ExplicitIcon class="h-3 w-3 shrink-0" />
 								{/if}
 								<span class="truncate">{rowMeta(item)}</span>
 							</div>
+							{#if item.kind === 'song'}
+								{@const homes = holding(asSong(item))}
+								{#if homes.length}<div class="truncate text-[12.5px] font-medium text-foreground/85">In {homes.map((h) => h.title).join(', ')}</div>{/if}
+							{/if}
 						</div>
 					</div>
 				{/each}

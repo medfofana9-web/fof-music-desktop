@@ -4,14 +4,15 @@
 import * as api from './api';
 import type { BrowseItem, SongItem } from './api';
 import { fit, shapeOf, type Shape } from './fit';
+import { songKey } from './samesong';
 import { addSongsToPlaylist, auth, library, savedIn, ui } from './player.svelte';
 
 export type Fit = { playlist: BrowseItem; why: string };
 
-const KEY = 'fof:fit:v1';
+const KEY = 'fof:fit:v2';
 const WEEK = 7 * 864e5;
-/** Songs read per playlist: enough to know what it is, without paging a 2,000-song one. */
-const READ = 500;
+/** Songs read per playlist: what it is like, and which songs it has (`holding`). */
+const READ = 2000;
 type Kept = Shape & { sub: string; at: number };
 
 const own = () =>
@@ -20,6 +21,9 @@ const own = () =>
 	);
 
 let kept: Record<string, Kept> = {};
+/** The songs' keys per playlist as sets: `holding` runs for every row on screen. */
+let has: Record<string, Set<string>> = {};
+const index = () => (has = Object.fromEntries(Object.entries(kept).map(([id, k]) => [id, new Set(k.keys)])));
 let keptFor = -1;
 function read() {
 	if (keptFor === auth.epoch) return;
@@ -29,6 +33,7 @@ function read() {
 	} catch {
 		kept = {};
 	}
+	index();
 }
 function keep() {
 	try {
@@ -88,6 +93,7 @@ function learn(): Promise<void> {
 		}
 		if (changed) {
 			keep();
+			index();
 			answers.clear();
 			fits.turn++;
 		}
@@ -139,12 +145,28 @@ export async function bestFits(song: SongItem): Promise<Fit[]> {
 	return still(song, out);
 }
 
+/** Your playlists that already have this song, the same recording under another upload included (the
+ *  album track and its official video), so it isn't added twice. */
+export function holding(song: SongItem): BrowseItem[] {
+	void fits.turn;
+	const ids = savedIn.map[song.video_id];
+	read();
+	const key = songKey(song);
+	return library.items.filter(
+		(p) =>
+			p.kind === 'playlist' &&
+			p.id !== api.LIKED_MUSIC_ID &&
+			p.id !== api.ON_REPEAT_ID &&
+			(ids?.includes(p.id) || (!!key && !savedIn.readOnly.includes(p.id) && !!has[p.id]?.has(key)))
+	);
+}
+
 /** Without the playlists that hold the song by now, and with their names as they are now. */
 const still = (song: SongItem, list: Fit[]) =>
 	list
 		.flatMap((f) => {
 			const playlist = library.items.find((p) => p.id === f.playlist.id);
-			return playlist && !savedIn.map[song.video_id]?.includes(playlist.id) ? [{ ...f, playlist }] : [];
+			return playlist && !holding(song).includes(playlist) ? [{ ...f, playlist }] : [];
 		})
 		.slice(0, 3);
 

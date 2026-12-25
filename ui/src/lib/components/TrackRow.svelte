@@ -10,6 +10,7 @@
 		VolumeHighIcon
 	} from '@hugeicons/core-free-icons';
 	import LogoMark from './LogoMark.svelte';
+	import StartRing from './StartRing.svelte';
 	import * as api from '$lib/api';
 	import type { SongItem } from '$lib/api';
 	import { thumb } from '$lib/thumb';
@@ -27,6 +28,8 @@
 	import { isDownloaded } from '$lib/fof/ytOffline.svelte';
 	import { currentLocale, t } from '$lib/i18n.svelte';
 	import { keyOf } from '$lib/shortcuts';
+	import { starting } from '$lib/starting.svelte';
+	import { holding } from '$lib/fit.svelte';
 	import type { TrackSelection } from '$lib/selection.svelte';
 	import { Checkbox } from './ui/checkbox';
 
@@ -38,6 +41,7 @@
 		hideThumb = false,
 		hideArtist = false,
 		compact = false,
+		big = false,
 		showPlayCount = false,
 		columns,
 		hideRating = false,
@@ -69,6 +73,8 @@
 		 * for a separate duration column, and hearting is the whole point of that shelf.
 		 */
 		compact?: boolean;
+		/** Search results: a large cover and type, and the playlists the song is already in. */
+		big?: boolean;
 		/**
 		 * Opt-in, because `play_count` rides along on the song object wherever it goes after an album
 		 * page (queue, previously played) and a narrow panel has no width to spare for it.
@@ -175,11 +181,14 @@
 	const rated = $derived(ratingOf(song));
 	// A local file has no YouTube identity, so there is nothing to rate (the same guard the ⋯ menu
 	// applies to its like item). The compact variant has no room: it keeps its single heart.
-	const showRating = $derived(!compact && !hideRating && !api.isLocalId(song.video_id));
+	const showRating = $derived(!compact && !(big && platform.isPhone) && !hideRating && !api.isLocalId(song.video_id));
 
 	// Your own playlists holding this song, for the "saved" mark. Gated on `showRating` because it
 	// answers the same three questions: a local file is in no YTM playlist, and the compact and
 	// queue variants have no width left for another mark.
+	/** Tapped, and not sounding yet. */
+	const onItsWay = $derived(starting.song?.video_id === song.video_id);
+	const homes = $derived(big ? holding(song) : []);
 	const inPlaylists = $derived(showRating ? savedPlaylists(song.video_id) : []);
 
 	// The whole row is a play target (role="button"), so mirror native button keyboard activation.
@@ -270,7 +279,7 @@
 		.filter(Boolean)
 		.join(' ') || undefined}
 	aria-label={selectable ? t(guestAdd ? 'selection.track_guest' : 'selection.track', { title: song.title }) : togglesPause ? `${playback.paused ? 'Play' : 'Pause'} ${song.title}` : guestAdd ? `Add ${song.title} to the session queue` : `Play ${song.title}`}
-	class="group flex w-full cursor-pointer items-center gap-3 rounded-lg p-2 hover:bg-accent/10 {selected
+	class="group flex w-full cursor-pointer items-center {big ? 'gap-3.5' : 'gap-3'} rounded-lg p-2 hover:bg-accent/10 {selected
 		? 'bg-primary/15'
 		: active
 		? 'bg-accent/10'
@@ -344,7 +353,12 @@
 				</span>
 			{/if}
 			{#if !hideThumb}
-				{#if song.thumbnail}
+				{#if song.thumbnail && (big || onItsWay)}
+					<span class="relative block shrink-0 {big ? 'size-[60px] rounded-[11px]' : 'size-10 rounded-md'} overflow-hidden">
+						<img src={thumb(song.thumbnail, big ? 200 : 96)} alt="" class="h-full w-full object-cover {onItsWay ? 'brightness-[.45]' : ''}" loading="lazy" />
+						{#if onItsWay}<StartRing class={big ? 'size-[26px]' : 'size-5'} />{/if}
+					</span>
+				{:else if song.thumbnail}
 					<img src={thumb(song.thumbnail, 96)} alt="" class="h-10 w-10 shrink-0 rounded-md object-cover" loading="lazy" />
 				{:else}
 					<!-- An untagged file has no artwork of its own. The logo keeps the row aligned with
@@ -359,7 +373,7 @@
 		</div>
 		<div class="min-w-0 flex-1">
 			<div class="flex min-w-0 items-center gap-2">
-				<span class="min-w-0 truncate text-sm font-medium {active ? 'text-primary' : ''}">
+				<span class="min-w-0 truncate {big ? 'text-[18px] leading-tight font-semibold tracking-[-0.018em]' : 'text-sm font-medium'} {active ? 'text-primary' : ''}">
 					{song.title}
 				</span>
 				{#if song.queued_by}
@@ -371,7 +385,7 @@
 				{/if}
 			</div>
 			{#if !hideArtist}
-			<div class="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+			<div class="flex min-w-0 items-center gap-1 {big ? 'mt-[3px] text-[15px] leading-tight' : 'text-xs'} text-muted-foreground">
 				{#if columns && song.explicit}
 					<ExplicitIcon class="mr-0.5 h-3.5 w-3.5 shrink-0" />
 				{/if}
@@ -391,7 +405,7 @@
 						<span id={suggestedId} class="sr-only">{t('player.suggested')}</span>
 					</span>
 				{/if}
-				<ArtistLine runs={song.artist_runs} text={song.artists} />
+				{#if onItsWay}<span>Starting…</span>{:else}<ArtistLine runs={song.artist_runs} text={song.artists} />{/if}
 				{#if compact && duration}
 					<!-- No leading dot with nothing before it: a search row can come back artist-less
 					     (YouTube drops the name when the query is the artist), leaving the length alone
@@ -399,6 +413,7 @@
 					<span class="shrink-0">{song.artists.trim() ? '· ' : ''}{duration}</span>
 				{/if}
 			</div>
+			{#if homes.length}<p class="mt-1 truncate text-[13.5px] leading-tight font-medium text-foreground/85">In {homes.map((p) => p.title).join(', ')}</p>{/if}
 			{/if}
 		</div>
 	</div>
@@ -407,7 +422,7 @@
 	     centred column of its own there; narrow ones sit it next to the duration at its natural width
 	     rather than dropping it, since it never needs more than "1,234 plays" worth of room. -->
 	<!-- On the phone too, as LiMusic's artist page has it ("78K plays"), but at its natural width. -->
-	{#if song.play_count && showPlayCount && !compact && !columns}
+	{#if song.play_count && showPlayCount && !(big && platform.isPhone) && !compact && !columns}
 		<div class="flex shrink-0 items-center justify-center text-xs text-muted-foreground {platform.isPhone ? 'phone-plays' : 'lg:flex-1'}">
 			<span class="truncate">{t('library.play_count', { count: song.play_count })}</span>
 		</div>

@@ -60,6 +60,7 @@
 	import { thumb } from '$lib/thumb';
 	import { currentLocale, t } from '$lib/i18n.svelte';
 
+	import SearchLive from '$lib/components/phone/SearchLive.svelte';
 	type Cached = { res: SearchResults; songs: SongItem[]; videos: SongItem[] };
 	type CardCat = 'albums' | 'artists' | 'playlists';
 
@@ -127,6 +128,17 @@
 			if (latest === q) searching = false;
 		}
 	}
+
+	// iPhone: what is typed and not searched yet fills the page as you go (SearchLive).
+	const live = $derived(platform.isPhone && query.trim().length >= 2 && query.trim() !== searched.trim() && !searching);
+
+	// The results you are about to tap are looked up before you do.
+	$effect(() => {
+		const first = songs.slice(0, 2);
+		if (!first.length || likedOnly) return;
+		const id = setTimeout(() => void api.warm(first), 500);
+		return () => clearTimeout(id);
+	});
 
 	function searchFor(q: string) {
 		query = q;
@@ -408,6 +420,7 @@
 		{#if !likedOnly || isLiked(song)}
 		<TrackRow
 			{song}
+			big
 			selection={sel}
 			selectionKey={sel.visibleKeys[i]}
 			showPlayCount
@@ -479,6 +492,7 @@
 			<SearchSuggest
 				bind:value={query}
 				placeholder={platform.isPhone ? `${t('common.songs')}, ${t('common.artists')}, ${t('common.albums')}` : t('common.search_placeholder')}
+				panel={!platform.isPhone}
 				inputClass="h-12 rounded-full bg-card/80 pl-12 text-base text-ellipsis shadow-sm md:text-base {query ? '' : 'pr-28'}"
 				onpick={() => {
 					lastQuery = query;
@@ -512,7 +526,7 @@
 				</button>
 			{/if}
 		</form>
-		{#if res || searching}
+		{#if (res || searching) && !live}
 			<div class="mt-3 flex items-center gap-2">
 				<div class="rail flex min-w-0 flex-1 gap-2 overflow-x-auto" role="group" aria-label={t('search.filters')}>
 					{#each CATS as c (c)}
@@ -543,8 +557,17 @@
 		{/if}
 	</div>
 
-	<div class="px-6 pb-10 pt-4">
-		{#if error}
+	<div class="px-6 pb-10 {live ? 'pt-0' : 'pt-4'}">
+		{#if live}
+			<SearchLive
+				{query}
+				onsearch={searchFor}
+				onpick={() => {
+					lastQuery = query;
+					noteSearch(query);
+				}}
+			/>
+		{:else if error}
 			<ErrorState message={error} onRetry={() => runSearch(latest || query)} />
 		{:else if searching}
 			<div class="flex flex-col gap-10" aria-hidden="true">

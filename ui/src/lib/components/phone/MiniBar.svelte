@@ -12,11 +12,16 @@
 	import { t } from '$lib/i18n.svelte';
 	import { reducedMotion } from '$lib/platform.svelte';
 	import LogoMark from '../LogoMark.svelte';
+	import StartRing from '../StartRing.svelte';
+	import { starting } from '$lib/starting.svelte';
 	import { phone, tick } from './phone.svelte';
 
-	const art = $derived(thumb(playback.now?.thumbnail, 120));
+	// A tapped song shows here from the tap, with a ring until it sounds.
+	const soon = $derived(starting.song);
+	const now = $derived(soon ? { videoId: soon.video_id, title: soon.title, artists: soon.artists, thumbnail: soon.thumbnail } : playback.now);
+	const art = $derived(thumb(now?.thumbnail, 120));
 	// YouTube puts "7K views" where a video's artist should be; nobody's name is better than that one.
-	const by = $derived(/^[\d.,]+\s*[KMB]?\s+views$/i.test(playback.now?.artists ?? '') ? '' : (playback.now?.artists ?? ''));
+	const by = $derived(/^[\d.,]+\s*[KMB]?\s+views$/i.test(now?.artists ?? '') ? '' : (now?.artists ?? ''));
 
 	function marquee(node: HTMLElement) {
 		const span = node.firstElementChild as HTMLElement;
@@ -100,7 +105,7 @@
 	}
 </script>
 
-{#if playback.now}
+{#if now}
 	<!-- svelte-ignore a11y_no_static_element_interactions -- the buttons inside are the controls;
 	     the surface's tap is the same as the Now Playing button for assistive tech below. -->
 	<div
@@ -120,19 +125,20 @@
 				class="flex min-w-0 flex-1 items-center gap-2.5 {settling ? 'transition-transform duration-200 ease-out' : ''}"
 				style="transform:translateX({dx}px);opacity:{1 - Math.min(0.6, Math.abs(dx) / 400)}"
 			>
-				{#key playback.now.videoId}
-					<div class="size-[38px] shrink-0 overflow-hidden rounded-full bg-muted" in:fade={{ duration: 220 }}>
+				{#key now.videoId}
+					<div class="relative size-[38px] shrink-0 overflow-hidden rounded-full bg-muted" in:fade={{ duration: 220 }}>
 						{#if art}
-							<img src={art} alt="" class="h-full w-full object-cover" draggable="false" />
+							<img src={art} alt="" class="h-full w-full object-cover {soon ? 'brightness-[.5]' : ''}" draggable="false" />
 						{:else}
 							<div class="flex h-full w-full items-center justify-center text-muted-foreground/30">
 								<LogoMark class="size-3/4" />
 							</div>
 						{/if}
+						{#if soon}<StartRing class="size-[18px]" />{/if}
 					</div>
 					<div class="min-w-0 flex-1" in:fade={{ duration: 220 }}>
-						<div class="marquee text-[14.5px] leading-tight font-semibold" {@attach marquee}><span>{playback.now.title}</span></div>
-						{#if !phone.compact && by}<div class="truncate text-[12.5px] leading-tight text-foreground/55">{by}</div>{/if}
+						<div class="marquee text-[14.5px] leading-tight font-semibold" {@attach marquee}><span>{now.title}</span></div>
+						{#if !phone.compact && soon}<div class="truncate text-[12.5px] leading-tight text-foreground/55">Starting…</div>{:else if !phone.compact && by}<div class="truncate text-[12.5px] leading-tight text-foreground/55">{by}</div>{/if}
 					</div>
 				{/key}
 			</div>
