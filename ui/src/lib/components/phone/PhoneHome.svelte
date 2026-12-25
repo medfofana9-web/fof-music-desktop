@@ -13,6 +13,7 @@
 	import { isDesigned, isLikedList, songCount } from '../DesignedCover.svelte';
 	import FamiliarArtists from '../FamiliarArtists.svelte';
 	import ContinueRow from '../ContinueRow.svelte';
+	import NewReleases from '../NewReleases.svelte';
 	import MomentCard from '../MomentCard.svelte';
 	import { moment, refreshMoment } from '$lib/taste.svelte';
 
@@ -83,6 +84,7 @@
 					{/each}
 				</div>
 			{/if}
+			<NewReleases wide />
 		</section>
 	{/if}
 </div>
@@ -111,6 +113,7 @@
 			</div>
 		{/if}
 	{/if}
+	{#if recents}<NewReleases />{/if}
 
 	<div class="mt-8 flex justify-between px-5">
 		{#each TILES as tile (tile.href)}

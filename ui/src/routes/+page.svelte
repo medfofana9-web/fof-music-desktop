@@ -19,6 +19,7 @@
 	import MediaCardSkeleton from '$lib/components/MediaCardSkeleton.svelte';
 	import ErrorState from '$lib/components/ErrorState.svelte';
 	import PhoneHome from '$lib/components/phone/PhoneHome.svelte';
+	import NewReleases from '$lib/components/NewReleases.svelte';
 	import HomeHero from '$lib/components/HomeHero.svelte';
 	import Shortcuts from '$lib/components/Shortcuts.svelte';
 	import Shelf from '$lib/components/Shelf.svelte';
@@ -496,7 +497,7 @@
 				{:else if block.key === SHORTCUTS}
 					<Shortcuts />
 				{:else if block.key === RECENT}
-					{#if recent.length}<PhoneHome wide />{/if}
+					{#if recent.length}<PhoneHome wide />{:else}<div class="-mt-10"><NewReleases wide /></div>{/if}
 				{:else if block.key === FAMILIAR}
 					<FamiliarArtists />
 				{:else if block.key === LIVE}
