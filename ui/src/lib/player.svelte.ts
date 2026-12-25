@@ -1692,24 +1692,62 @@ export async function enqueue(
  * feedback is the same everywhere: radio is a network round trip before anything audibly happens,
  * so it says so up front rather than looking like the click was swallowed.
  */
+let radioRun = 0;
+/** The radio being fetched, so a second tap on the same one doesn't start it over. */
+let radioFor = '';
+
 export async function startRadio(
 	kind: 'song' | 'artist' | 'album' | 'playlist',
 	id: string,
 	name?: string,
-	start?: number,
+	at?: number,
 	opts: { keep?: boolean } = {}
-) {
-	// From the player itself the song keeps playing; the radio slides in behind it quietly.
-	if (!opts.keep) {
+): Promise<void> {
+	if (radioFor === `${kind}:${id}`) return;
+	radioFor = `${kind}:${id}`;
+	const run = ++radioRun;
+	const label = name ? `${name} Radio` : 'The radio';
+	const now = playback.now?.videoId;
+	// The song you are hearing keeps playing and the radio slides in behind it: from the player, and
+	// for a radio on that very song. It has to say so, or the button looks dead.
+	const behind = !!now && (!!opts.keep || (kind === 'song' && id === now));
+	if (behind) toast('Finding songs for your radio…');
+	else {
 		toast(t('toasts.starting_radio'));
 		openPlayer();
+		start.show({ video_id: kind === 'song' ? id : `radio:${id}`, title: label, artists: '' }, now);
 	}
+	const again = { label: 'Try again', run: () => void startRadio(kind, id, name, at, opts) };
+	const ask = () =>
+		Promise.race([
+			api.startRadio(kind, id, name, at, opts.keep),
+			new Promise<never>((_, no) => setTimeout(() => no("YouTube didn't answer."), 25_000))
+		]);
 	try {
-		await api.startRadio(kind, id, name, start, opts.keep);
-		if (opts.keep) toast(`${name ?? 'Artist'} Radio is up next`);
+		await ask();
 	} catch (e) {
-		toast.error(String(e));
+		if (run !== radioRun) return;
+		radioFor = '';
+		start.stop();
+		toast.error(/no radio/i.test(String(e)) ? String(e) : `The radio didn't start. ${e}`, again);
+		return;
 	}
+	if (run !== radioRun) return;
+	radioFor = '';
+	if (behind) {
+		if (playback.now?.videoId !== now) return; // nothing was loaded to stay behind: it started
+		const go = () => void api.nextTrack().catch((e) => toast.error(String(e)));
+		toast.info(`${label} is up next`, { label: 'Play now', run: go });
+		return;
+	}
+	// The core walks past songs that won't play; when nothing at all has sounded by now, say it.
+	const mark = start.starting.song;
+	if (!mark) return;
+	setTimeout(() => {
+		if (run !== radioRun || start.starting.song !== mark) return;
+		start.stop();
+		toast.error("The radio didn't start.", again);
+	}, 13_000);
 }
 
 // Transient UI state for write actions.

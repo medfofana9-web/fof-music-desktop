@@ -537,8 +537,8 @@
 	{#if ui.toast}
 		{@const t = ui.toast}
 		<div
-			transition:fly={{ y: 16, duration: 220, easing: cubicOut }}
-			class="pointer-events-none fixed inset-x-0 bottom-40 z-[100] flex justify-center px-4"
+			transition:fly={{ y: platform.isPhone && np.open ? -16 : 16, duration: 220, easing: cubicOut }}
+			class="pointer-events-none fixed inset-x-0 bottom-40 z-[100] flex justify-center px-4 {platform.isPhone && np.open ? 'toast-top' : ''}"
 		>
 			<div
 				data-toast
