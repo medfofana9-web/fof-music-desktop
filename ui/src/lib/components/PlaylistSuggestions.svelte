@@ -21,6 +21,8 @@
 	import type { SongItem } from '$lib/api';
 	import { openAddToPlaylist, playback, toast } from '$lib/player.svelte';
 	import { t } from '$lib/i18n.svelte';
+	import { songsFor } from '$lib/suggest.svelte';
+	import { platform } from '$lib/platform.svelte';
 	import { thumb } from '$lib/thumb';
 
 	// Suggestions under a playlist you own (#395): YouTube Music's own shelf, or the playlist's
@@ -108,9 +110,34 @@
 		if (v && docked) toast.info(t('library.suggestions_hidden'));
 		if (!v && !fetched) load();
 	}
-	const dockable = $derived(live && !hidden && !shelfInView);
+	// Not on the phone: the playlist's Tune up card is the way to them there (TuneCard).
+	const dockable = $derived(!platform.isPhone && live && !hidden && !shelfInView);
+
+	/** Why each one is here, under its artist. */
+	let why = $state.raw<Record<string, string>>({});
+	let turn = 0;
+	/** Ours first: from the playlist's songs and what you play. YouTube's own shelf when that has
+	 *  nothing (more). */
+	async function ours(): Promise<boolean> {
+		try {
+			const got = await songsFor(current(), { turn: turn++, skip: seen, max: SHOW });
+			for (const p of got) seen.add(p.song.video_id);
+			why = { ...why, ...Object.fromEntries(got.map((p) => [p.song.video_id, p.why])) };
+			pool = got.map((p) => p.song);
+			return pool.length >= 4;
+		} catch {
+			return false;
+		}
+	}
 
 	async function refill() {
+		if (await ours()) return;
+		const some = pool;
+		pool = [];
+		await theirs();
+		pool = [...some, ...pool.filter((s) => !some.some((x) => x.video_id === s.video_id))];
+	}
+	async function theirs() {
 		// A window can be all rows already seen or already in the playlist. A couple more tries
 		// reach fresh ones; the cap keeps a radio that has run dry from asking forever.
 		for (let tries = 0; tries < 3 && !pool.length && !hidden; tries++) {
@@ -265,6 +292,7 @@
 						     and the Add button both. -->
 						<TrackRow
 							{song}
+							note={why[song.video_id]}
 							active={song.video_id === playback.now?.videoId}
 							hideRating={docked}
 							onplay={() => play(i)}

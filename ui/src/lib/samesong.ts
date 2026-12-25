@@ -18,6 +18,12 @@ export function songKey(s: Row): string {
 
 const seconds = (d?: string | null) => (d ?? '').split(':').reduce((n, p) => n * 60 + (Number(p) || 0), 0);
 
+/** Two uploads of one recording rather than two takes: lengths within 20 s, or not known. */
+export const sameLength = (a: Row, b: Row) => {
+	const [x, y] = [seconds(a.duration), seconds(b.duration)];
+	return !x || !y || Math.abs(x - y) <= 20;
+};
+
 /** The first copy of each song. A copy more than 20 s longer or shorter is another recording (a live
  *  cut, an extended mix, another reading of the same surah) and stays. */
 export function uniqueSongs<T extends Row>(list: readonly T[]): T[] {

@@ -33,6 +33,8 @@ export interface SongItem {
 	/** Play count as YouTube abbreviates it ("53M"). Album, artist and search rows. */
 	play_count?: string;
 	thumbnail?: string;
+	/** Greyed out by YouTube: the row is there and will not play. */
+	unavailable?: boolean;
 	/** Item id within a playlist — present only on playlist tracks; needed to remove them. */
 	set_video_id?: string;
 	/** Collaborative playlists only: who added this track, and one avatar per person (several on a

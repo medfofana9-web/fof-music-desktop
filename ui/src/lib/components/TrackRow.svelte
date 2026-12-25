@@ -55,6 +55,7 @@
 		selection,
 		selectionKey,
 		lazy = false,
+		note,
 		trailing
 	}: {
 		song: SongItem;
@@ -118,6 +119,8 @@
 		/** Last in the row, after the ⋯ (the suggestions shelf's Add). Stop the click's propagation:
 		 *  the row itself is a play button. */
 		trailing?: Snippet;
+		/** A line of its own under the artist: why a suggested song is here. */
+		note?: string;
 	} = $props();
 	const selectionDescriptionId = $props.id();
 	// Queue rows only: a play record keeps the flag, and History has no use for it. Described on
@@ -413,6 +416,7 @@
 					<span class="shrink-0">{song.artists.trim() ? '· ' : ''}{duration}</span>
 				{/if}
 			</div>
+			{#if note}<p class="mt-0.5 truncate text-xs font-medium text-foreground/80">{note}</p>{/if}
 			{#if homes.length}<p class="mt-1 truncate text-[13.5px] leading-tight font-medium text-foreground/85">In {homes.map((p) => p.title).join(', ')}</p>{/if}
 			{/if}
 		</div>
