@@ -13,6 +13,8 @@ on:
     paths:
       - "src-tauri/**"
       - "crates/**"
+      # Shared cloud account/library changes also need an exact packaged Mac validation.
+      - "ui/src/lib/fof.svelte.ts"
       - "branding/**"
       - "Cargo.toml"
       - "Cargo.lock"

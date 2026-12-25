@@ -424,6 +424,35 @@ jobs:
             BAD=$(grep -cE "item failed: .*current=true|stalled at [0-9]" "$OUT/logs/playback-$1.log")
             LINES=$(grep -E "FofAudio" "$OUT/logs/playback-$1.log" | sed -E 's/^.*FofAudio: /• /' | head -15 | tr '\n' '|' | cut -c1-1500)
             echo "$1: ready=$READY problems=$BAD | $LINES"
+            # Keep the Rust resolver's evidence as well as AVPlayer's system log. The two
+            # sources distinguish a missing self-test launch, a refused/failed resolve, and
+            # a stream that reached AVPlayer but never became ready. This simulator is fresh
+            # and uses only the synthetic queue; never publish URLs or raw error payloads.
+            local data app_log
+            data="$(xcrun simctl get_app_container "$SIM_UDID" "$BUNDLE_ID" data)"
+            app_log="$data/Library/Application Support/$BUNDLE_ID/fof-music.log"
+            if [ -f "$app_log" ]; then
+              python3 - "$app_log" "$1" <<'PYDIAG'
+          import re, sys
+          from pathlib import Path
+          lines = Path(sys.argv[1]).read_text(errors="replace").splitlines()
+          labels = {
+              "self-test launched": r"autoplay self-test: playing the test queue",
+              "playback error": r"playback error",
+              "unplayable track": r"skipping unplayable track",
+              "resolver failure": r"resolve failed|resolver.*failed|failed to resolve",
+              "provider refusal": r"LOGIN_REQUIRED|not a bot|sign in to confirm|403 Forbidden|HTTP 403",
+              "unavailable": r"UNPLAYABLE|video (is )?unavailable|not available",
+              "timeout": r"timed? out|timeout",
+          }
+          # Only fixed labels and counts, not track metadata, URLs, or error strings.
+          for label, pattern in labels.items():
+              count = sum(bool(re.search(pattern, line, re.I)) for line in lines)
+              print(f"{sys.argv[2]}: {label}={count}")
+          PYDIAG
+            else
+              echo "::warning::No current app log for $1 playback diagnostics"
+            fi
           }
           play podcast "$POD" 55
           POD_OK=$([ "$READY" -ge 1 ] && [ "$BAD" -eq 0 ] && echo yes || echo no)

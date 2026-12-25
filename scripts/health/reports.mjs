@@ -35,5 +35,7 @@ try {
 	add('[health] Problem reports could not be read', String(e?.message || e));
 }
 
+// The table takes notes without an account, so one check never opens more than ten issues.
+problems.splice(10);
 writeFileSync('problems.json', JSON.stringify(problems, null, 1));
 console.log(problems.length ? problems.map((p) => '- ' + p.title).join('\n') : 'All clear');
