@@ -43,8 +43,9 @@ function keep() {
 	}
 }
 
-async function readPlaylist(p: BrowseItem): Promise<Kept> {
-	const page = await api.getPlaylist(p.id);
+/** Every song of a playlist, `READ` at most. */
+export async function readAll(id: string): Promise<SongItem[]> {
+	const page = await api.getPlaylist(id);
 	const songs = [...page.items];
 	let token = page.continuation;
 	while (token && songs.length < READ) {
@@ -53,7 +54,17 @@ async function readPlaylist(p: BrowseItem): Promise<Kept> {
 		songs.push(...more.items);
 		token = more.continuation;
 	}
-	return { ...shapeOf(songs), sub: p.subtitle ?? '', at: Date.now() };
+	return songs;
+}
+
+const readPlaylist = async (p: BrowseItem): Promise<Kept> => ({ ...shapeOf(await readAll(p.id)), sub: p.subtitle ?? '', at: Date.now() });
+
+/** What each of your playlists is like, once they have been read (Playlist Tune-Up). */
+export async function shapes(): Promise<{ playlist: BrowseItem; id: string; shape: Shape }[]> {
+	read();
+	const learning = learn();
+	if (!Object.keys(kept).length) await learning;
+	return own().flatMap((playlist) => (kept[playlist.id] ? [{ playlist, id: playlist.id, shape: kept[playlist.id] }] : []));
 }
 
 /** At launch, once the app has settled: read what is new, so the first question has its answer. */
@@ -101,7 +112,7 @@ function learn(): Promise<void> {
 }
 
 const radios = new Map<string, Promise<SongItem[]>>();
-function radio(id: string): Promise<SongItem[]> {
+export function radio(id: string): Promise<SongItem[]> {
 	let r = radios.get(id);
 	if (!r) {
 		r = api.radioPreview('song', id).then((l) => (Array.isArray(l) ? l : []));

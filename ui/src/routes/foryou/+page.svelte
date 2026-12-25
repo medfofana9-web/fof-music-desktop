@@ -154,6 +154,14 @@
 		<h1 class="mb-1 font-heading font-bold tracking-tight {platform.isPhone ? 'text-[32px] leading-tight' : 'text-4xl'}">For You</h1>
 		<p class="mb-5 text-[15px] text-muted-foreground">Made from what you play.</p>
 
+		<a href="/vibe" class="press mb-6 flex items-center gap-3 rounded-[20px] bg-foreground/[0.08] py-4 pr-4 pl-[18px] {platform.isPhone ? '' : 'max-w-[520px] transition-colors hover:bg-foreground/[0.11]'}">
+			<span class="min-w-0 flex-1">
+				<span class="block text-[18px] leading-tight font-semibold tracking-[-0.015em]">Set the vibe</span>
+				<span class="mt-1 block truncate text-[14.5px] leading-tight text-foreground/60">Say what you want to hear</span>
+			</span>
+			<span class="rounded-full bg-foreground px-4 py-2.5 text-[15px] leading-none font-semibold text-background">Start</span>
+		</a>
+
 		{#if mixes === null}
 			<div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
 				{#each Array(4) as _, i (i)}<div class="aspect-[1/1.27] rounded-[14px] bg-foreground/[0.05]"></div>{/each}
