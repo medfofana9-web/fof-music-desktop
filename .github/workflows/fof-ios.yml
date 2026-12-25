@@ -215,6 +215,9 @@ jobs:
           $PB -c "Add :NSAppTransportSecurity:NSAllowsArbitraryLoadsForMedia bool true" "$PLIST"
           $PB -c "Add :UIStatusBarStyle string UIStatusBarStyleLightContent" "$PLIST" 2>/dev/null || true
           $PB -c "Add :ITSAppUsesNonExemptEncryption bool false" "$PLIST" 2>/dev/null || true
+          # Every build its own number. With the same one twice, iOS can keep the old app's icon record
+          # and draw the blank placeholder after an install (Dec 25 2026).
+          $PB -c "Set :CFBundleVersion $GITHUB_RUN_NUMBER" "$PLIST" 2>/dev/null || $PB -c "Add :CFBundleVersion string $GITHUB_RUN_NUMBER" "$PLIST"
           # Dark like the Mac app, whatever the phone's own appearance setting is.
           $PB -c "Delete :UIUserInterfaceStyle" "$PLIST" 2>/dev/null || true
           $PB -c "Add :UIUserInterfaceStyle string Dark" "$PLIST"

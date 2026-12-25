@@ -94,6 +94,40 @@ pub async fn play(state: St<'_>, item: SongItem) -> Result<(), String> {
     Ok(())
 }
 
+/// DJ Flow: what is known of these songs' speed and energy already.
+#[tauri::command]
+pub async fn flow_known(
+    state: St<'_>,
+    ids: Vec<String>,
+) -> Result<std::collections::HashMap<String, crate::flow::Traits>, String> {
+    Ok(crate::flow::known(state.inner(), &ids))
+}
+
+/// DJ Flow: measure the rest in the background (`flow-song`, then `flow-done`). An empty list stops.
+#[tauri::command]
+pub async fn flow_measure(state: St<'_>, ids: Vec<String>) -> Result<(), String> {
+    if ids.is_empty() {
+        crate::flow::stop();
+    } else {
+        crate::flow::measure(state.inner().clone(), ids);
+    }
+    Ok(())
+}
+
+/// DJ Flow: the long blend, for as long as a flow is what plays. Never saved.
+#[tauri::command]
+pub async fn flow_set(state: St<'_>, on: bool) -> Result<(), String> {
+    state.inner().set_flow(on).await;
+    Ok(())
+}
+
+/// DJ Flow: put what comes after the playing song in this order.
+#[tauri::command]
+pub async fn flow_order(state: St<'_>, ids: Vec<String>) -> Result<(), String> {
+    state.inner().order_upcoming(&ids).await;
+    Ok(())
+}
+
 /// A song on screen that is likely to be tapped next.
 #[derive(serde::Deserialize)]
 pub struct WarmItem {

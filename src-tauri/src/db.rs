@@ -264,6 +264,13 @@ impl Db {
             -- keyed by Spotify's track id. A cache, apart from the `manual` rows: those are the
             -- user's own picks, which every later import and "Update from Spotify" reuses.
             -- `candidates_json` is kept only for rows that still need a look.
+            CREATE TABLE IF NOT EXISTS song_traits (
+                video_id TEXT PRIMARY KEY,
+                bpm      REAL,
+                sure     REAL,
+                energy   REAL,
+                at       INTEGER NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS import_matches (
                 key             TEXT PRIMARY KEY,
                 video_id        TEXT,
@@ -857,6 +864,33 @@ impl Db {
     /// else ever deleted a dead row: `get_stream` filters them out but leaves them, so the table
     /// only ever grew. Measured on a real install before this: 1803 rows / 2.5 MB, nearly all of
     /// them URLs that expired hours or weeks ago.
+    /// DJ Flow's measure of a song. `None`: never measured. `Some(None)`: measured, no beat in it.
+    pub fn song_traits(&self, video_id: &str) -> Option<Option<crate::flow::Traits>> {
+        let conn = self.0.lock().unwrap();
+        conn.query_row(
+            "SELECT bpm, sure, energy FROM song_traits WHERE video_id = ?1",
+            [video_id],
+            |r| {
+                let bpm: Option<f64> = r.get(0)?;
+                Ok(match bpm {
+                    Some(bpm) => {
+                        Some(crate::flow::Traits { bpm, sure: r.get(1)?, energy: r.get(2)? })
+                    }
+                    None => None,
+                })
+            },
+        )
+        .ok()
+    }
+
+    pub fn put_song_traits(&self, video_id: &str, t: Option<crate::flow::Traits>, now: i64) {
+        let conn = self.0.lock().unwrap();
+        let _ = conn.execute(
+            "INSERT OR REPLACE INTO song_traits(video_id, bpm, sure, energy, at) VALUES(?1, ?2, ?3, ?4, ?5)",
+            rusqlite::params![video_id, t.map(|t| t.bpm), t.map(|t| t.sure), t.map(|t| t.energy), now],
+        );
+    }
+
     pub fn put_stream(&self, video_id: &str, row: &CachedStream, now: i64) {
         let conn = self.0.lock().unwrap();
         let _ = conn.execute(
@@ -2424,6 +2458,17 @@ mod tests {
 
     /// A cache hit skips `/player`, so the music-video verdict has to survive the round trip or
     /// the player view can't tell whether to load the video for a track played twice in a session.
+    #[test]
+    fn song_traits_tell_unmeasured_from_beatless() {
+        let d = db();
+        assert_eq!(d.song_traits("a"), None);
+        d.put_song_traits("a", None, 1);
+        assert_eq!(d.song_traits("a"), Some(None));
+        let t = crate::flow::Traits { bpm: 104.0, sure: 0.4, energy: 0.6 };
+        d.put_song_traits("a", Some(t), 2);
+        assert_eq!(d.song_traits("a"), Some(Some(t)));
+    }
+
     #[test]
     fn put_stream_round_trips_the_music_video_verdict() {
         let d = db();

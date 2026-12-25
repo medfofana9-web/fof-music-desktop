@@ -8,6 +8,7 @@ members = [
     "crates/sync-server",
     "crates/karaoke",
     "crates/shazam",
+    "crates/tempo",
     "src-tauri",
 ]
 
