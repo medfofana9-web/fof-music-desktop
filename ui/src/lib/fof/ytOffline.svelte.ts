@@ -237,7 +237,7 @@ export async function syncLibrary(force = false) {
 	try {
 		const liked = await readPlaylist(api.LIKED_MUSIC_ID);
 		if (liked) {
-			await keep({ id: 'LM', kind: 'liked', title: 'Liked songs', thumbnail: liked.items[0]?.thumbnail, auto: true }, liked.items);
+			await keep({ id: 'LM', kind: 'liked', title: api.LIBRARY_SONGS, thumbnail: liked.items[0]?.thumbnail, auto: true }, liked.items);
 			seen.push('LM');
 		} else complete = false;
 		await gap();
@@ -311,7 +311,7 @@ export function startYtOffline() {
 		const key = listKey(listId);
 		if (key === 'LM' && !collectionOf('LM')) {
 			// A like always downloads, whether or not the whole library is kept offline.
-			void keep({ id: 'LM', kind: 'liked', title: 'Liked songs', auto: true }, [song]).then(soon);
+			void keep({ id: 'LM', kind: 'liked', title: api.LIBRARY_SONGS, auto: true }, [song]).then(soon);
 			return;
 		}
 		void invoke('yt_offline_added', { id: key, tracks: songs([song]) }).then(soon).catch(() => {});

@@ -291,7 +291,7 @@
 			{uploads ? t('library.uploads_tab') : t('common.songs')}
 		</h2>{/if}
 		<p class="mt-0.5 text-[13px] text-muted-foreground">
-			{filtering ? line : incomplete ? (uploads ? t('library.every_upload') : 'Every song you like or save') : `${distinct.length.toLocaleString()} songs`}
+			{filtering ? line : incomplete ? (uploads ? t('library.every_upload') : 'Every song you like') : `${distinct.length.toLocaleString()} songs`}
 		</p>
 		<div class="mt-4 grid {platform.isPhone ? '' : 'max-w-md'} grid-cols-2 gap-2.5">
 			<button

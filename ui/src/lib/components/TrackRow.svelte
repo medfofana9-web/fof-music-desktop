@@ -30,7 +30,7 @@
 	import { keyOf } from '$lib/shortcuts';
 	import { starting } from '$lib/starting.svelte';
 	import { holding } from '$lib/fit.svelte';
-	import { haveIt, haveLabel } from '$lib/have.svelte';
+	import { haveLabel } from '$lib/have.svelte';
 	import type { TrackSelection } from '$lib/selection.svelte';
 	import { Checkbox } from './ui/checkbox';
 
@@ -124,8 +124,8 @@
 		/** A line of its own under the artist: why a suggested song is here. */
 		note?: string;
 		/** A list that isn't yours (an album, an artist, somebody's playlist): say which of its songs
-		 *  you already have, and where. */
-		showHave?: boolean;
+		 *  you already have, and where. A playlist's page gives its own id, which isn't news there. */
+		showHave?: boolean | string;
 	} = $props();
 	const selectionDescriptionId = $props.id();
 	// Queue rows only: a play record keeps the flag, and History has no use for it. Described on
@@ -196,10 +196,11 @@
 	// queue variants have no width left for another mark.
 	/** Tapped, and not sounding yet. */
 	const onItsWay = $derived(starting.song?.video_id === song.video_id);
-	const have = $derived(showHave && !onItsWay && !api.isLocalId(song.video_id) ? haveLabel(song, !hideHeart) : '');
-	const optB = (globalThis as any).__opt === 'B';
+	const have = $derived(showHave && !onItsWay && !api.isLocalId(song.video_id) ? haveLabel(song, !hideHeart && (compact || showRating), typeof showHave === 'string' ? showHave : undefined) : '');
 	const homes = $derived(big ? holding(song) : []);
-	const inPlaylists = $derived(showRating ? savedPlaylists(song.video_id) : []);
+	const inHearts = $derived(big && !homes.length && !!haveLabel(song, showRating && !hideHeart));
+	// Where the row says it in words, the mark would only say it twice.
+	const inPlaylists = $derived(showRating && !showHave ? savedPlaylists(song.video_id) : []);
 
 	// The whole row is a play target (role="button"), so mirror native button keyboard activation.
 	// Only when the key lands on the row itself — keydowns bubble up from nested interactive
@@ -394,7 +395,7 @@
 					</span>
 				{/if}
 			</div>
-			{#if !hideArtist || (have && !optB)}
+			{#if !hideArtist || have}
 			<div class="flex min-w-0 items-center gap-1 {big ? 'mt-[3px] text-[15px] leading-tight' : 'text-xs'} text-muted-foreground">
 				{#if columns && song.explicit}
 					<ExplicitIcon class="mr-0.5 h-3.5 w-3.5 shrink-0" />
@@ -415,12 +416,13 @@
 						<span id={suggestedId} class="sr-only">{t('player.suggested')}</span>
 					</span>
 				{/if}
-				{#if onItsWay}<span>Starting…</span>{:else if !hideArtist}<ArtistLine runs={song.artist_runs} text={song.artists} />{/if}
-				{#if have && !optB}
-					<!-- On the artist's line, so a row with it is as tall as one without. -->
-					<span class="{hideArtist ? 'min-w-0' : 'max-w-[62%] shrink-0'} truncate font-medium text-foreground/90">{hideArtist ? '' : '·  '}{have}</span>
+				{#if onItsWay}<span>Starting…</span>{:else if !hideArtist}<ArtistLine runs={song.artist_runs} text={song.artists} class={have ? 'max-w-[60%] shrink-0' : ''} />{/if}
+				{#if have}
+					<!-- On the artist's line, so a row with it is as tall as one without. The artist keeps their
+					     name; a long playlist title is what shortens. -->
+					<span class="min-w-0 truncate font-medium text-foreground/90">{hideArtist ? '' : '·  '}{have}</span>
 				{/if}
-				{#if compact && duration}
+				{#if compact && duration && !have}
 					<!-- No leading dot with nothing before it: a search row can come back artist-less
 					     (YouTube drops the name when the query is the artist), leaving the length alone
 					     on the line. -->
@@ -428,7 +430,7 @@
 				{/if}
 			</div>
 			{#if note}<p class="mt-0.5 truncate text-xs font-medium text-foreground/80">{note}</p>{/if}
-			{#if homes.length}<p class="mt-1 truncate text-[13.5px] leading-tight font-medium text-foreground/85">In {homes.map((p) => p.title).join(', ')}</p>{/if}
+			{#if big && (homes.length || inHearts)}<p class="mt-1 truncate text-[13.5px] leading-tight font-medium text-foreground/85">In {homes.length ? homes.map((p) => p.title).join(', ') : 'your library'}</p>{/if}
 			{/if}
 		</div>
 	</div>
@@ -518,7 +520,7 @@
 		     The checkmark's slot only exists once something is indexed: signed out, or before the
 		     first crawl, reserving it would be a hole on every row that can never fill. -->
 		{#snippet saved()}
-			{#if showRating && anySaved()}
+			{#if showRating && !showHave && anySaved()}
 				<span class="flex h-7 w-7 shrink-0 items-center justify-center">
 					{#if inPlaylists.length}
 						<SavedInPlaylists playlists={inPlaylists} />
@@ -533,9 +535,6 @@
 					<ExplicitIcon class="h-3.5 w-3.5 text-muted-foreground" />
 				{/if}
 			</span>
-		{/if}
-		{#if optB && showHave && haveIt(song)}
-			<span class="grid size-[21px] shrink-0 place-items-center rounded-full bg-foreground text-background" title={have || 'In your library'}><svg viewBox="0 0 12 12" class="size-3"><path d="m2.8 6.3 2.2 2.2 4.2-4.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
 		{/if}
 		{#if showRating}
 			<!-- Hover-revealed, except on a row that carries a rating: at rest that filled thumb is the

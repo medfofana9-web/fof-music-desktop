@@ -37,6 +37,7 @@
 				<TrackRow
 					{song}
 					compact
+					showHave
 					active={playback.now?.videoId === song.video_id}
 					onplay={() => play(i)}
 					onAdd={() => openAddToPlaylist(song)}

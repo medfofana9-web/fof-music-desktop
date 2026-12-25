@@ -36,6 +36,7 @@
 	import SectionHeading from '$lib/components/SectionHeading.svelte';
 	import Shelf from '$lib/components/Shelf.svelte';
 	import TopResult from '$lib/components/TopResult.svelte';
+	import { haveIt } from '$lib/have.svelte';
 	import TrackRow from '$lib/components/TrackRow.svelte';
 	import TrackRowSkeleton from '$lib/components/TrackRowSkeleton.svelte';
 	import TrackSelectionBar from '$lib/components/TrackSelectionBar.svelte';
@@ -48,7 +49,6 @@
 		auth,
 		clearSearches,
 		forgetSearch,
-		isLiked,
 		noteSearch,
 		openAddToPlaylist,
 		personal,
@@ -417,7 +417,7 @@
 {#snippet rows(list: SongItem[], sel: TrackSelection)}
 	<TrackSelectionBar selection={sel} />
 	{#each list as song, i (JSON.stringify([song.video_id, i]))}
-		{#if !likedOnly || isLiked(song)}
+		{#if !likedOnly || haveIt(song)}
 		<TrackRow
 			{song}
 			big
@@ -432,8 +432,8 @@
 	{:else}
 		<p class="text-sm text-muted-foreground">{t('common.nothing_found')}</p>
 	{/each}
-	{#if likedOnly && list.length && !list.some(isLiked)}
-		<p class="px-2 py-3 text-sm text-muted-foreground">None of these songs are in your Liked Music yet.</p>
+	{#if likedOnly && list.length && !list.some(haveIt)}
+		<p class="px-2 py-3 text-sm text-muted-foreground">None of these songs are in your library yet.</p>
 	{/if}
 {/snippet}
 
@@ -543,7 +543,7 @@
 					{/each}
 				</div>
 				{#if cat === 'songs'}
-					<button class={chipClass(likedOnly)} aria-pressed={likedOnly} onclick={() => (likedOnly = !likedOnly)}>Liked only</button>
+					<button class={chipClass(likedOnly)} aria-pressed={likedOnly} onclick={() => (likedOnly = !likedOnly)}>In my library</button>
 					<TrackSelectButton {selection} />
 				{:else if cat === 'videos'}
 					<TrackSelectButton selection={videoSelection} />

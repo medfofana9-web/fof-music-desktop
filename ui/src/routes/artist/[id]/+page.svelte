@@ -208,6 +208,8 @@
 				{#each artist.topSongs as song, i (song.video_id + i)}
 					<TrackRow
 						{song}
+						showHave
+						hideArtist={platform.isPhone && song.artists.trim() === artist?.name?.trim()}
 						showPlayCount
 						active={song.video_id === nowId}
 						onplay={() => playFrom(asItem(), artist!.topSongs, i)}

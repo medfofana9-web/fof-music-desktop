@@ -803,6 +803,9 @@ export const personal = $state<Personal>(pl.empty());
 if (browser) {
 	try {
 		Object.assign(personal, pl.hydrate(JSON.parse(localStorage.getItem(PERSONAL_KEY) ?? 'null')));
+		// Kept under the name it had before there was one library.
+		for (const list of Object.values(personal) as unknown[])
+			if (Array.isArray(list)) for (const i of list) if (i?.id === api.LIKED_MUSIC_ID && i.title) i.title = api.LIBRARY_SONGS;
 	} catch {
 		// Unreadable blob — start clean rather than break startup.
 	}
@@ -1394,10 +1397,11 @@ const rated = (r: Rating) =>
 /** Optimistic rating change, reverted if YouTube rejects it. `msg` overrides the toast, for the
  *  callers that clear a like by another name (out of Library ▸ Songs, which is that same list). */
 async function rate(song: SongItem, next: Rating, msg?: string) {
-	if (ratingOf(song) === next) return;
+	const prev = ratingOf(song);
+	if (prev === next) return;
 	try {
 		await setRating(song, next);
-		toast.success(msg ?? rated(next));
+		toast.success(msg ?? (prev === 'like' && next === 'indifferent' ? t('toasts.removed_from_liked') : rated(next)));
 	} catch (e) {
 		toast.error(String(e));
 	}
@@ -1445,6 +1449,7 @@ export async function setRating(song: SongItem, next: Rating): Promise<void> {
 	// revalidating, so a like from anywhere else has to drop it or the row is missing for 5 min.
 	invalidateCached(LIBRARY_SONGS_KEY);
 	if (next === 'dislike') dropDisliked(song.video_id, isNow);
+	if (prev === 'like' && next !== 'like') void leaveLibrary(song);
 }
 
 /** A disliked track shouldn't keep playing, or sit waiting to. Skip it if it's playing, and drop
@@ -1517,15 +1522,14 @@ export function songLibraryToken(song: SongItem): string | undefined {
 /**
  * How a row in Library ▸ Songs can be taken back out, if it can at all.
  *
- * `token` when YouTube sent one with the row, which is the individually-saved case. Otherwise a
- * like is what put the song in that list (it browses `FEmusic_liked_videos`), so clearing the like
- * is the removal. A song that is only there because its album is saved has neither, and gets no
+ * A like is what puts a song there, so clearing it is the removal, and `leaveLibrary` clears a save
+ * made on YouTube along with it. `token` is a song only saved on YouTube, never liked. A song that is only there because its album is saved has neither, and gets no
  * option: YouTube sends those rows without a menu, which is its own way of saying the album is
  * what holds them.
  */
 export function songLibraryRemoval(song: SongItem): 'token' | 'like' | undefined {
-	if (song.library?.remove_token) return 'token';
-	return isLiked(song) ? 'like' : undefined;
+	if (isLiked(song)) return 'like';
+	return songLibraryToken(song) && inSongLibrary(song) ? 'token' : undefined;
 }
 
 /** Take a song out of Library ▸ Songs by whichever route it has. Answers whether it worked, so the
@@ -1538,7 +1542,7 @@ export async function removeSongFromLibrary(song: SongItem): Promise<boolean> {
 		return ratingOf(song) !== 'like';
 	}
 	try {
-		await api.setSongSaved(song.library!.remove_token!);
+		await api.setSongSaved(songLibraryToken(song)!);
 		songLibrary[song.video_id] = false;
 		capOverrides(songLibrary);
 		toast.success(t('toasts.removed_from_library'));
@@ -1554,25 +1558,32 @@ export function inSongLibrary(song: SongItem): boolean {
 	return songLibrary[song.video_id] ?? libraryOf(song)?.in_library ?? false;
 }
 
-/**
- * Add a song to the library, or take it out. Nothing to do with the rating: Library ▸ Songs and
- * Liked Music are separate lists, and this write is a feedback token minted on the row itself, so
- * only songs YouTube sent a menu with can offer it (`song.library`).
- */
-export async function toggleSongLibrary(song: SongItem): Promise<void> {
-	const next = !inSongLibrary(song);
-	const token = songLibraryToken(song);
-	if (!token) return;
-	songLibrary[song.video_id] = next; // optimistic
-	capOverrides(songLibrary);
+/** Loved here means in the library, and YouTube keeps two lists for that. A song taken out of the one
+ *  comes out of the other as well, or it would still be in Songs with no heart to say why. */
+async function leaveLibrary(song: SongItem) {
+	if (song.is_video || song.is_upload || api.isLocalId(song.video_id)) return;
+	const generation = libraryGeneration;
 	try {
-		await api.setSongSaved(token);
-		invalidateCached(LIBRARY_SONGS_KEY); // the tab paints from cache; this changed what's in it
-		toast.success(next ? t('library.saved_to_library') : t('toasts.removed_from_library'));
-	} catch (e) {
-		delete songLibrary[song.video_id];
-		toast.error(String(e));
+		// Asked for fresh: the row was fetched before the heart came off.
+		const now = (await api.song(song.video_id)).library;
+		if (!now?.in_library || !now.remove_token) return;
+		if (generation !== libraryGeneration || isLiked(song)) return; // another account, or hearted again
+		await api.setSongSaved(now.remove_token);
+		songLibrary[song.video_id] = false;
+		capOverrides(songLibrary);
+		invalidateCached(LIBRARY_SONGS_KEY);
+	} catch {
+		// The heart is off either way; Songs still offers Remove for what is left.
 	}
+}
+
+/** In your library: hearted, or saved on YouTube. The one question every row and menu asks. */
+export const songIsMine = (song: SongItem): boolean => isLiked(song) || inSongLibrary(song);
+
+/** Put a song in your library, which is to heart it, or take it out. */
+export async function toggleMine(song: SongItem): Promise<void> {
+	if (songIsMine(song) && songLibraryRemoval(song)) await removeSongFromLibrary(song);
+	else await toggleRating(song, 'like');
 }
 
 /** Click the rating you already have to clear it, the way YouTube Music's own buttons work.

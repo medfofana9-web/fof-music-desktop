@@ -260,6 +260,7 @@
 							<TrackRow
 								{song}
 								compact
+								showHave
 								index={c * ROWS + r}
 								active={playback.now?.videoId === song.video_id}
 								onplay={() => play(c * ROWS + r)}

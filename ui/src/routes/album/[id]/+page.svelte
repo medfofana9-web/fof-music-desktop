@@ -17,7 +17,7 @@
         BookmarkCheck02Icon,
     } from "@hugeicons/core-free-icons";
     import TrackRow from "$lib/components/TrackRow.svelte";
-    import { haveIt, lookForHave } from "$lib/have.svelte";
+    import { haveIt } from "$lib/have.svelte";
     import TrackColumns, { chosen } from "$lib/components/TrackColumns.svelte";
     import { availableColumns, fitColumns } from "$lib/trackcolumns";
     import TrackSelectionBar from "$lib/components/TrackSelectionBar.svelte";
@@ -183,7 +183,6 @@
     const savedHere = $derived(isSaved(id));
     // How many of its songs you have already, under any upload.
     const mineHere = $derived(isLocal ? 0 : (album?.items.filter(haveIt).length ?? 0));
-    lookForHave();
     const inLibrary = $derived((album?.inLibrary ?? false) || savedHere);
 
     // Signed in, saving an album is a "like" on its audio playlist: optimistic, the button flips now
@@ -355,7 +354,7 @@
             <!-- Controls -->
             <div class="relative flex items-center gap-3 {platform.isPhone ? 'phone-actions' : ''}">
                 <button
-                    class="flex cursor-pointer items-center gap-2 rounded-full text-foreground bg-primary px-6 py-2.5 text-sm font-semibold transition hover:opacity-90 disabled:opacity-50"
+                    class="flex cursor-pointer items-center gap-2 rounded-full bg-primary text-primary-foreground px-6 py-2.5 text-sm font-semibold transition hover:opacity-90 disabled:opacity-50"
                     onclick={() => playAll(null)}
                     disabled={!album.items.length}
                 >
