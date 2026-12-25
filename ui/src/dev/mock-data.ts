@@ -187,6 +187,15 @@ export async function mockInvoke(cmd: string, args: Record<string, Any>): Promis
 			return { title: 'Golden Hour', artist: 'Nova Reyes', album: 'Afterglow' };
 		case 'listen_cancel':
 			return null;
+		case 'start_radio': {
+			const w = window as Any;
+			(w.__radios ??= []).push(args);
+			await new Promise((r) => setTimeout(r, 500));
+			if (w.__radioFails) throw w.__radioFails;
+			if (!args.keep && args.id !== nowState.videoId && !w.__radioSilent)
+				setTimeout(() => emit('now-playing', (nowState = { ...nowState, videoId: 'radio1', title: 'First radio song', artists: 'Someone' })), 400);
+			return null;
+		}
 		case 'play': {
 			const w = window as Any;
 			(w.__plays ??= []).push(args.item.video_id);
