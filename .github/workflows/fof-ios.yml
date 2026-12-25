@@ -141,7 +141,9 @@ jobs:
           set -euo pipefail
           cd ui
           pnpm install --frozen-lockfile
-          VITE_FOF_BUILD="$GITHUB_RUN_NUMBER" pnpm build
+          # The simulator's screens send no problem reports: YouTube refuses these machines, and each
+          # refusal reached the nightly fix as if it had happened on a phone (ui/src/lib/report.ts).
+          VITE_FOF_TEST="${{ matrix.part == 'sim' && '1' || '' }}" VITE_FOF_BUILD="$GITHUB_RUN_NUMBER" pnpm build
           # The app compares this with the screens it can download (src-tauri/src/ui_ota.rs).
           printf '{"version":%s,"native":%s}\n' "$(date +%s)" "$FOF_NATIVE" > build/fof-ui.json
 
