@@ -951,10 +951,10 @@ export interface ListeningStats {
  *  how many top songs to answer (10 by default, at most 100). */
 export const listeningStats = (since: number, until?: number, top?: number) =>
 	invoke<ListeningStats>('listening_stats', { since, until, top });
-/** The Recap's listening clock: the three songs played most in `[since, until)` at a local hour
+/** The Recap's listening clock: the three songs (or `limit`) played most in `[since, until)` at a local hour
  *  from `from` up to `to` (round past midnight when `from` is the larger). */
-export const recapHourSongs = (since: number, until: number, from: number, to: number) =>
-	invoke<TopSong[]>('recap_hour_songs', { since, until, from, to });
+export const recapHourSongs = (since: number, until: number, from: number, to: number, limit?: number) =>
+	invoke<TopSong[]>('recap_hour_songs', { since, until, from, to, limit });
 /** The Recap's song of the year, day by day: its plays per local day (`2026-10-17`) in
  *  `[since, until)`, oldest first, days without one left out. */
 export const recapSongDays = (videoId: string, since: number, until: number) =>
@@ -1899,6 +1899,8 @@ export interface LinkState {
 	player: { id: string; name: string; online: boolean } | null;
 	track: LtTrack | null;
 	isPlaying: boolean;
+	/** The player is online and its song is recent enough to carry on with here. */
+	canContinue: boolean;
 	/** The player bar shows and controls the player's playback, not this desktop's. */
 	remote: boolean;
 	/** A device waiting on "share history and searches with it?". */
@@ -1909,6 +1911,8 @@ export interface LinkState {
 
 export const linkState = () => invoke<LinkState>('link_state');
 export const linkStartPairing = () => invoke<void>('link_start_pairing');
+/** This device types the code another one shows. Rejects with `code`, `linked` or `unreachable`. */
+export const linkClaim = (code: string) => invoke<void>('link_claim', { code });
 export const linkCancelPairing = () => invoke<void>('link_cancel_pairing');
 export const linkUnlink = (deviceId: string) => invoke<void>('link_unlink', { deviceId });
 export const linkForget = () => invoke<void>('link_forget');

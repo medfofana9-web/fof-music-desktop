@@ -6,8 +6,17 @@ on:
       runner:
         description: Runner label for this run (default macos-15, or the FOF_MAC_RUNNER variable)
         required: false
+  # Only when the app itself changes. New screens reach installed Macs by themselves
+  # (fof-mac-ui.yml), so a change to ui/ alone needs no Mac machine.
   push:
     branches: [master]
+    paths:
+      - "src-tauri/**"
+      - "crates/**"
+      - "branding/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/fof-mac.yml"
 permissions:
   contents: read
 concurrency:
@@ -30,6 +39,9 @@ jobs:
       # installed iPhones from taking new screens.
       - name: App icon
         run: cp branding/icons/* src-tauri/icons/
+      # Which downloaded screens this app may take (scripts/native-api.sh, src-tauri/src/ui_ota.rs).
+      - name: Native core number
+        run: echo "FOF_NATIVE=$(scripts/native-api.sh --write | tail -1)" >> "$GITHUB_ENV"
       - name: libmpv + dylibbundler
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"
@@ -204,6 +216,9 @@ jobs:
         run: |
           set -euo pipefail
           (cd ui && pnpm test && pnpm check && VITE_FOF_BUILD="$GITHUB_RUN_NUMBER" pnpm build)
+          # The app compares this with the screens it can download (src-tauri/src/ui_ota.rs).
+          printf '{"version":%s,"native":%s}\n' "$(date +%s)" "$FOF_NATIVE" > ui/build/fof-ui.json
+          echo "$FOF_NATIVE" > native.txt
           # beforeBuildCommand emptied because we just ran it. Left on, tauri runs `pnpm build` from
           # the repo root, which has no package.json, so which frontend package pnpm picks is down
           # to the filesystem.
@@ -442,6 +457,7 @@ jobs:
             FOF-Music.app.tar.gz
             FOF-Music.app.tar.gz.sig
             latest.json
+            native.txt
           if-no-files-found: error
   publish:
     needs: build
@@ -459,7 +475,7 @@ jobs:
         run: |
           sha256sum -c SHA256SUMS
           extra=""; [ -f FOF-Music.app.tar.gz ] && extra="FOF-Music.app.tar.gz FOF-Music.app.tar.gz.sig"
-          gh release create "fof-mac-$GITHUB_RUN_NUMBER" FOF-Music-arm64.dmg SHA256SUMS $extra \
+          gh release create "fof-mac-$GITHUB_RUN_NUMBER" FOF-Music-arm64.dmg SHA256SUMS native.txt $extra \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
             --title "FOF Music for Mac · Preview $GITHUB_RUN_NUMBER" \
             --notes "Apple silicon, macOS 15+. Ad-hoc signed, not notarized. Independent GPLv3 fork of LiMusic. Includes native personal music, FOF Connect and a separate window for Quran and extras. Source and build scripts are included in the source archives below."

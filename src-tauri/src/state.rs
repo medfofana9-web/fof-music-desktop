@@ -2621,6 +2621,10 @@ impl AppState {
         if let (Some(vid), Some(c)) = (video_id, client) {
             // Whatever served it, the URL is dead — evict so the retry can't replay it from cache.
             self.db.evict_stream(&vid);
+            // A download that won't play: stream the song instead, and fetch the file again.
+            if c == "yt-offline" {
+                crate::yt_offline::reject_local_copy(&vid, &self.app);
+            }
             if c == MAIN_CLIENT {
                 tracing::warn!(video_id = %vid, "WEB_REMIX stream failed on GET — marking + evicting");
                 self.orchestrator.mark_web_remix_failed(&vid).await;
@@ -6520,8 +6524,13 @@ impl AppState {
     /// is the player, online and recent (`LinkSession::remote_view`) and nothing plays here. Runs on
     /// every link change and every play/pause here.
     pub async fn link_remote_refresh(self: &std::sync::Arc<Self>) {
-        let view =
-            if self.is_playing.load(Ordering::Relaxed) { None } else { self.link.remote_view() };
+        // The iPhone keeps its own player on its bar, and offers the other device's song on Home
+        // ("Playing on your Mac", PhoneHome.svelte) instead of turning into its remote.
+        let view = if cfg!(target_os = "ios") || self.is_playing.load(Ordering::Relaxed) {
+            None
+        } else {
+            self.link.remote_view()
+        };
         match view {
             Some(v) => {
                 let first = !self.remote_on.swap(true, Ordering::SeqCst);

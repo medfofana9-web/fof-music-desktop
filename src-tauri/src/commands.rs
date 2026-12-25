@@ -1557,9 +1557,10 @@ pub fn recap_hour_songs(
     until: i64,
     from: i64,
     to: i64,
+    limit: Option<usize>,
 ) -> Vec<crate::stats::TopSong> {
     let rows = state.db.hour_songs(since, until.min(now_secs()), from, to);
-    let mut songs = crate::stats::hour_songs(rows, 3);
+    let mut songs = crate::stats::hour_songs(rows, limit.unwrap_or(3));
     for t in &mut songs {
         t.song = shed_queue_context(std::mem::take(&mut t.song));
     }
@@ -2930,6 +2931,12 @@ pub async fn link_state(state: St<'_>) -> Result<serde_json::Value, String> {
 pub async fn link_start_pairing(state: St<'_>) -> Result<(), String> {
     state.link.start_pairing();
     Ok(())
+}
+
+/// This device types the code another one shows. Rejects with `code`, `linked` or `unreachable`.
+#[tauri::command]
+pub async fn link_claim(state: St<'_>, code: String) -> Result<(), String> {
+    state.link.claim(&code).await.map_err(str::to_owned)
 }
 
 #[tauri::command]

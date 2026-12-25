@@ -423,12 +423,14 @@ export async function mockInvoke(cmd: string, args: Record<string, Any>): Promis
 				bestStreak: 41
 			};
 		}
+		case 'recap_hour_songs':
+			return songs.slice(0, Number(args?.limit ?? 3)).map((song, i) => ({ song, plays: 20 - i, secs: 3000 }));
 		case 'get_local_library':
 			return { folders: [], albums: [], artists: [], songs: [], removed: [] };
 		case 'link_state':
 			return {
 				status: 'off', error: null, server: '', selfName: 'iPhone', pairing: null, devices: [], player: null,
-				track: null, isPlaying: false, remote: false, prompt: null, matchTheme: false
+				track: null, isPlaying: false, canContinue: false, remote: false, prompt: null, matchTheme: false
 			};
 		case 'lt_get_state':
 			return {
