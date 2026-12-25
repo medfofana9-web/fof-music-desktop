@@ -2,15 +2,17 @@
 	// For You: mixes and playlists made from how you listen (taste.svelte.ts). Same page on Mac and
 	// iPhone; the phone shell supplies its header, the Mac gets a large title like Home.
 	import { onMount } from 'svelte';
+	import { page } from '$app/state';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { PlayIcon, ShuffleIcon, Cancel01Icon, SparklesIcon, PlayListAddIcon, ArrowLeft01Icon } from '@hugeicons/core-free-icons';
 	import { playPlaylist, type SongItem, type TopArtist } from '$lib/api';
 	import { toast } from '$lib/player.svelte';
 	import { platform } from '$lib/platform.svelte';
+	import { phone } from '$lib/components/phone/phone.svelte';
 	import { thumb } from '$lib/thumb';
 	import DesignedCover from '$lib/components/DesignedCover.svelte';
 	import TrackRow from '$lib/components/TrackRow.svelte';
-	import { buildMixes, makePlaylist, savePlaylist, hideSuggestion, profile, MOOD_WORDS, type Mix } from '$lib/taste.svelte';
+	import { buildMixes, makePlaylist, moment, savePlaylist, hideSuggestion, profile, MOOD_WORDS, type Mix } from '$lib/taste.svelte';
 
 	// The last visit's mixes are on screen at once and the new ones take their place when they are built.
 	const LAST_MIXES = 'fof-last-mixes';
@@ -25,7 +27,21 @@
 	let mixes = $state<Mix[] | null>(lastMixes());
 	let failed = $state('');
 	let artists = $state<TopArtist[]>([]);
-	let open = $state<Mix | null>(null);
+	// From Home's card: that mix, and back goes Home.
+	const fromHome = page.url.searchParams.get('mix') === 'moment' && !!moment.mix;
+	let open = $state<Mix | null>(fromHome ? moment.mix : null);
+
+	const homeMix = $derived(fromHome && !!open?.id.startsWith('moment-'));
+	const leave = () => (homeMix ? history.back() : (open = null));
+	$effect(() => {
+		if (!open || !platform.isPhone) return;
+		phone.back = leave;
+		phone.title = open.title;
+		return () => {
+			phone.back = null;
+			phone.title = '';
+		};
+	});
 
 	// The playlist maker.
 	let mood = $state<string>('');
@@ -100,9 +116,12 @@
 <div class={platform.isPhone ? 'px-4 pt-2 pb-10' : 'mx-auto max-w-6xl px-6 pt-10 pb-16 lg:px-9'}>
 	{#if open}
 		{@const m = open}
-		<button class="mb-3 flex items-center gap-1 text-[15px] text-primary active:opacity-60" onclick={() => (open = null)}>
-			<HugeiconsIcon icon={ArrowLeft01Icon} class="size-5" /> For You
-		</button>
+		<!-- The iPhone's way back is its header's: one drawn here would sit under that header, untappable. -->
+		{#if !platform.isPhone}
+			<button class="mb-3 flex cursor-pointer items-center gap-1 text-[15px] text-primary active:opacity-60" onclick={leave}>
+				<HugeiconsIcon icon={ArrowLeft01Icon} class="size-5" /> {homeMix ? 'Home' : 'For You'}
+			</button>
+		{/if}
 		<div class="flex items-end gap-4">
 			<DesignedCover title={m.title} art={m.art} class="size-28 shrink-0 rounded-[14px] sm:size-40" />
 			<div class="min-w-0">

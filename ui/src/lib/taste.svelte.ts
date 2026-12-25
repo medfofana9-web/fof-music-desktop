@@ -196,6 +196,92 @@ export async function buildMixes(): Promise<Mix[]> {
 	return mixes;
 }
 
+// --- the mix for right now ----------------------------------------------------------------------
+
+const MOMENT_KEY = 'fof:moment:v1';
+/** Local hours each part of the day covers; Night runs past midnight. */
+const PARTS = [
+	{ name: 'Morning', from: 5, to: 12 },
+	{ name: 'Afternoon', from: 12, to: 17 },
+	{ name: 'Evening', from: 17, to: 21 },
+	{ name: 'Night', from: 21, to: 5 }
+] as const;
+
+/** This part of this day: "Thursday Night" is still Thursday's at 1 AM on Friday. */
+export function momentAt(now = new Date()) {
+	const h = now.getHours();
+	const part = PARTS.find((p) => (p.from < p.to ? h >= p.from && h < p.to : h >= p.from || h < p.to))!;
+	const day = new Date(now);
+	if (h < 5) day.setDate(day.getDate() - 1);
+	const title = `${day.toLocaleDateString('en-US', { weekday: 'long' })} ${part.name}`;
+	return { id: `moment-${day.getFullYear()}-${day.getMonth() + 1}-${day.getDate()}-${part.name}`, title, part };
+}
+
+/** The mix already made for right now, so Home draws it with its first frame. */
+function lastMoment(): Mix | null {
+	try {
+		const m = JSON.parse(localStorage.getItem(MOMENT_KEY) ?? 'null') as Mix | null;
+		return m && m.id === momentAt().id && m.songs?.length ? m : null;
+	} catch {
+		return null;
+	}
+}
+
+function keepMoment(m: Mix) {
+	try {
+		localStorage.setItem(MOMENT_KEY, JSON.stringify(m));
+	} catch {
+		/* storage full: it is made again next time */
+	}
+}
+
+/** Home's mix for this part of the day; null while these hours haven't heard enough of you. */
+export const moment = $state<{ mix: Mix | null }>({ mix: lastMoment() });
+let building = '';
+
+/** Bring [`moment`] up to now: what you play at these hours, then songs close to it. Your own songs
+ *  are on this device, so the card is there at once and the rest joins it. */
+export async function refreshMoment() {
+	const now = momentAt();
+	if (moment.mix && moment.mix.id !== now.id) moment.mix = null;
+	if (building === now.id || lastMoment()) return;
+	building = now.id;
+	try {
+		await buildMoment(now);
+	} catch {
+		/* no stats on this device yet */
+	} finally {
+		building = '';
+	}
+}
+
+async function buildMoment({ id, title, part }: ReturnType<typeof momentAt>) {
+	const until = Math.floor(Date.now() / 1000);
+	const rows = await api.recapHourSongs(until - 60 * DAY, until, part.from, part.to, 40);
+	const own = rows.map((t) => t.song).filter(welcome);
+	if (own.length < 4) return;
+	const covers = [...new Set(own.map((s) => s.thumbnail).filter((x): x is string => !!x))].slice(0, 4);
+	const mix: Mix = { id, title, why: 'What you play around now', songs: own, art: covers };
+	const show = (m: Mix) => {
+		if (momentAt().id === id) moment.mix = m;
+	};
+	show(mix);
+	const radios = (await Promise.all(own.slice(0, 3).map((s) => radio('song', s.video_id)))).filter((l) => l.length);
+	if (!radios.length) return;
+	// Two of yours, then one close to them, so it starts familiar and stays that way.
+	const mine = new Set(own.map((s) => s.video_id));
+	const near = blend(radios, 20, (s) => welcome(s) && !mine.has(s.video_id));
+	const songs: SongItem[] = [];
+	for (let i = 0, n = 0; i < own.length || n < near.length; ) {
+		songs.push(...own.slice(i, i + 2));
+		i += 2;
+		if (n < near.length) songs.push(near[n++]);
+	}
+	const full = { ...mix, songs: songs.slice(0, 50) };
+	keepMoment(full);
+	show(full);
+}
+
 export const MOOD_WORDS = ['Chill', 'Workout', 'Party', 'Focus', 'Sleep', 'Romance', 'Sad', 'Feel good', 'Driving'] as const;
 
 /** The playlist maker: artists you pick and/or a mood, shaped by your taste. */

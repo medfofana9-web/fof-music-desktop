@@ -229,7 +229,7 @@ export function hrefOf(c: YtCollection) {
 	return `/playlist/${encodeURIComponent(c.id.includes(':') ? c.id : 'VL' + c.id)}`;
 }
 
-const LAST = 'fof.yt.librarySyncedAt';
+const LAST = 'fof.yt.librarySyncedAt-full';
 // Album browseId (MPRE…) → its audio playlist (OLAK…), which is the album's key here: a save sends
 // the playlist id, the library lists the browseId, and only the album page knows both.
 const ALBUMS = 'fof.yt.albumIds';

@@ -17,6 +17,7 @@ import type {
 import { applyLtState, lt } from './lt.svelte';
 import { applyLinkState, link } from './link.svelte';
 import { clearCached, invalidateCached, LIBRARY_SONGS_KEY } from './pagecache';
+import { verifiedYoutubeAccount } from './library-recovery';
 import * as pl from './personal';
 import type { Personal } from './personal';
 import { appearance, applyLinkedLook, pushLook } from './theme.svelte';
@@ -2330,11 +2331,12 @@ export function initApp(mini = false): () => void {
 			// On the phone a background session refresh re-announces the same account; rebuilding
 			// the page then would throw away a search or scroll position for nothing.
 			const prev = auth.account;
+			const priorChannel = verifiedYoutubeAccount(prev);
 			if (
 				platform.isPhone &&
 				prev &&
-				prev.signedIn === a.signedIn &&
-				(prev.channelId ?? prev.handle ?? prev.email) === (a.channelId ?? a.handle ?? a.email) &&
+				((!prev.signedIn && !a.signedIn) ||
+					(priorChannel !== null && priorChannel === verifiedYoutubeAccount(a))) &&
 				!!prev.selectionRequired === !!a.selectionRequired
 			) {
 				auth.account = a;
@@ -2439,8 +2441,11 @@ export function initApp(mini = false): () => void {
 			}
 		})
 		.catch(() => {});
+	const initialAuthEpoch = auth.epoch;
 	api.getAccount()
 		.then((a) => {
+			// A sign-in/channel event can beat the initial account request.
+			if (auth.epoch !== initialAuthEpoch) return;
 			auth.account = a;
 			if (a.signedIn && a.selectionRequired) {
 				openChannelPicker(true);

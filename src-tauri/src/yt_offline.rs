@@ -587,13 +587,10 @@ pub async fn yt_offline_keep(
 /// Returns false when the list is not kept.
 #[tauri::command]
 pub async fn yt_offline_added(app: AppHandle, id: String, tracks: Vec<TrackMeta>) -> Result<bool, String> {
-    let kept = with(|ix| {
-        if id == "LM" && !ix.collections.contains_key(&id) {
-            let collection = Collection { id: id.clone(), kind: "liked".into(), title: "Liked songs".into(), auto: true, ..Default::default() };
-            ix.keep_collection(collection, &tracks, now());
-            true
-        } else { ix.add_to_collection(&id, &tracks, now()).is_some() }
-    });
+    // A legacy, device-wide liked list cannot establish the signed-in owner's identity.
+    // Keep its bytes and membership untouched; the scoped UI uses yt_offline_keep instead.
+    if id == "LM" { return Ok(false); }
+    let kept = with(|ix| ix.add_to_collection(&id, &tracks, now())).is_some();
     if kept {
         after_change(&app);
     }
@@ -609,17 +606,12 @@ pub async fn yt_offline_drop(app: AppHandle, id: String) -> Result<(), String> {
     Ok(())
 }
 
-/// After a complete library pass: the automatic collections that are not in the library anymore.
+/// Compatibility for earlier UIs. A browse result, even a complete one, is not authorization
+/// to remove downloads. Only the explicit Remove download commands can remove existing files.
 #[tauri::command]
 pub async fn yt_offline_prune(app: AppHandle, keep: Vec<String>) -> Result<usize, String> {
-    let gone = with(|ix| {
-        let stale: Vec<String> = ix.collections.values().filter(|c| c.auto && !keep.contains(&c.id)).map(|c| c.id.clone()).collect();
-        stale.iter().flat_map(|id| ix.drop_collection(id)).collect::<Vec<_>>()
-    });
-    let n = gone.len();
-    delete_files(&gone);
-    after_change(&app);
-    Ok(n)
+    let _ = (app, keep);
+    Ok(0)
 }
 
 /// "Remove download" on songs.

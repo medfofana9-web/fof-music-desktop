@@ -1,6 +1,7 @@
 <script lang="ts">
 	// The top of Home. On the Mac only the two rows of what you played, wider (`wide`); on the iPhone: one thing to play, what you played lately, FOF's own corner, and
 	// your artists. Everything else on Home is YouTube's shelves, below.
+	import { onMount } from 'svelte';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { Quran01Icon, Mosque01Icon, Mic01Icon, SleepingIcon } from '@hugeicons/core-free-icons';
 	import type { BrowseItem } from '$lib/api';
@@ -11,8 +12,21 @@
 	import Cover from './Cover.svelte';
 	import { isDesigned, isLikedList, songCount } from '../DesignedCover.svelte';
 	import FamiliarArtists from '../FamiliarArtists.svelte';
+	import ContinueRow from '../ContinueRow.svelte';
+	import MomentCard from '../MomentCard.svelte';
+	import { moment, refreshMoment } from '$lib/taste.svelte';
 
 	let { recents = true, familiar = true, wide = false }: { recents?: boolean; familiar?: boolean; wide?: boolean } = $props();
+
+	// Now, whenever the app comes back to the front, and while Home is left open.
+	onMount(() => {
+		const look = () => document.visibilityState === 'visible' && void refreshMoment();
+		look();
+		document.addEventListener('visibilitychange', look);
+		const every = setInterval(look, 5 * 60_000);
+		return () => (document.removeEventListener('visibilitychange', look), clearInterval(every));
+	});
+	const mix = $derived(recents ? moment.mix : null);
 
 	const played = $derived(
 		recentItems(personal, 40)
@@ -45,11 +59,14 @@
 </script>
 
 {#if wide}
+<div>
+	<ContinueRow class="max-w-xl pb-7" />
 	{#if lead.length}
 		<section>
 			<div class="grid grid-cols-3 gap-5 xl:grid-cols-4">
-				{#each lead as item, i (item.id)}
-					<button type="button" class="wide min-w-0 cursor-pointer text-left {i === 3 ? 'hidden xl:block' : ''}" onclick={() => openItem(item)}>
+				{#if mix}<MomentCard {mix} class="min-w-0" cover="rounded-2xl" />{/if}
+				{#each mix ? lead.slice(0, 3) : lead as item, i (item.id)}
+					<button type="button" class="wide min-w-0 cursor-pointer text-left {i === (mix ? 2 : 3) ? 'hidden xl:block' : ''}" onclick={() => openItem(item)}>
 						<Cover {item} size={600} sub={why(item)} class="w-full rounded-2xl" />
 						{#if !isDesigned(item)}<span class="mt-2.5 block truncate text-sm text-muted-foreground">{item.title} · {why(item)}</span>{/if}
 					</button>
@@ -68,10 +85,13 @@
 			{/if}
 		</section>
 	{/if}
+</div>
 {:else}
 <div class="content-in">
+	<ContinueRow class="px-5 pt-3" />
 	{#if recents && lead.length}
 		<div class="phone-rail gap-3 pt-3">
+			{#if mix}<MomentCard {mix} class="w-[80vw] max-w-[360px] shrink-0" cover="rounded-[18px]" />{/if}
 			{#each lead as item (item.id)}
 				<button type="button" class="press w-[80vw] max-w-[360px] shrink-0 text-left" onclick={() => openItem(item)}>
 					<Cover {item} size={600} sub={why(item)} class="w-full rounded-[18px]" />

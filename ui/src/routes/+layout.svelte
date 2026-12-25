@@ -247,7 +247,7 @@
 					o.startOffline();
 				}
 			);
-		if (platform.isPhone) void import('$lib/uiOta').then((m) => m.startUiOta());
+		void import('$lib/uiOta').then((m) => m.startUiOta());
 		checkForUpdatesQuiet();
 		// Repeat while the app stays open: ✕ hides to tray by default, so this component can stay
 		// mounted for days and a mount-only check would never see a release published in between.

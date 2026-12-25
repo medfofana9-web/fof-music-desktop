@@ -398,7 +398,7 @@ jobs:
           fi
 
       # Playback (Dec 16 2026): a Muslim Central lecture through the app's own streaming path must
-      # start and keep playing, or the run fails. A YouTube song is tried the same way but only
+      # start and keep playing, or the run fails. An archival YouTube speech clip is tried the same way but only
       # warned about: YouTube often refuses data-centre machines like this one, so a miss here does
       # not mean phones are affected.
       - name: Playback check in the simulator
@@ -428,10 +428,11 @@ jobs:
           play podcast "$POD" 55
           POD_OK=$([ "$READY" -ge 1 ] && [ "$BAD" -eq 0 ] && echo yes || echo no)
           echo "::notice title=Playback: lecture::ready=$READY problems=$BAD | $LINES"
-          play youtube "yt:dQw4w9WgXcQ" 60
+          # Public archival speech (NARA/Nixon Library); exercises the same YouTube resolver.
+          play youtube "yt:1Ai_HCBDQIQ" 60
           YT_OK=$([ "$READY" -ge 1 ] && [ "$BAD" -eq 0 ] && echo yes || echo no)
           echo "::notice title=Playback: YouTube::ready=$READY problems=$BAD | $LINES"
-          [ "$YT_OK" = yes ] || echo "::warning title=Playback::A YouTube song did not play in the simulator. YouTube often refuses these machines, so check on a phone before treating it as a real problem."
+          [ "$YT_OK" = yes ] || echo "::warning title=Playback::A YouTube test clip did not play in the simulator. YouTube often refuses these machines, so check on a phone before treating it as a real problem."
           if [ "$POD_OK" = yes ]; then
             echo "::notice title=Playback::PASS: a lecture started and kept playing"
           else

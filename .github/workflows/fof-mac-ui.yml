@@ -1,0 +1,99 @@
+name: FOF Music Mac screens
+
+# The Mac's half of "FOF Music iPhone screens": publishes the UI an installed Mac app downloads by
+# itself (src-tauri/src/ui_ota.rs), so a change to the screens needs no Mac machine. The night of
+# Dec 24 2026 GitHub had none free for hours.
+#
+# It publishes only when the native code is the same as in the newest Mac release. It also runs when
+# a Mac build finishes, for screens that changed while that build was waiting for a machine.
+on:
+  push:
+    branches: [master]
+    paths:
+      - "ui/**"
+      - ".github/workflows/fof-mac-ui.yml"
+  workflow_run:
+    workflows: ["FOF Music for Mac"]
+    types: [completed]
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fof-mac-ui
+  cancel-in-progress: true
+
+jobs:
+  screens:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: master
+      - name: Does the Mac's app fit these screens?
+        id: fit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          native=$(scripts/native-api.sh)
+          build=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=50" --jq '[.[] | select(.tag_name | test("^fof-mac-[0-9]+$")) | select(.draft | not) | .tag_name | ltrimstr("fof-mac-") | tonumber] | max // empty')
+          mac=""
+          if [ -n "$build" ]; then
+            mac=$(gh release download "fof-mac-$build" -p native.txt -O - 2>/dev/null | tr -d '[:space:]' || true)
+          fi
+          echo "this commit: $native, newest Mac release ${build:-none}: ${mac:-unknown}"
+          echo "native=$native" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          if [ -n "$mac" ] && [ "$native" = "$mac" ]; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Screens not published::These screens need a newer app than Mac build ${build:-none}. They reach the Mac with the next build."
+          fi
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        if: steps.fit.outputs.go == 'true'
+        with:
+          version: 10
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        if: steps.fit.outputs.go == 'true'
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+
+      - name: Build the screens
+        if: steps.fit.outputs.go == 'true'
+        run: |
+          set -euo pipefail
+          cd ui
+          pnpm install --frozen-lockfile
+          pnpm test
+          pnpm check
+          # The number of the app they run in: its own updater looks for a higher one.
+          VITE_FOF_BUILD=${{ steps.fit.outputs.build }} pnpm build
+          native=${{ steps.fit.outputs.native }}
+          version=$(date +%s)
+          printf '{"version":%s,"native":%s}\n' "$version" "$native" > build/fof-ui.json
+          (cd build && zip -qr ../../ui.zip .)
+          sha=$(sha256sum ../ui.zip | cut -d' ' -f1)
+          printf '{"version":%s,"native":%s,"sha256":"%s"}\n' "$version" "$native" "$sha" > ../fof-ui.json
+          cat ../fof-ui.json
+
+      - name: Publish
+        if: steps.fit.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release view mac-ui-latest >/dev/null 2>&1 || \
+            gh release create mac-ui-latest --prerelease --latest=false \
+              --title "Mac screens (downloaded by the app)" \
+              --notes "Downloaded by FOF Music on the Mac by itself. Nothing to install here."
+          gh release upload mac-ui-latest ui.zip --clobber
+          gh release upload mac-ui-latest fof-ui.json --clobber

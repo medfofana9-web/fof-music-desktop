@@ -476,6 +476,17 @@ html[data-phone] div:has(> [data-toast]) {
 	bottom: calc(var(--phone-bottom) + var(--mini-h) + var(--mini-gap) + 12px);
 }
 
+/* Anything that floats over a page stands on the floating bars, not behind them. "wide" also takes
+   the bars' own width. */
+html[data-phone] [data-above-dock] {
+	bottom: calc(var(--phone-bottom) + var(--mini-h) + var(--mini-gap) + 12px);
+}
+html[data-phone] [data-above-dock='wide'] {
+	inset-inline: var(--dock-x);
+	width: auto;
+	max-height: calc(100dvh - var(--safe-top) - var(--phone-header-h) - var(--phone-bottom) - var(--mini-h) - 40px);
+}
+
 /* The account menu lives in the drawer, which slides with a transform, so `position: fixed` places
    it against the drawer rather than the screen. On the phone it is a sheet at the drawer's foot. */
 html[data-phone] [data-account-menu] {
