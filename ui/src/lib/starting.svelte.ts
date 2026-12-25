@@ -5,6 +5,7 @@
 import * as api from './api';
 import type { SongItem } from './api';
 import { songKey } from './samesong';
+import { noteBroken, notePlayed } from './broken';
 
 export const starting = $state<{ song: SongItem | null }>({ song: null });
 
@@ -57,6 +58,7 @@ function attempt(song: SongItem, r: number): Promise<void> {
 
 /** Something started. The tapped song, or anything but what played before it: this is over. */
 export function heard(videoId: string) {
+	notePlayed(videoId);
 	const s = starting.song;
 	if (s && (videoId === s.video_id || videoId !== before)) stop();
 }
@@ -89,9 +91,13 @@ function again(r: number, message: string) {
 		void twin(song).then((other) => {
 			if (r !== run) return;
 			if (other) {
+				noteBroken(song.video_id);
 				starting.song = other;
 				void attempt(other, r);
-			} else give(song, message);
+			} else {
+				noteBroken(song.video_id); // Playlist Tune-Up offers to swap it
+				give(song, message);
+			}
 		});
 		return;
 	}
@@ -104,7 +110,7 @@ function give(song: SongItem, message: string) {
 }
 
 /** The same song under another upload, from YouTube Music's own search. */
-async function twin(song: SongItem): Promise<SongItem | null> {
+export async function twin(song: SongItem): Promise<SongItem | null> {
 	const key = songKey(song);
 	if (!key) return null;
 	const found = await api.search(`${song.title} ${song.artists}`, false).catch(() => [] as SongItem[]);

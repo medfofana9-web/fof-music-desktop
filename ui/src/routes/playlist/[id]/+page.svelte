@@ -46,6 +46,7 @@
 	import EditPlaylistDialog from '$lib/components/EditPlaylistDialog.svelte';
 	import DesignedCover, { markOf } from '$lib/components/DesignedCover.svelte';
 	import TrackFilter, { filterTracks } from '$lib/components/TrackFilter.svelte';
+	import TuneCard from '$lib/components/TuneCard.svelte';
 	import PlaylistSuggestions from '$lib/components/PlaylistSuggestions.svelte';
 	import ErrorState from '$lib/components/ErrorState.svelte';
 	import NowPlayingPill from '$lib/components/NowPlayingPill.svelte';
@@ -1462,6 +1463,9 @@
 					/>
 				</div>
 			</div>
+			{#if editable && !isOnRepeat && !selection.active && !filtering && pl.items.length > 2}
+				<TuneCard {id} title={pl.title ?? ''} songs={() => (pl && !pl.continuation ? pl.items : null)} subtitle={library.items.find((i) => i.id === id)?.subtitle ?? ''} />
+			{/if}
 			<TrackSelectionBar
 				{selection}
 				from={pl.title}

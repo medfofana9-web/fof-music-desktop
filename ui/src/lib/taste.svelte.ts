@@ -117,7 +117,7 @@ export async function profile(force = false): Promise<Profile> {
 // --- building lists -------------------------------------------------------------------------------
 
 /** Would you want this? Leaves out what you dislike, skip a lot, or hid. */
-function welcome(s: SongItem): boolean {
+export function welcome(s: SongItem): boolean {
 	const m = taste.memory;
 	if (m.disliked[s.video_id] || m.hidden[s.video_id]) return false;
 	if ((m.skips[s.video_id] ?? 0) >= 2) return false;

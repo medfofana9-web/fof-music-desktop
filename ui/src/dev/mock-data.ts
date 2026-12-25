@@ -321,10 +321,17 @@ export async function mockInvoke(cmd: string, args: Record<string, Any>): Promis
 				...PLAYLISTS.map((_, i) => playlistCard(i))
 			];
 		case 'radio_preview':
-			return (window as Any).__radio ?? songs.slice(20, 60);
+			return (window as Any).__radioOf?.(args.id, args.kind) ?? (window as Any).__radio ?? songs.slice(20, 60);
 		case 'add_to_playlist':
 			(window as Any).__adds = [...((window as Any).__adds ?? []), [args.playlistId, args.videoId]];
+			if ((window as Any).__live) return (window as Any).__live.add(args.playlistId, args.videoId);
 			return true;
+		case 'remove_from_playlist':
+			(window as Any).__live?.remove(args.playlistId, args.setVideoId);
+			return null;
+		case 'move_in_playlist':
+			(window as Any).__live?.move(args.playlistId, args.setVideoId, args.beforeSetVideoId);
+			return null;
 		case 'get_library_albums':
 			return ALBUMS.map((_, i) => albumCard(i));
 		case 'get_library_artists':
@@ -334,7 +341,8 @@ export async function mockInvoke(cmd: string, args: Record<string, Any>): Promis
 			const i = Math.max(0, PLAYLISTS.findIndex((_, k) => id.includes(`PLmock${k}`)));
 			const liked = id === 'VLLM' || id === 'LM';
 			const own = (window as Any).__lists?.[PLAYLISTS[i][0]];
-			if (own && !liked) return { title: PLAYLISTS[i][0], subtitle: '', items: own, owned: true };
+			if (liked && (window as Any).__liked) return { title: 'Liked Music', subtitle: '', items: (window as Any).__liked, owned: true };
+			if (own && !liked) return { title: PLAYLISTS[i][0], subtitle: '', items: [...own], owned: true, thumbnail: (window as any).__covers?.[i] };
 			const items = id.startsWith('FEmusic_liked_videos') ? songs.slice(0, 400) : songs.slice(i * 3, i * 3 + (liked ? 120 : PLAYLISTS[i][1]));
 			return {
 				title: liked ? 'Liked Music' : id.startsWith('FEmusic') ? 'Songs' : PLAYLISTS[i][0],
