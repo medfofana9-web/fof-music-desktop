@@ -25,8 +25,8 @@
 		loadLibrary
 	} from '$lib/player.svelte';
 	import { Button } from '$lib/components/ui/button';
-	import { isPhone } from '$lib/platform.svelte';
-	const F = (window as any).__fit;
+	import { isPhone, reducedMotion } from '$lib/platform.svelte';
+	import BestFits from './BestFits.svelte';
 
 	// The library the sidebar already holds, which every in-app create, rename, delete and add keeps
 	// current, so the picker opens filled (#654). On Repeat and Liked Music are dropped: On Repeat is
@@ -100,6 +100,25 @@
 		}
 	});
 
+	// On the phone the sheet stands on the keyboard: the part of the screen left above it, followed
+	// while the picker is open.
+	let seen = $state<{ top: number; height: number } | null>(null);
+	let typing = $state(false);
+	$effect(() => {
+		const vv = window.visualViewport;
+		if (!ui.addSongs || !isPhone() || !vv) return;
+		const look = () => (seen = window.innerHeight - vv.height > 120 ? { top: vv.offsetTop, height: vv.height } : null);
+		look();
+		vv.addEventListener('resize', look);
+		vv.addEventListener('scroll', look);
+		return () => {
+			vv.removeEventListener('resize', look);
+			vv.removeEventListener('scroll', look);
+			seen = null;
+			typing = false;
+		};
+	});
+
 	function close() {
 		ui.addSongs = null;
 	}
@@ -145,13 +164,14 @@
 		transition:fade={{ duration: 150 }}
 		class="fixed inset-0 z-[49] flex justify-center bg-black/50 {isPhone() ? 'items-end' : 'items-center p-4'} {windowCorners()}"
 		role="presentation"
+		style={seen ? `top:${seen.top}px;height:${seen.height}px;bottom:auto` : undefined}
 		onclick={(e) => {
 			if (e.target === e.currentTarget) close();
 		}}
 	>
 		<div
-			transition:scale={{ duration: 180, start: 0.96, easing: cubicOut }}
-			class="flex w-full flex-col bg-card shadow-xl {isPhone() ? 'max-h-[86vh] rounded-t-[28px] px-4 pt-5 pb-[calc(var(--safe-bottom)+14px)]' : 'max-h-[40rem] max-w-md rounded-2xl border p-5'}"
+			transition:fly={{ duration: reducedMotion() ? 0 : isPhone() ? 320 : 180, y: isPhone() ? 420 : 10, opacity: isPhone() ? 1 : 0, easing: cubicOut }}
+			class="flex w-full flex-col bg-card shadow-xl {isPhone() ? `${seen ? 'max-h-full pb-3' : `max-h-[86vh] ${step === 'pick' && !chosen.length ? '' : 'pb-[calc(var(--safe-bottom)+14px)]'}`} rounded-t-[28px] px-4 pt-5` : 'max-h-[40rem] max-w-md rounded-2xl border p-5'}"
 		>
 			<div class="mb-5 flex items-center gap-2">
 				{#if step === 'dupes'}
@@ -166,7 +186,9 @@
 				<div class="min-w-0 flex-1">
 					{#if step === 'pick' && songs.length === 1}
 						<div class="flex items-center gap-3">
-							<img src={thumb(songs[0].thumbnail, 96)} alt="" class="size-11 shrink-0 rounded-[9px] object-cover" />
+							{#if songs[0].thumbnail}
+								<img src={thumb(songs[0].thumbnail, 96)} alt="" class="size-11 shrink-0 rounded-[9px] object-cover" />
+							{/if}
 							<div class="min-w-0">
 								<p class="truncate text-[17px] leading-tight font-semibold tracking-[-0.015em]">{songs[0].title}</p>
 								<p class="mt-0.5 truncate text-[13.5px] text-foreground/55">{songs[0].artists}</p>
@@ -190,23 +212,10 @@
 					<HugeiconsIcon icon={Cancel01Icon} class="h-4 w-4" />
 				</button>
 			</div>
-			{#if step === 'pick' && F}
-				<p class="mb-2.5 text-[17px] font-semibold tracking-[-0.015em]">Best fits</p>
-				<div class="mb-5 grid grid-cols-3 gap-3">
-					{#each F.fits as f, i (f.title)}
-						<button class="min-w-0 text-left active:scale-[0.98]">
-							<span class="relative block">
-								<img src={thumb(f.thumbnail, 300)} alt="" class="aspect-square w-full rounded-[12px] object-cover" />
-								<span class="absolute right-1.5 bottom-1.5 grid size-[30px] place-items-center rounded-full {f.added ? 'bg-primary text-primary-foreground' : 'bg-white text-black'} shadow-md"><HugeiconsIcon icon={f.added ? Tick02Icon : Add01Icon} strokeWidth={2.4} class="size-4" /></span>
-							</span>
-							<span class="mt-2 block truncate text-[14px] leading-tight font-semibold">{f.title}</span>
-							<span class="mt-0.5 line-clamp-2 block text-[12px] leading-snug text-foreground/55">{f.why}</span>
-						</button>
-					{/each}
-				</div>
-				<p class="mb-1.5 text-[17px] font-semibold tracking-[-0.015em]">All playlists</p>
-			{/if}
 			{#if step === 'pick'}
+				<!-- One scroller for all of it, so a small screen still reaches every playlist. -->
+				<div class="-mx-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 {isPhone() && !chosen.length && !seen ? 'pb-[calc(var(--safe-bottom)+14px)]' : ''}">
+				{#if songs.length === 1 && !typing && !filter.trim()}<BestFits song={songs[0]} />{/if}
 				<button
 					class="mb-1 flex w-full items-center gap-3 rounded-lg py-1.5 text-left hover:bg-accent/10"
 					onclick={createNew}
@@ -223,6 +232,8 @@
 					<input
 						bind:this={box}
 						bind:value={filter}
+						onfocus={() => (typing = isPhone())}
+						onblur={() => (typing = false)}
 						placeholder={t('library.search_playlists')}
 						onkeydown={(e) => {
 							if (e.key === 'Enter' && matches[0]) {
@@ -235,7 +246,7 @@
 				{#if loading}
 					<p class="p-2 text-sm text-muted-foreground">{t('common.loading')}</p>
 				{:else if matches.length}
-					<div class="min-h-0 flex-1 overflow-y-auto">
+					<div>
 						{#each matches as pl (pl.id)}
 							<button
 								class="flex w-full items-center gap-3 rounded-lg py-1.5 text-left hover:bg-accent/10"
@@ -244,7 +255,7 @@
 							>
 								<span
 									aria-hidden="true"
-									class="flex order-last ml-auto size-[22px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-foreground/25 {selectedIds.includes(pl.id) ? 'bg-primary text-primary-foreground border-primary' : ''}"
+									class="flex order-last ml-auto size-[22px] shrink-0 items-center justify-center rounded-full border-[1.5px] {selectedIds.includes(pl.id) ? 'bg-primary text-primary-foreground border-primary' : 'border-foreground/25'}"
 								>
 									{#if selectedIds.includes(pl.id)}
 										<HugeiconsIcon icon={Tick02Icon} strokeWidth={2.5} class="h-3 w-3" />
@@ -254,7 +265,7 @@
 									<!-- thumb(): a playlist on this machine can wear a local file's art, a path. -->
 									<img src={thumb(pl.thumbnail, 96)} alt="" class="size-11 shrink-0 rounded-[9px] object-cover" />
 								{:else}
-									<div class="h-10 w-10 rounded-md bg-muted"></div>
+									<div class="size-11 shrink-0 rounded-[9px] bg-muted"></div>
 								{/if}
 								<div class="min-w-0">
 									<div class="truncate text-sm font-medium">{pl.title}</div>
@@ -274,7 +285,8 @@
 					<!-- With no playlists at all there is nothing to say: the New playlist row is the way on. -->
 					<p class="p-2 text-sm text-muted-foreground">{t('common.no_matches')}</p>
 				{/if}
-				<div class="mt-2 pt-2 {chosen.length ? '' : 'hidden'}">
+				</div>
+				<div class="pt-3 {chosen.length ? '' : 'hidden'}">
 					<Button
 						class="relative w-full"
 						disabled={chosen.length === 0 || ui.addPending}

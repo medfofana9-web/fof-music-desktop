@@ -222,6 +222,7 @@
 		// Before the mini-window bail-out: both windows run this SPA and both can throw.
 		initErrorLog();
 		if (!isMini) startReports();
+		if (!isMini) void import('$lib/fit.svelte').then((m) => m.startFits());
 		if (isMini) {
 			// The widget gets the transport keys too. No zoom: it is a fixed-size card.
 			const teardownMiniApp = initApp(true);

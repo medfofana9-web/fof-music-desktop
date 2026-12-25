@@ -299,6 +299,11 @@ export async function mockInvoke(cmd: string, args: Record<string, Any>): Promis
 				{ kind: 'playlist', id: 'VLLM', title: 'Liked Music', subtitle: 'Auto playlist • 1,204 songs', thumbnail: cover(77, 'Liked') },
 				...PLAYLISTS.map((_, i) => playlistCard(i))
 			];
+		case 'radio_preview':
+			return (window as Any).__radio ?? songs.slice(20, 60);
+		case 'add_to_playlist':
+			(window as Any).__adds = [...((window as Any).__adds ?? []), [args.playlistId, args.videoId]];
+			return true;
 		case 'get_library_albums':
 			return ALBUMS.map((_, i) => albumCard(i));
 		case 'get_library_artists':
@@ -307,6 +312,8 @@ export async function mockInvoke(cmd: string, args: Record<string, Any>): Promis
 			const id = String(args.playlistId ?? args.id ?? '');
 			const i = Math.max(0, PLAYLISTS.findIndex((_, k) => id.includes(`PLmock${k}`)));
 			const liked = id === 'VLLM' || id === 'LM';
+			const own = (window as Any).__lists?.[PLAYLISTS[i][0]];
+			if (own && !liked) return { title: PLAYLISTS[i][0], subtitle: '', items: own, owned: true };
 			const items = id.startsWith('FEmusic_liked_videos') ? songs.slice(0, 400) : songs.slice(i * 3, i * 3 + (liked ? 120 : PLAYLISTS[i][1]));
 			return {
 				title: liked ? 'Liked Music' : id.startsWith('FEmusic') ? 'Songs' : PLAYLISTS[i][0],

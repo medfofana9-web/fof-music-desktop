@@ -358,8 +358,8 @@
 			</div>
 		{/if}
 	</div>
-	{#if (window as any).__fit?.player}
-		<FitRow class="mt-3.5" fit={(window as any).__fit.fits[0]} more={2} onadd={() => {}} onopen={() => openAddToPlaylist(currentSong!)} />
+	{#if currentSong && !episode && !local && !landscape && !playback.now?.live}
+		<FitRow song={currentSong} class="fit-row pt-3" />
 	{/if}
 {/snippet}
 
@@ -838,5 +838,11 @@ class="dark absolute inset-0 z-[45] overflow-hidden bg-black text-white"
 	}
 	.phone-queue :global(.text-sm) {
 		font-size: 15px;
+	}
+	/* A short phone keeps the room for the cover; the picker still has the suggestions. */
+	@media (max-height: 740px) {
+		:global(.fit-row) {
+			display: none;
+		}
 	}
 </style>
