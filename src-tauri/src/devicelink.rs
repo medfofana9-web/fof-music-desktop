@@ -182,7 +182,13 @@ impl LinkSession {
             .get_setting(SETTING)
             .and_then(|s| serde_json::from_str::<LinkConfig>(&s).ok())
             .map(|c| LinkConfig { server: stored_url(c.server), ..c });
-        let name = gethostname::gethostname().to_string_lossy().trim().to_string();
+        // "Meds-MacBook-Air.local" reads as "Meds MacBook Air" on the other device.
+        let host = gethostname::gethostname().to_string_lossy().trim().to_string();
+        let name = if cfg!(target_os = "ios") {
+            "iPhone".to_owned()
+        } else {
+            host.trim_end_matches(".local").replace('-', " ")
+        };
         let s = Arc::new(LinkSession {
             app,
             db,
@@ -383,6 +389,31 @@ impl LinkSession {
         });
     }
 
+    /// The other end of [`Self::start_pairing`]: this device types the code another one shows, and
+    /// joins its link. `Err` is `code` (wrong or expired), `linked` (this device already is) or
+    /// `unreachable`.
+    pub async fn claim(self: &Arc<Self>, code: &str) -> Result<(), &'static str> {
+        if self.lock().others() > 0 {
+            return Err("linked");
+        }
+        let server = stored_url(self.db.get_setting("lt_server_url").unwrap_or_default());
+        let url = if server.is_empty() { DEFAULT_SERVER } else { &server };
+        let secret = tokio::time::timeout(PAIR_DEADLINE, claim_secret(url, code))
+            .await
+            .unwrap_or(Err("unreachable"))?;
+        let config = LinkConfig { secret, server, device_id: new_device_id() };
+        {
+            // A link nobody else was in: an earlier attempt from this side that went nowhere.
+            let mut inner = self.lock();
+            inner.send(ClientMessage::LeaveRoom);
+            *inner = Inner { config: Some(config.clone()), ..Inner::default() };
+        }
+        self.db.set_setting(SETTING, &serde_json::to_string(&config).unwrap_or_default());
+        self.connect();
+        self.emit_state();
+        Ok(())
+    }
+
     /// Cancel on the pairing screen. With nothing linked yet that undoes the link itself.
     pub fn cancel_pairing(&self) {
         let nobody = {
@@ -431,6 +462,7 @@ impl LinkSession {
 
     /// The UI's view (the `link-state` event).
     pub fn snapshot(&self) -> serde_json::Value {
+        let can_continue = self.remote_view().is_some();
         let inner = self.lock();
         let me = inner.me();
         let status = if inner.config.is_none() {
@@ -480,6 +512,8 @@ impl LinkSession {
             })),
             "track": inner.room.current_track,
             "isPlaying": inner.room.is_playing,
+            // The player is there and its song is recent: Home's "Playing on your Mac".
+            "canContinue": can_continue,
             "remote": inner.showing_remote,
             // A device waiting on "share history and searches with it?".
             "prompt": prompt.map(|u| serde_json::json!({ "id": u.user_id, "name": u.username })),
@@ -791,7 +825,7 @@ impl LinkSession {
                     }
                 }
                 ServerMessage::Pong => return false,
-                // Listen Together only, or a reply to a claim this desktop never makes.
+                // Listen Together only, or a reply to a claim, which has its own socket.
                 ServerMessage::RoomCreated { .. }
                 | ServerMessage::JoinRequest { .. }
                 | ServerMessage::JoinApproved { .. }
@@ -817,6 +851,26 @@ impl LinkSession {
         self.emit_state();
         stop
     }
+}
+
+/// Trade a pairing code for the link's secret, on a socket of its own: the server only takes a claim
+/// from a connection that is in no room.
+async fn claim_secret(url: &str, code: &str) -> Result<String, &'static str> {
+    let mut ws = connect_ws(url).await.map_err(|_| "unreachable")?;
+    let ask = ClientMessage::PairClaim { code: code.trim().to_uppercase() };
+    ws.send(Message::Text(ask.to_json())).await.map_err(|_| "unreachable")?;
+    while let Some(Ok(m)) = ws.next().await {
+        let Message::Text(t) = m else { continue };
+        match serde_json::from_str::<ServerMessage>(&t) {
+            Ok(ServerMessage::Paired { secret }) => {
+                let _ = ws.close(None).await;
+                return Ok(secret);
+            }
+            Ok(ServerMessage::Error { .. }) => return Err("code"),
+            _ => {}
+        }
+    }
+    Err("unreachable")
 }
 
 fn now_ms() -> i64 {

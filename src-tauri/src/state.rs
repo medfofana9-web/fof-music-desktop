@@ -6524,8 +6524,13 @@ impl AppState {
     /// is the player, online and recent (`LinkSession::remote_view`) and nothing plays here. Runs on
     /// every link change and every play/pause here.
     pub async fn link_remote_refresh(self: &std::sync::Arc<Self>) {
-        let view =
-            if self.is_playing.load(Ordering::Relaxed) { None } else { self.link.remote_view() };
+        // The iPhone keeps its own player on its bar, and offers the other device's song on Home
+        // ("Playing on your Mac", PhoneHome.svelte) instead of turning into its remote.
+        let view = if cfg!(target_os = "ios") || self.is_playing.load(Ordering::Relaxed) {
+            None
+        } else {
+            self.link.remote_view()
+        };
         match view {
             Some(v) => {
                 let first = !self.remote_on.swap(true, Ordering::SeqCst);

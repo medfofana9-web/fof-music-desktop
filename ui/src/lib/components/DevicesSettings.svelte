@@ -21,6 +21,8 @@
 	import { thumb } from '$lib/thumb';
 	import { t } from '$lib/i18n.svelte';
 	import type { LinkDevice } from '$lib/api';
+	import { isPhone } from '$lib/platform.svelte';
+	import { kindOf } from '$lib/link.svelte';
 
 	const GROUP = 'mb-7 last:mb-1';
 	const LABEL =
@@ -85,6 +87,41 @@
 		requested = true;
 		run(api.linkStartPairing());
 	}
+	// The iPhone's side: it types the code the Mac shows.
+	let code = $state('');
+	let claiming = $state(false);
+	let claimError = $state('');
+	async function claim() {
+		if (claiming) return;
+		claiming = true;
+		claimError = '';
+		try {
+			await api.linkClaim(code);
+			code = '';
+		} catch (e) {
+			const why = String(e);
+			claimError = t(
+				why === 'code'
+					? 'settings.devices.claim_wrong'
+					: why === 'linked'
+						? 'settings.devices.claim_linked'
+						: 'settings.devices.unreachable'
+			);
+		} finally {
+			claiming = false;
+		}
+	}
+	function typeCode(e: Event & { currentTarget: HTMLInputElement }) {
+		code = e.currentTarget.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+		e.currentTarget.value = code;
+		claimError = '';
+		if (code.length === 6) {
+			e.currentTarget.blur();
+			void claim();
+		}
+	}
+	const iconOf = (d: LinkDevice) => (kindOf(d.name) === 'iPhone' ? SmartPhone01Icon : ComputerIcon);
+
 	function cancelPairing() {
 		requested = false;
 		run(api.linkCancelPairing());
@@ -232,16 +269,16 @@
 		</section>
 	{:else if link.devices.length > 0}
 		<section class={GROUP}>
-			<h3 class={LABEL}>{t('settings.devices.this_computer')}</h3>
+			<h3 class={LABEL}>{t(isPhone() ? 'settings.devices.this_iphone' : 'settings.devices.this_computer')}</h3>
 			<div class="{CARD} p-4">
 				<div class="flex items-center gap-3">
-					{@render deviceIcon(ComputerIcon, !link.remote && !!playback.now && !playback.paused)}
+					{@render deviceIcon(isPhone() ? SmartPhone01Icon : ComputerIcon, !link.remote && !!playback.now && !playback.paused)}
 					<div class="min-w-0 flex-1">
 						<p class="truncate text-sm font-medium">{link.selfName}</p>
 						<p class="truncate text-xs text-muted-foreground">{hereStatus}</p>
 					</div>
-					{#if link.remote}
-						<Button size="sm" onclick={() => run(api.linkPlayOn(''))}>
+					{#if link.remote || (isPhone() && link.canContinue)}
+						<Button size="sm" onclick={() => run(isPhone() ? api.linkContinueHere() : api.linkPlayOn(''))}>
 							{t('settings.devices.play_here')}
 						</Button>
 					{/if}
@@ -262,7 +299,7 @@
 				{#each link.devices as d (d.id)}
 					<div class="{CARD} p-4 {d.online ? '' : 'opacity-70'}">
 						<div class="flex items-center gap-3">
-							{@render deviceIcon(SmartPhone01Icon, isPlayer(d) && link.isPlaying && d.online)}
+							{@render deviceIcon(iconOf(d), isPlayer(d) && link.isPlaying && d.online)}
 							<div class="min-w-0 flex-1">
 								<p class="truncate text-sm font-medium">{d.name}</p>
 								<p class="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -274,9 +311,9 @@
 									<span class="truncate">{status(d)}</span>
 								</p>
 							</div>
-							{#if d.online && !(link.remote && isPlayer(d))}
+							{#if d.online && !(isPlayer(d) && (link.remote || (isPhone() && link.isPlaying)))}
 								<Button size="sm" variant="secondary" onclick={() => run(api.linkPlayOn(d.id))}>
-									{t('settings.devices.play_on_phone')}
+									{t(kindOf(d.name) === 'iPhone' ? 'settings.devices.play_on_phone' : 'settings.devices.play_on_mac')}
 								</Button>
 							{/if}
 							<Popover.Root open={menuFor === d.id} onOpenChange={(o) => (menuFor = o ? d.id : null)}>
@@ -329,7 +366,52 @@
 				<p class="mt-3 px-1 text-xs text-muted-foreground">{t('settings.devices.connecting')}</p>
 			{/if}
 		</section>
-		<Button variant="outline" onclick={startPairing}>+ {t('settings.devices.link_another')}</Button>
+		{#if !isPhone()}
+			<Button variant="outline" onclick={startPairing}>+ {t('settings.devices.link_another')}</Button>
+		{/if}
+	{:else if isPhone()}
+		<section class={GROUP}>
+			<div class="{CARD} px-5 py-5">
+				<h4 class="text-[17px] font-semibold tracking-[-0.01em]">{t('settings.devices.claim_title')}</h4>
+				<ol class="mt-4 space-y-3.5">
+					{#each ['settings.devices.claim_open', 'settings.devices.claim_press', 'settings.devices.claim_type'] as const as step, i (step)}
+						<li class="flex gap-3">
+							<span class="flex size-6 shrink-0 items-center justify-center rounded-full bg-foreground/10 text-xs font-semibold">{i + 1}</span>
+							<p class="pt-0.5 text-[15px] leading-snug">{t(step)}</p>
+						</li>
+					{/each}
+				</ol>
+				<!-- One real field under six tiles, so paste, dictation and the keyboard all just work. -->
+				<label class="relative mt-5 block">
+					<span class="grid grid-cols-6 gap-2" aria-hidden="true">
+						{#each [0, 1, 2, 3, 4, 5] as i (i)}
+							<span
+								class="flex aspect-[4/5] items-center justify-center rounded-xl bg-foreground/[0.07] text-[24px] font-semibold tabular-nums transition-shadow {i ===
+								code.length
+									? 'ring-2 ring-primary/70'
+									: ''} {claiming ? 'opacity-60' : ''}">{code[i] ?? ''}</span
+							>
+						{/each}
+					</span>
+					<input
+						class="absolute inset-0 h-full w-full cursor-text opacity-0"
+						style="font-size:16px"
+						aria-label={t('settings.devices.claim_code')}
+						autocapitalize="characters"
+						autocomplete="one-time-code"
+						autocorrect="off"
+						spellcheck="false"
+						maxlength="12"
+						value={code}
+						disabled={claiming}
+						oninput={typeCode}
+					/>
+				</label>
+				<p class="mt-3 min-h-5 text-sm {claimError ? 'text-destructive' : 'text-muted-foreground'}" aria-live="polite">
+					{claiming || link.status === 'connecting' ? t('settings.devices.claim_wait') : claimError || link.error || ''}
+				</p>
+			</div>
+		</section>
 	{:else}
 		<section class={GROUP}>
 			<div class="{CARD} flex flex-col items-start gap-4 px-6 py-5">

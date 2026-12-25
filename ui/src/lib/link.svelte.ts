@@ -12,10 +12,14 @@ export const link = $state<LinkState>({
 	player: null,
 	track: null,
 	isPlaying: false,
+	canContinue: false,
 	remote: false,
 	prompt: null,
 	matchTheme: false
 });
+
+/** What to call another device: the iPhone names itself so, everything else FOF Music runs on is a Mac. */
+export const kindOf = (name: string | undefined) => (name === 'iPhone' ? 'iPhone' : 'Mac');
 
 export function applyLinkState(s: LinkState) {
 	Object.assign(link, s);

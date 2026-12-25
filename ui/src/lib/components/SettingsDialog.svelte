@@ -153,6 +153,7 @@
 			// once the tab has rendered. The Last.fm menu and "Edit scrobble" open a whole tab.
 			if (ui.settingsFocus === 'scrobbling' || ui.settingsFocus === 'devices') {
 				tab = ui.settingsFocus;
+				phoneOpen = true;
 				ui.settingsFocus = null;
 				load();
 				loadKaraoke();

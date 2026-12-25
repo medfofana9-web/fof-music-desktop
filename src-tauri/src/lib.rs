@@ -1879,6 +1879,7 @@ pub fn run() {
             commands::lt_request_sync,
             commands::link_state,
             commands::link_start_pairing,
+            commands::link_claim,
             commands::link_cancel_pairing,
             commands::link_unlink,
             commands::link_forget,
