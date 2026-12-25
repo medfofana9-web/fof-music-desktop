@@ -27,6 +27,8 @@
 	import { Button } from '$lib/components/ui/button';
 	import { isPhone, reducedMotion } from '$lib/platform.svelte';
 	import BestFits from './BestFits.svelte';
+	import DesignedCover from './DesignedCover.svelte';
+	import { holding } from '$lib/fit.svelte';
 
 	// The library the sidebar already holds, which every in-app create, rename, delete and add keeps
 	// current, so the picker opens filled (#654). On Repeat and Liked Music are dropped: On Repeat is
@@ -84,6 +86,10 @@
 	const localDupes = $derived(
 		dupeRows.reduce((sum, r) => sum + (api.isLocalPlaylist(r.pl.id) ? r.n : 0), 0)
 	);
+	// One song: the playlists that have it already, which can't take it twice. As it was when the
+	// picker opened, so a playlist you just added to stays where it is, ticked by its own tile.
+	let there = $state.raw<string[]>([]);
+	const alreadyIn = $derived(targets.filter((p) => there.includes(p.id)));
 	const skipAdds = $derived(chosen.length * songs.length - dupeTotal);
 	const anywayAdds = $derived(chosen.length * songs.length - localDupes);
 
@@ -96,7 +102,10 @@
 			filter = '';
 			selectedIds = [];
 			step = 'pick';
-			untrack(() => loadLibrary(true));
+			untrack(() => {
+				there = ui.addSongs?.length === 1 ? holding(ui.addSongs[0]).map((p) => p.id) : [];
+				loadLibrary(true);
+			});
 		}
 	});
 
@@ -215,7 +224,19 @@
 			{#if step === 'pick'}
 				<!-- One scroller for all of it, so a small screen still reaches every playlist. -->
 				<div class="-mx-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 {isPhone() && !chosen.length && !seen ? 'pb-[calc(var(--safe-bottom)+14px)]' : ''}">
-				{#if songs.length === 1 && !typing && !filter.trim()}<BestFits song={songs[0]} />{/if}
+				{#if songs.length === 1 && !typing && !filter.trim()}
+					{#if alreadyIn.length}
+						<div class="mb-5 flex items-center gap-3 rounded-[14px] bg-foreground/[0.08] p-2.5 pr-3.5">
+							<DesignedCover title={alreadyIn[0].title} art={alreadyIn[0].thumbnail} class="size-11 shrink-0 rounded-[9px]" />
+							<div class="min-w-0 flex-1">
+								<p class="text-[13px] leading-tight text-foreground/60">Already in</p>
+								<p class="mt-0.5 line-clamp-2 text-[16px] leading-tight font-semibold tracking-[-0.01em]">{alreadyIn.map((p) => p.title).join(', ')}</p>
+							</div>
+							<span class="grid size-6 shrink-0 place-items-center rounded-full bg-foreground text-background"><HugeiconsIcon icon={Tick02Icon} strokeWidth={2.6} class="size-3.5" /></span>
+						</div>
+					{/if}
+					<BestFits song={songs[0]} />
+				{/if}
 				<button
 					class="mb-1 flex w-full items-center gap-3 rounded-lg py-1.5 text-left hover:bg-accent/10"
 					onclick={createNew}
@@ -236,8 +257,9 @@
 						onblur={() => (typing = false)}
 						placeholder={t('library.search_playlists')}
 						onkeydown={(e) => {
-							if (e.key === 'Enter' && matches[0]) {
-								toggleSelect(matches[0].id);
+							const first = matches.find((p) => !there.includes(p.id));
+							if (e.key === 'Enter' && first) {
+								toggleSelect(first.id);
 							}
 						}}
 						class="mb-2 w-full rounded-[11px] bg-foreground/[0.08] px-3.5 py-2 text-sm outline-none placeholder:text-foreground/45"
@@ -248,8 +270,10 @@
 				{:else if matches.length}
 					<div>
 						{#each matches as pl (pl.id)}
+							{@const has = there.includes(pl.id)}
 							<button
-								class="flex w-full items-center gap-3 rounded-lg py-1.5 text-left hover:bg-accent/10"
+								class="flex w-full items-center gap-3 rounded-lg py-1.5 text-left hover:bg-accent/10 disabled:opacity-45"
+								disabled={has}
 								onclick={() => toggleSelect(pl.id)}
 								aria-pressed={selectedIds.includes(pl.id)}
 							>
@@ -269,7 +293,9 @@
 								{/if}
 								<div class="min-w-0">
 									<div class="truncate text-sm font-medium">{pl.title}</div>
-									{#if pl.subtitle}
+									{#if has}
+										<div class="truncate text-xs text-muted-foreground">Already there</div>
+									{:else if pl.subtitle}
 										<div class="flex items-center gap-1 truncate text-xs text-muted-foreground">
 											{#if api.isLocalPlaylist(pl.id)}
 												<HugeiconsIcon icon={ComputerIcon} class="h-3 w-3 shrink-0" />

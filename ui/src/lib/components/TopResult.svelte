@@ -9,6 +9,7 @@
 	import type { BrowseItem } from '$lib/api';
 	import { asSong, openItem, playItem } from '$lib/browse';
 	import { openAddToPlaylist, playSong, playback, startRadio } from '$lib/player.svelte';
+	import { starting } from '$lib/starting.svelte';
 	import { thumb } from '$lib/thumb';
 	import { t } from '$lib/i18n.svelte';
 	import ExplicitIcon from './ExplicitIcon.svelte';
@@ -44,6 +45,7 @@
 	const src = $derived(attempt === 0 ? sized : item.thumbnail);
 
 	let busy = $state(false);
+	const onItsWay = $derived(item.kind === 'song' && starting.song?.video_id === item.id);
 	async function play() {
 		// An artist has nothing to fetch and play in order; its radio is what "play" means here.
 		if (item.kind === 'artist') return startRadio('artist', item.id, item.title);
@@ -128,7 +130,7 @@
 			title={item.kind === 'artist' ? t('player.start_radio') : t('player.play')}
 			onclick={play}
 		>
-			{#if busy}
+			{#if busy || onItsWay}
 				<LimusicLoader class="size-8 text-primary-foreground" />
 			{:else}
 				<HugeiconsIcon icon={PlayIcon} class="h-5 w-5" />

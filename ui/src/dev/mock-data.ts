@@ -187,6 +187,18 @@ export async function mockInvoke(cmd: string, args: Record<string, Any>): Promis
 			return { title: 'Golden Hour', artist: 'Nova Reyes', album: 'Afterglow' };
 		case 'listen_cancel':
 			return null;
+		case 'play': {
+			const w = window as Any;
+			(w.__plays ??= []).push(args.item.video_id);
+			await new Promise((r) => setTimeout(r, w.__playDelay ?? 400));
+			if (w.__refuse?.(args.item.video_id, w.__plays.length)) {
+				emit('playback-error', { videoId: args.item.video_id, message: 'no client could resolve a playable stream for ' + args.item.video_id });
+				return null;
+			}
+			nowState = { ...nowState, videoId: args.item.video_id, title: args.item.title, artists: args.item.artists, thumbnail: args.item.thumbnail, artistRuns: undefined };
+			emit('now-playing', nowState);
+			return null;
+		}
 		case 'play_playlist': {
 			const items = (args.items ?? []) as Any[];
 			const start = Math.max(0, Math.min(items.length - 1, Number(args.start) || 0));

@@ -564,8 +564,10 @@
 						variant="outline"
 						class="-my-1 ml-1 h-7"
 						onclick={() => {
+							// Taken first: closing the message takes `action` with it, and the button did nothing.
+							const { run } = action;
 							ui.toast = null;
-							action.run();
+							run();
 						}}
 					>
 						{action.label}

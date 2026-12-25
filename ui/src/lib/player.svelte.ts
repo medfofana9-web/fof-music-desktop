@@ -16,6 +16,7 @@ import type {
 } from './api';
 import { applyLtState, lt } from './lt.svelte';
 import { applyLinkState, link } from './link.svelte';
+import * as start from './starting.svelte';
 import { clearCached, invalidateCached, LIBRARY_SONGS_KEY } from './pagecache';
 import * as pl from './personal';
 import type { Personal } from './personal';
@@ -395,7 +396,10 @@ export const openPlayer = () => {
 /** Play one track (a search row, a song card, a shelf), and show it. */
 export function playSong(song: SongItem) {
 	openPlayer();
-	return api.play(song);
+	return start.begin(song, playback.now?.videoId, (s, message) => {
+		toast.error(message || t('toasts.could_not_play'), { label: t('common.try_again'), run: () => void playSong(s) });
+		report('playback', message || 'A tapped song never started');
+	});
 }
 
 export const auth = $state({
@@ -1602,7 +1606,7 @@ function landRecent(sourceId?: string | null) {
 export function playFrom(
 	source: BrowseItem,
 	items: SongItem[],
-	start: number | null,
+	startAt: number | null,
 	sourceId?: string,
 	shuffle?: boolean,
 	continuation?: string,
@@ -1616,7 +1620,9 @@ export function playFrom(
 	pl.touchPick(personal, source.id);
 	savePersonal();
 	openPlayer();
-	return api.playPlaylist(items, start, sourceId, source.title, shuffle, continuation, dynamic);
+	if (startAt !== null) start.show(items[startAt], playback.now?.videoId);
+	else start.stop();
+	return api.playPlaylist(items, startAt, sourceId, source.title, shuffle, continuation, dynamic);
 }
 
 /**
@@ -1824,7 +1830,7 @@ function show(msg: string, kind: Toast['kind'], action?: ToastAction) {
 export const toast = Object.assign((msg: string) => show(msg, 'info'), {
 	info: (msg: string, action?: ToastAction) => show(msg, 'info', action),
 	success: (msg: string) => show(msg, 'success'),
-	error: (msg: string) => show(msg, 'error')
+	error: (msg: string, action?: ToastAction) => show(msg, 'error', action)
 });
 
 export function openShare(item: BrowseItem) {
@@ -2104,6 +2110,7 @@ export function initApp(mini = false): () => void {
 				noteTrackChange({ videoId: before.videoId, artists: before.artists }, playback.position, playback.duration);
 			playback.now = n;
 			settleLength();
+			if (n) start.heard(n.videoId);
 			// Nothing of its own to show after a linked device's playback (devicelink).
 			if (!n) return;
 			playback.rating = ratings[n.videoId] ?? n.rating ?? (savedIn.map[n.videoId]?.includes(api.LIKED_MUSIC_ID) ? 'like' : 'indifferent'); // the track's real rating when known
@@ -2296,7 +2303,8 @@ export function initApp(mini = false): () => void {
 				st.error = undefined;
 			}
 		}),
-		api.onPlaybackError((msg) => {
+		api.onPlaybackError((msg, videoId) => {
+			if (start.refused(msg, videoId)) return; // a tapped song: asked again first (starting.svelte.ts)
 			toast.error(msg);
 			report('playback', msg);
 		}),
