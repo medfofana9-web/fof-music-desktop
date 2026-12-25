@@ -99,6 +99,7 @@
 {#if selection.active}
 	<div
 		transition:fly={{ y: 16, duration: 220, easing: cubicOut }}
+		data-above-dock
 		class="pointer-events-none fixed inset-x-0 bottom-24 z-40 flex justify-center"
 	>
 		<div
