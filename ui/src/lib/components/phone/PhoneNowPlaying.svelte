@@ -31,7 +31,7 @@
 		GoBackward15SecIcon,
 		GoForward15SecIcon,
 		VolumeHighIcon,
-		Radio01Icon
+		MusicNoteSquare02Icon
 	} from '@hugeicons/core-free-icons';
 	import * as api from '$lib/api';
 	import {
@@ -61,6 +61,7 @@
 	import ShuffleMark from '../ShuffleMark.svelte';
 	import SpeedPicker from '../SpeedPicker.svelte';
 	import TrackMenu from '../TrackMenu.svelte';
+	import ArtistDeviceLibrary from './ArtistDeviceLibrary.svelte';
 	import { phone, tick } from './phone.svelte';
 
 	beforeNavigate(() => {
@@ -71,7 +72,7 @@
 	const room = artRoom();
 	const landscape = $derived(platform.landscape);
 	// Sideways there is always a column for the queue or the lyrics.
-	const panel = $derived(landscape ? (phone.panel === 'lyrics' ? 'lyrics' : phone.panel === 'artist' ? 'artist' : 'queue') : phone.panel);
+	const panel = $derived(landscape ? (phone.panel === 'lyrics' ? 'lyrics' : phone.panel === 'artist' ? 'artist' : phone.panel === 'artist-library' ? 'artist-library' : 'queue') : phone.panel);
 	const togglePanel = (p: NonNullable<typeof phone.panel>) => {
 		tick();
 		phone.panel = phone.panel === p ? null : p;
@@ -85,6 +86,9 @@
 	const albumId = $derived(!local ? currentSong?.album_id : undefined);
 	const album = $derived(playback.now?.album ?? currentSong?.album);
 	const episode = $derived(!!playback.now?.isEpisode);
+	const hasArtistLibrary = $derived(!episode && !playback.now?.live && !!playback.now?.artists?.trim()
+		&& !playback.now?.videoId.startsWith('FOFURL:') && !playback.queue.sourceId?.startsWith('FOFSPOKEN:'));
+	$effect(() => { if (phone.panel === 'artist-library' && !hasArtistLibrary) phone.panel = null; });
 	const shuffleOn = $derived(playback.queue.shuffle ?? false);
 	const dynamicOn = $derived(shuffleOn && !!playback.queue.dynamic);
 	const repeat = $derived(playback.queue.repeat ?? 'off');
@@ -521,10 +525,9 @@ class="range np-range block w-full"
 				<HugeiconsIcon icon={it.icon} strokeWidth={2} class="size-[21px]" />
 			</button>
 		{/each}
-		{#if !episode && !local}
-			<!-- The artist's radio, one tap: what plays next becomes more of whoever is on now. -->
-			<button type="button" class="{rowBtn} text-foreground/55" onclick={artistRadio} aria-label="Artist radio">
-				<HugeiconsIcon icon={Radio01Icon} strokeWidth={2} class="size-[21px]" />
+		{#if hasArtistLibrary}
+			<button type="button" class="{rowBtn} {panel === 'artist-library' ? 'np-glass text-foreground' : 'text-foreground/55'}" onclick={() => togglePanel('artist-library')} aria-label="Artist songs on this iPhone" title="Artist songs on this iPhone" aria-pressed={panel === 'artist-library'}>
+				<HugeiconsIcon icon={MusicNoteSquare02Icon} strokeWidth={2} class="size-[21px]" />
 			</button>
 		{/if}
 		{#each items.slice(1) as it (it.id)}
@@ -539,6 +542,7 @@ class="range np-range block w-full"
 {#snippet toggles()}
 	{@const items = [
 		{ id: 'lyrics' as const, icon: LyricsIcon, label: t('player.lyrics') },
+		...(hasArtistLibrary ? [{ id: 'artist-library' as const, icon: MusicNoteSquare02Icon, label: 'Artist songs on this iPhone' }] : []),
 		{ id: 'queue' as const, icon: Queue01Icon, label: t('player.up_next') }
 	]}
 	<div class="flex items-center justify-between px-6">
@@ -595,6 +599,8 @@ class="range np-range block w-full"
 		<div data-np-scroll class="phone-comments absolute inset-0 flex flex-col overflow-y-auto px-2 pb-6" transition:fly={{ y: 28, duration: flyMs, easing: cubicOut, opacity: 0 }}>
 			<CommentsView />
 		</div>
+	{:else if panel === 'artist-library' && hasArtistLibrary}
+		<ArtistDeviceLibrary onRadio={local ? undefined : artistRadio} />
 	{:else if panel === 'artist'}
 		<div data-np-scroll class="absolute inset-0 overflow-y-auto px-6 pt-2 pb-6" transition:fly={{ y: 28, duration: flyMs, easing: cubicOut, opacity: 0 }}>
 			<div class="flex items-center gap-4">

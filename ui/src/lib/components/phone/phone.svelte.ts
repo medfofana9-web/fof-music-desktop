@@ -11,7 +11,7 @@ export const phone = $state({
 	back: null as null | (() => void),
 	title: '',
 	/** What covers the artwork in Now Playing, or null for the artwork itself. */
-	panel: null as null | 'lyrics' | 'queue' | 'artist' | 'comments'
+	panel: null as null | 'lyrics' | 'queue' | 'artist' | 'comments' | 'artist-library'
 });
 
 /** The four tabs. Personal library is the fourth: it is the one place that is only FOF's (the
