@@ -55,6 +55,7 @@
 		playSong,
 		playback
 	} from '$lib/player.svelte';
+	import { ranked, relevance } from '$lib/matches.js';
 	import { asSong } from '$lib/browse';
 	import { appIcon } from '$lib/appicon.svelte';
 	import { thumb } from '$lib/thumb';
@@ -66,12 +67,7 @@
 
 	let query = $state(lastQuery);
 	let res = $state<SearchResults | null>(null);
-	// The Songs list comes from the songs-filtered search, not from `res.songs`: an unfiltered
-	// response gives a song row either its artist or its length, never both, so those rows land
-	// duration-less. The filtered endpoint returns "Artist • Album • 3:58" on every row.
 	let songs = $state<SongItem[]>([]);
-	// Videos have no unfiltered fallback: the mixed response's video rows are the ones YouTube
-	// already folded into `res.songs`, so an empty list here just hides the section and its chip.
 	let videos = $state<SongItem[]>([]);
 	let searched = $state('');
 	let searching = $state(false);
@@ -91,7 +87,7 @@
 		latest = q;
 		lastQuery = q;
 		noteSearch(q);
-		const key = `search:${q}`;
+		const key = `search-v2:${q}`;
 		const hit = getCached<Cached>(key);
 		if (hit) {
 			res = hit.res;
@@ -104,23 +100,22 @@
 		}
 		error = null;
 		try {
-			// In parallel, and the filtered one may fail on its own: the list falls back to the
-			// unfiltered rows rather than the whole search erroring out.
-			const [fresh, freshSongs, freshVideos] = await Promise.all([
-				// The one search the user actually asked for, so this is the one that goes to
-				// YouTube signed in and lands in their search history (#203).
-				api.searchAll(q, true),
-				// Not recorded: the unfiltered search above already wrote this query to the
-				// account's history, and recording it twice is two entries for one search.
-				api.search(q, false).catch(() => [] as SongItem[]),
-				api.searchVideos(q).catch(() => [] as SongItem[])
+			const [mixed, tracks, clips] = await Promise.allSettled([
+				api.searchAll(q, true), api.search(q, false), api.searchVideos(q)
 			]);
-			if (latest !== q) return; // a newer search superseded this one
+			if (latest !== q) return;
+			const fresh = mixed.status === 'fulfilled' ? mixed.value :
+				{ top: [], songs: [], artists: [], albums: [], playlists: [] };
+			const freshSongs = tracks.status === 'fulfilled' ? tracks.value : [];
+			const freshVideos = clips.status === 'fulfilled' ? clips.value : [];
+			const failed = [mixed, tracks, clips].find(r => r.status === 'rejected');
+			if (failed && !freshSongs.length && !freshVideos.length &&
+				!Object.values(fresh).some(items => items.length)) throw failed.reason;
 			res = fresh;
 			songs = freshSongs;
 			videos = freshVideos;
 			searched = q;
-			putCached(key, { res: fresh, songs: freshSongs, videos: freshVideos });
+			if (!failed) putCached(key, { res: fresh, songs: freshSongs, videos: freshVideos });
 		} catch (e) {
 			if (latest !== q) return;
 			if (!hit) error = String(e);
@@ -134,7 +129,7 @@
 
 	// The results you are about to tap are looked up before you do.
 	$effect(() => {
-		const first = songs.slice(0, 2);
+		const first = songRows.slice(0, 2);
 		if (!first.length || likedOnly) return;
 		const id = setTimeout(() => void api.warm(first), 500);
 		return () => clearTimeout(id);
@@ -352,11 +347,19 @@
 	}
 
 	// --- Results ----------------------------------------------------------------------------------
-	const songRows = $derived(songs.length ? songs : (res?.songs ?? []).map(asSong));
-	const top = $derived(res?.top[0]);
-	// On "All", Songs shares the row with the top result, and five rows is about its height.
+	const mixedSongs = $derived([...(res?.songs ?? []), ...(res?.top ?? [])]
+		.filter(item => item.kind === 'song').map(asSong));
+	const eligible = (row: SongItem) => !likedOnly || haveIt(row);
+	const songRows = $derived(ranked(searched, [...songs, ...videos, ...mixedSongs].filter(eligible)));
+	// An unrelated provider card must never displace a matching recording.
+	const top = $derived(!likedOnly && res?.top[0]?.kind !== 'song' &&
+		(!songRows.length || relevance(searched, songRows[0]) < 4) ? res?.top[0] : undefined);
 	const songList = $derived(cat === 'songs' ? songRows : songRows.slice(0, 5));
-	const videoList = $derived(cat === 'videos' ? videos : videos.slice(0, 4));
+	const videoList = $derived.by(() => {
+		const clips = ranked(searched, videos.filter(eligible));
+		if (cat === 'videos') return clips;
+		return ranked(searched, [...songList, ...clips]).filter(row => !songList.includes(row)).slice(0, 4);
+	});
 	const selection = trackSelection(
 		() => songList,
 		() => songList,
