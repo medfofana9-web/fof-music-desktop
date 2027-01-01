@@ -62,6 +62,16 @@ try {
   await page.getByText('Downloaded track',{exact:true}).waitFor();
   await input.fill('sundial');
   await page.getByText('Sun-Dial',{exact:true}).waitFor();
+  if(phone){
+   // Tap the playlist-only search result itself, not just Shuffle. The mock verifies the
+   // selected identity and queue offset without fetching or playing any external audio.
+   await page.getByRole('button',{name:'Play Sun-Dial',exact:true}).tap();
+   const selected=await page.evaluate(()=>window.__libraryCalls.filter(c=>c.cmd==='play_playlist').at(-1));
+   assert.ok(selected,'tapping a playlist-only result must request playback');
+   assert.equal(selected.args.items[selected.args.start].video_id,'sun-fixture');
+   assert.equal(selected.args.shuffle,false);
+   assert.equal(selected.args.continuation??null,null);
+  }
   await page.getByRole('button',{name:'Shuffle',exact:true}).first().click();
   const queue=await page.evaluate(()=>window.__libraryCalls.filter(c=>c.cmd==='play_playlist').at(-1));
   assert.ok(queue.args.items.some(s=>s.video_id==='sun-fixture'));
