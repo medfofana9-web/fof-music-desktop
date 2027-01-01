@@ -1,3 +1,8 @@
+<script module lang="ts">
+	// Rotating the phone remounts the panel. Keep its selected source across that remount.
+	let lastMode: 'library' | 'device' = 'library';
+</script>
+
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
@@ -15,7 +20,8 @@
 	let { onRadio }: { onRadio?: () => void } = $props();
 	const artist = $derived(currentDeviceArtist(playback.now?.artists ?? '', playback.now?.artistRuns, playback.now?.artistId));
 	const cloud = $derived(data.songs.filter(s => s.category === 'Music' && isOffline(s.key)));
-	let mode = $state<'library' | 'device'>('library');
+	let mode = $state<'library' | 'device'>(lastMode);
+	function selectMode(next: 'library' | 'device') { mode = next; lastMode = next; }
 	const current = $derived(catalog.epoch === auth.epoch && catalog.signedIn === !!auth.account?.signedIn);
 	const remote = $derived(current ? catalog.rows : []);
 	const downloaded = $derived(deviceArtistSongs(artist, offlineSongs(), local.songs, cloud));
@@ -67,8 +73,8 @@
 		</div>
 	</div>
 	<div class="mt-3 flex gap-2" aria-label="Artist song source">
-		<button type="button" aria-pressed={mode === 'library'} class="rounded-full px-4 py-2 text-sm {mode === 'library' ? 'bg-white text-black' : 'bg-white/10'}" onclick={() => mode = 'library'}>Your library</button>
-		<button type="button" aria-pressed={mode === 'device'} class="rounded-full px-4 py-2 text-sm {mode === 'device' ? 'bg-white text-black' : 'bg-white/10'}" onclick={() => mode = 'device'}>On this iPhone</button>
+		<button type="button" aria-pressed={mode === 'library'} class="rounded-full px-4 py-2 text-sm {mode === 'library' ? 'bg-white text-black' : 'bg-white/10'}" onclick={() => selectMode('library')}>Your library</button>
+		<button type="button" aria-pressed={mode === 'device'} class="rounded-full px-4 py-2 text-sm {mode === 'device' ? 'bg-white text-black' : 'bg-white/10'}" onclick={() => selectMode('device')}>On this iPhone</button>
 	</div>
 	<div class="mt-4 flex items-center gap-2">
 		<button type="button" disabled={!songs.length || busy} onclick={() => play(0)} class="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-white text-[15px] font-semibold text-black active:opacity-80 disabled:opacity-35" aria-label="Play artist songs">
