@@ -18,6 +18,7 @@ import { applyLtState, lt } from './lt.svelte';
 import { applyLinkState, link } from './link.svelte';
 import * as start from './starting.svelte';
 import { clearCached, invalidateCached, LIBRARY_SONGS_KEY } from './pagecache';
+import { invalidateCatalog } from './library-catalog.svelte';
 import * as pl from './personal';
 import type { Personal } from './personal';
 import { appearance, applyLinkedLook, pushLook } from './theme.svelte';
@@ -440,6 +441,7 @@ let libraryGeneration = 0;
 
 function resetLibraryForAccount() {
 	libraryGeneration++;
+	invalidateCatalog();
 	for (const id of Object.keys(libraryLikeChanges)) delete libraryLikeChanges[id];
 	for (const id of Object.keys(ratings)) delete ratings[id];
 	library.items = [];
@@ -588,6 +590,7 @@ export function patchLibraryPlaylist(playlistId: string, patch: Partial<BrowseIt
  * of the saved-in index, so nothing is left pointing at a page that no longer opens.
  */
 export function forgetPlaylist(playlistId: string) {
+	invalidateCatalog();
 	library.items = library.items.filter((i) => i.id !== playlistId);
 	for (const [videoId, ids] of Object.entries(savedIn.map)) {
 		if (ids.includes(playlistId)) savedIn.map[videoId] = ids.filter((id) => id !== playlistId);
@@ -684,6 +687,7 @@ export async function loadSavedIndex() {
 /** Every one of `videoIds` is now in `playlistId`, refused duplicates included: YouTube saying the
  *  playlist already holds a track is the same fact the mark shows. */
 export function noteSavedIn(playlistId: string, videoIds: string[]) {
+	invalidateCatalog();
 	for (const videoId of videoIds) {
 		const ids = savedIn.map[videoId] ?? [];
 		if (!ids.includes(playlistId)) savedIn.map[videoId] = [...ids, playlistId];
@@ -691,6 +695,7 @@ export function noteSavedIn(playlistId: string, videoIds: string[]) {
 }
 
 export function noteUnsavedFrom(playlistId: string, videoId: string) {
+	invalidateCatalog();
 	const ids = savedIn.map[videoId];
 	if (ids?.includes(playlistId)) savedIn.map[videoId] = ids.filter((id) => id !== playlistId);
 }
@@ -925,6 +930,7 @@ export function clearSearches() {
  */
 export function toggleSaved(item: BrowseItem): boolean {
 	const saved = pl.toggleSaved(personal, item);
+	if (item.kind === 'playlist') invalidateCatalog();
 	savePersonal();
 	return saved;
 }
@@ -997,8 +1003,10 @@ export async function addToLibrary(item: BrowseItem): Promise<'saved' | 'already
 	const known = item.kind === 'playlist' ? new Set(library.items.map((i) => i.id)) : undefined;
 	pl.toggleSaved(personal, item);
 	savePersonal(); // before the write: a rejected push must not lose the local row too
+	if (item.kind === 'playlist') invalidateCatalog();
 	if (!auth.account?.signedIn) return 'saved';
 	const result = await pushSaved(item, known);
+	if (item.kind === 'playlist') invalidateCatalog();
 	if (result !== 'unsupported') {
 		pl.markSynced(personal, [item.id]);
 		savePersonal();
@@ -1044,7 +1052,7 @@ export async function removeFromLibrary(item: BrowseItem): Promise<void> {
 		pl.toggleSaved(personal, item);
 		savePersonal();
 	}
-	if (!auth.account?.signedIn) return;
+	if (!auth.account?.signedIn) { invalidateCatalog(); return; }
 	// Not `library.artists`: an unsubscribe doesn't take an artist's songs out of the library.
 	const { items, albums, subscriptions } = library;
 	library.items = items.filter((i) => i.id !== item.id);
@@ -1062,6 +1070,7 @@ export async function removeFromLibrary(item: BrowseItem): Promise<void> {
 			if (artist.subscribed) await api.subscribe(artist.channelId, false);
 		} else if (item.kind === 'playlist') {
 			await api.setAlbumSaved(item.id, false);
+			invalidateCatalog();
 		}
 	} catch (e) {
 		library.items = items;
@@ -1083,6 +1092,7 @@ export async function removeFromLibrary(item: BrowseItem): Promise<void> {
  * removal of a row YouTube owns.
  */
 export function noteLibrary(item: BrowseItem, saved: boolean) {
+	if (item.kind === 'playlist' || item.kind === 'album') invalidateCatalog();
 	if (saved !== pl.isSaved(personal, item.id)) pl.toggleSaved(personal, item);
 	if (saved) pl.markSynced(personal, [item.id]);
 	savePersonal();
@@ -1448,6 +1458,7 @@ export async function setRating(song: SongItem, next: Rating): Promise<void> {
 	// Library ▸ Songs *is* the liked-videos browse, and its tab paints from the cache without
 	// revalidating, so a like from anywhere else has to drop it or the row is missing for 5 min.
 	invalidateCached(LIBRARY_SONGS_KEY);
+	invalidateCatalog();
 	if (next === 'dislike') dropDisliked(song.video_id, isNow);
 	if (prev === 'like' && next !== 'like') void leaveLibrary(song);
 }
@@ -1543,6 +1554,7 @@ export async function removeSongFromLibrary(song: SongItem): Promise<boolean> {
 	}
 	try {
 		await api.setSongSaved(songLibraryToken(song)!);
+		invalidateCatalog();
 		songLibrary[song.video_id] = false;
 		capOverrides(songLibrary);
 		toast.success(t('toasts.removed_from_library'));
@@ -1572,6 +1584,7 @@ async function leaveLibrary(song: SongItem) {
 		songLibrary[song.video_id] = false;
 		capOverrides(songLibrary);
 		invalidateCached(LIBRARY_SONGS_KEY);
+		invalidateCatalog();
 	} catch {
 		// The heart is off either way; Songs still offers Remove for what is left.
 	}
@@ -1819,6 +1832,7 @@ export const holdCrossfade = holdCounter((on) => {
  */
 export function refreshView() {
 	clearCached();
+	invalidateCatalog();
 	ui.epoch++;
 }
 

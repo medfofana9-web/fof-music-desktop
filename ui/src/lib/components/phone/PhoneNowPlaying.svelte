@@ -526,7 +526,7 @@ class="range np-range block w-full"
 			</button>
 		{/each}
 		{#if hasArtistLibrary}
-			<button type="button" class="{rowBtn} {panel === 'artist-library' ? 'np-glass text-foreground' : 'text-foreground/55'}" onclick={() => togglePanel('artist-library')} aria-label="Artist songs on this iPhone" title="Artist songs on this iPhone" aria-pressed={panel === 'artist-library'}>
+			<button type="button" class="{rowBtn} {panel === 'artist-library' ? 'np-glass text-foreground' : 'text-foreground/55'}" onclick={() => togglePanel('artist-library')} aria-label="Artist songs in your library" title="Artist songs in your library" aria-pressed={panel === 'artist-library'}>
 				<HugeiconsIcon icon={MusicNoteSquare02Icon} strokeWidth={2} class="size-[21px]" />
 			</button>
 		{/if}
@@ -542,7 +542,7 @@ class="range np-range block w-full"
 {#snippet toggles()}
 	{@const items = [
 		{ id: 'lyrics' as const, icon: LyricsIcon, label: t('player.lyrics') },
-		...(hasArtistLibrary ? [{ id: 'artist-library' as const, icon: MusicNoteSquare02Icon, label: 'Artist songs on this iPhone' }] : []),
+		...(hasArtistLibrary ? [{ id: 'artist-library' as const, icon: MusicNoteSquare02Icon, label: 'Artist songs in your library' }] : []),
 		{ id: 'queue' as const, icon: Queue01Icon, label: t('player.up_next') }
 	]}
 	<div class="flex items-center justify-between px-6">

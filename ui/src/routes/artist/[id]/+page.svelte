@@ -18,6 +18,7 @@
 	} from '@hugeicons/core-free-icons';
 	import LimusicLoader from '$lib/components/LimusicLoader.svelte';
 	import TrackRow from '$lib/components/TrackRow.svelte';
+	import UnifiedLibrarySongs from '$lib/components/UnifiedLibrarySongs.svelte';
 	import ErrorState from '$lib/components/ErrorState.svelte';
 	import Shelf from '$lib/components/Shelf.svelte';
 	import * as api from '$lib/api';
@@ -44,6 +45,7 @@
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 	let expanded = $state(false);
+	let showMine = $state(false);
 	let subscribed = $state(false);
 	let subBusy = $state(false);
 	let shuffleBusy = $state(false);
@@ -67,6 +69,7 @@
 		}
 		error = null;
 		expanded = false;
+		showMine = false;
 		appearsOn = getCached<BrowseItem[]>(`appears:${cid}`) ?? [];
 		try {
 			const fresh = await api.getArtist(cid);
@@ -182,6 +185,13 @@
 
 {#snippet body(artist: ArtistPage)}
 	<div class="content-in flex flex-col gap-8 p-6">
+		<section>
+			<button aria-expanded={showMine} onclick={() => showMine = !showMine}
+				class="flex w-full items-center justify-between text-left font-heading text-xl font-bold">
+				Your songs <HugeiconsIcon icon={ArrowRight01Icon} class="size-4 transition-transform {showMine ? 'rotate-90' : ''}" />
+			</button>
+			{#if showMine}<div class="mt-3"><UnifiedLibrarySongs artist={{ name: artist.name ?? '', id: artist.channelId || id }} /></div>{/if}
+		</section>
 		{#if artist.topSongs.length}
 			<section>
 				<!-- Same header shape as Shelf: title and "See all" both navigate. -->

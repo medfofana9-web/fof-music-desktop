@@ -28,6 +28,7 @@
 	import * as Tabs from '$lib/components/ui/tabs';
 	import * as Tooltip from '$lib/components/ui/tooltip';
 	import LibrarySongs from '$lib/components/LibrarySongs.svelte';
+	import UnifiedLibrarySongs from '$lib/components/UnifiedLibrarySongs.svelte';
 	import LocalMusic from '$lib/components/LocalMusic.svelte';
 	import MediaCard from '$lib/components/MediaCard.svelte';
 	import MediaCardSkeleton from '$lib/components/MediaCardSkeleton.svelte';
@@ -289,11 +290,7 @@
 		     third needs neither an account nor a connection, and the states below fit none of them. -->
 		<Tabs.Content value="songs">
 			{#if tab === 'songs'}
-				{#if signedOut}
-					<p class="text-sm text-muted-foreground">{t('library.songs_signed_out')}</p>
-				{:else}
-					<LibrarySongs />
-				{/if}
+				<UnifiedLibrarySongs />
 			{/if}
 		</Tabs.Content>
 		<Tabs.Content value="uploads">

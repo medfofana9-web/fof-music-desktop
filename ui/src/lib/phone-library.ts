@@ -1,4 +1,5 @@
 import * as api from './api';
+import { playlistSources } from './library-catalog';
 
 function pack(t:api.SongItem){
  const id=t.video_id;
@@ -31,7 +32,7 @@ export async function phoneLibrary(progress:(s:string)=>void,valid:()=>boolean){
  const songs=await collection(api.LIBRARY_SONGS_ID);
  progress('Reading likes…');
  const liked=await collection(api.LIKED_MUSIC_ID);
- const lists= (await api.getLibrary()).filter(x=>x.kind==='playlist'&&!api.isLocalPlaylist(x.id)&&![api.LIKED_MUSIC_ID,api.LIBRARY_SONGS_ID,api.ON_REPEAT_ID].includes(x.id));
+ const lists=playlistSources(await api.getLibrary());
  const playlists:{title:string;ids:string[]}[]=[];
  let skipped=0;
  for(const [i,item] of lists.entries()){

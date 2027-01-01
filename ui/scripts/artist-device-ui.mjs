@@ -36,9 +36,10 @@ try {
 	});
 	await page.locator('[data-phone-mini] .marquee').click();
 	console.log('opened player');
-	const shortcut = page.getByRole('button', { name: 'Artist songs on this iPhone', exact: true });
+	const shortcut = page.getByRole('button', { name: 'Artist songs in your library', exact: true });
 	await shortcut.click();
 	console.log('opened artist library');
+	await page.getByRole('button', { name: 'On this iPhone', exact: true }).click();
 	await page.getByText('On this iPhone · 3 songs', { exact: true }).waitFor();
 	const heading = page.getByRole('heading', { name: 'Nova Reyes', exact: true });
 	await heading.waitFor();
@@ -67,12 +68,13 @@ try {
 	await shortcut.click();
 	assert.equal(await shortcut.getAttribute('aria-pressed'), 'false');
 	await shortcut.click();
+	await page.getByRole('button', { name: 'On this iPhone', exact: true }).click();
 	await page.getByText('On this iPhone · 0 songs', {exact:true}).waitFor();
 	await page.setViewportSize({width:852,height:393});
-	await page.getByRole('button', { name: 'Artist songs on this iPhone', exact: true }).waitFor();
+	await page.getByRole('button', { name: 'Artist songs in your library', exact: true }).waitFor();
 	await page.getByText('On this iPhone · 0 songs', {exact:true}).waitFor();
 	await page.evaluate(() => window.__FOF_MOCK_EMIT__('now-playing', {videoId:'FOFURL:spoken', title:'Spoken word', artists:'Nobody', streamClient:'FOFURL', isEpisode:true}));
-	await page.getByRole('button', { name: 'Artist songs on this iPhone', exact: true }).waitFor({state:'hidden'});
+	await page.getByRole('button', { name: 'Artist songs in your library', exact: true }).waitFor({state:'hidden'});
 	assert.deepEqual(errors, []);
 	console.log('PASS iPhone artist library: one tap, device-only rows, play, shuffle, queue, artist change, empty state, toggle, landscape, no page errors');
 	await context.close();

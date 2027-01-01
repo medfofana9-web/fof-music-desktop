@@ -36,9 +36,6 @@
 	} = $props();
 
 	const isLiked = (i: BrowseItem) => i.id === LIKED_MUSIC_ID || i.id === 'LM';
-	const liked = $derived(playlists.find(isLiked));
-	// "Auto playlist • 1,204 songs" → "1,204 songs": the count is the useful half.
-	const countOf = (i?: BrowseItem) => i?.subtitle?.split(/\s*[•·]\s*/).find((p) => /\d/.test(p)) ?? '';
 
 	// Library ▸ All, as the iPhone's Music app lays it out: plain rows into each part of the library,
 	// then what was added lately as a grid of covers.
@@ -47,9 +44,9 @@
 	const downloaded = $derived(Object.keys(yt.done).length);
 	const rows = $derived<Row[]>([
 		{
-			// Everything you like is downloaded, so this one list is your songs.
+			// A liked playlist's count is not the total library count.
 			label: t('library.songs_tab'),
-			sub: countOf(liked),
+			sub: '',
 			icon: MusicNote01Icon,
 			go: () => onTab('songs')
 		},

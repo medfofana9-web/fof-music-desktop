@@ -6,19 +6,7 @@
 	starts fetching the rest there, so the walk runs while the query is still being typed.
 -->
 <script module lang="ts">
-	import type { SongItem } from '$lib/api';
-
-	/** Substring match over title, artist and album. Empty query returns the list untouched. */
-	export function filterTracks<T extends SongItem>(items: T[], query: string): T[] {
-		const q = query.trim().toLowerCase();
-		if (!q) return items;
-		return items.filter(
-			(t) =>
-				t.title?.toLowerCase().includes(q) ||
-				t.artists?.toLowerCase().includes(q) ||
-				t.album?.toLowerCase().includes(q)
-		);
-	}
+	export { filterLibraryTracks as filterTracks } from '$lib/library-catalog';
 </script>
 
 <script lang="ts">
